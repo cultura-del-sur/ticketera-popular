@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Alert } from "@/components/ui/alert";
 import { SalesReportView, type SalesReport } from "@/components/sales-report";
 import { apiGet } from "@/lib/api";
+import { RenderControls } from "./render-controls";
 
 type Filters = { performance_id?: string; channel?: string; export_error?: string };
 
@@ -18,5 +19,6 @@ export default async function VenueSalesPage({ params, searchParams }: { params:
   return <main className="mx-auto max-w-5xl space-y-6 p-6"><Link className="underline" href={`/workspace/venues/${id}/events/${eventId}`}>Volver al evento</Link>
     {filters.export_error && <Alert>No pudimos descargar el archivo. Revisá tu acceso y reintentá.</Alert>}
     <Link className="inline-block rounded-md bg-primary px-4 py-3 font-medium text-primary-foreground" href={`/workspace/venues/${id}/events/${eventId}/sales/export${query.size ? `?${query}` : ""}`}>Descargar CSV con estos filtros</Link>
-    <SalesReportView report={report} /></main>;
+    <SalesReportView report={report} />
+    <RenderControls venueId={id} eventId={eventId} performances={report.performances} timezone={report.event.venue_timezone} /></main>;
 }

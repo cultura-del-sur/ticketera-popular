@@ -140,7 +140,8 @@ def _report(event, *, performance_id=None, channel=None, now=None):
         "freshness": "stale" if stale else "snapshot",
         "unresolved_payments": len(pending_attempts),
         "filters": {"performance_id": performance_id or None, "channel": channel or None},
-        "performances": [{"id": str(performance.id), "starts_at": performance.starts_at.isoformat()}
+        "performances": [{"id": str(performance.id), "starts_at": performance.starts_at.isoformat(),
+                          "rendered_at": performance.rendered_at.isoformat() if performance.rendered_at else None}
                          for performance in performances],
         "event_totals": _totals(rows),
         "filtered_totals": _totals(selected),
