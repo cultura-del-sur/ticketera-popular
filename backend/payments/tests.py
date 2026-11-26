@@ -289,22 +289,46 @@ class PaymentReconciliationTests(PaymentStartTests):
         }
         return reconciliation, order, attempt, fake
 
+    def test_invitation_status_is_confirmed_without_payment_attempt(self):
+        from checkout.issuance import confirm_invitation
+        coupon = Coupon.objects.create(event=self.event, code="INVITACION", kind="percent",
+                                       value=10000, max_ticket_uses=1)
+        order = self.reserve(coupon_code=coupon.code)
+        confirm_invitation(order_id=order.id, access_token=order.access_token)
+        status = self.client.get(
+            f"/api/v1/public/orders/{order.id}/", HTTP_AUTHORIZATION=f"Bearer {order.access_token}",
+        ).json()
+        self.assertEqual(status["status"], "issued")
+        self.assertEqual(status["payment"]["status"], "not_required")
+        self.assertEqual(len(status["tickets"]), 1)
+        self.assertIsNone(status["payment"]["attempt_id"])
+
     def test_pending_failed_and_approved_issue_only_once(self):
         reconciliation, order, attempt, fake = self.prepare()
+        status_url = f"/api/v1/public/orders/{order.id}/"
+        headers = {"HTTP_AUTHORIZATION": f"Bearer {order.access_token}"}
         pending = reconciliation.reconcile_attempt(attempt_id=attempt.id, provider=fake)
         self.assertEqual(pending["payment_status"], "pending")
         self.assertEqual(Ticket.objects.count(), 0)
+        self.assertEqual(self.client.get(status_url, **headers).json()["payment"]["status"], "pending")
+        self.assertEqual(self.client.get(status_url, **headers).json()["tickets"], [])
         fake.order_response.pop("total_paid_amount")
         self.assertEqual(reconciliation.reconcile_attempt(attempt_id=attempt.id, provider=fake)["payment_status"], "pending")
         fake.order_response.update(status="failed", status_detail="processing_error")
         self.assertEqual(reconciliation.reconcile_attempt(attempt_id=attempt.id, provider=fake)["payment_status"], "failed")
         self.assertEqual(Ticket.objects.count(), 0)
+        self.assertEqual(self.client.get(status_url, **headers).json()["payment"]["status"], "failed")
         fake.order_response["total_paid_amount"] = fake.order_response["total_amount"]
         fake.order_response.update(status="processed", status_detail="accredited",
                                    total_paid_amount=fake.order_response["total_amount"])
         result = reconciliation.reconcile_attempt(attempt_id=attempt.id, provider=fake)
         self.assertEqual(result["tickets_issued"], 1)
         self.assertEqual(result["order_status"], "issued")
+        confirmed = self.client.get(status_url, **headers).json()
+        self.assertEqual(confirmed["payment"]["status"], "approved")
+        self.assertEqual(len(confirmed["tickets"]), 1)
+        self.assertEqual(confirmed["venue_id"], str(self.venue.id))
+        self.assertEqual(confirmed["event_id"], str(self.event.id))
         ids = list(Ticket.objects.values_list("id", flat=True))
         reconciliation.reconcile_attempt(attempt_id=attempt.id, provider=fake)
         self.assertEqual(list(Ticket.objects.values_list("id", flat=True)), ids)
@@ -378,6 +402,12 @@ class PaymentReconciliationTests(PaymentStartTests):
         self.assertEqual(first["order_status"], "paid_unfulfilled")
         self.assertEqual(second["order_status"], "paid_unfulfilled")
         self.assertEqual(second["tickets_issued"], 0)
+        buyer_status = self.client.get(
+            f"/api/v1/public/orders/{order.id}/", HTTP_AUTHORIZATION=f"Bearer {order.access_token}",
+        ).json()
+        self.assertEqual(buyer_status["status"], "paid_unfulfilled")
+        self.assertEqual(buyer_status["payment"]["status"], "approved")
+        self.assertEqual(buyer_status["tickets"], [])
         self.assertEqual(PaymentException.objects.filter(order=order).count(), 1)
         self.assertEqual(PaymentException.objects.get(order=order).reason, "capacity_unavailable")
         self.assertEqual(Ticket.objects.filter(order=order).count(), 0)

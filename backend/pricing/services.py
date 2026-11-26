@@ -131,6 +131,8 @@ def validate_quote(*, performance_id, quote_token, now=None, expire_holds=True):
     except QuoteError as error:
         if error.code == "not_found":
             raise QuoteError("quote_changed", "La oferta dejó de estar disponible. Revisá una nueva cotización.", status=409) from error
+        if error.code in {"coupon_exhausted", "invalid_coupon"}:
+            raise QuoteError(error.code, error.message, fields=error.fields, status=409) from error
         raise QuoteError("quote_changed", "La oferta cambió. Revisá una nueva cotización.", availability=error.availability, status=409) from error
     if current != previous:
         raise QuoteError("quote_changed", "El precio o la etapa cambió. Revisá una nueva cotización.", status=409)

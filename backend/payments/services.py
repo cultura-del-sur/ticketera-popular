@@ -249,7 +249,7 @@ def order_status(*, order_id, access_token):
     expire_holds_for_performance(performance_id=order.performance_id)
     order.refresh_from_db()
     attempt = PaymentAttempt.objects.filter(order=order).first()
-    payment_state = "not_started"
+    payment_state = "not_required" if not order.payment_required else "not_started"
     if attempt is not None:
         if attempt.outcome == PaymentAttempt.Outcome.APPROVED:
             payment_state = "approved"
@@ -268,6 +268,8 @@ def order_status(*, order_id, access_token):
     from checkout.services import order_data
     data = order_data(order)
     data.pop("access_token", None)
+    data["venue_id"] = str(order.performance.event.venue_id)
+    data["event_id"] = str(order.performance.event_id)
     data["payment"] = {"status": payment_state,
                        "attempt_id": str(attempt.id) if attempt else None}
     data["tickets"] = [ticket_data(ticket) for ticket in order.tickets.all()] if order.status == Order.Status.ISSUED else []

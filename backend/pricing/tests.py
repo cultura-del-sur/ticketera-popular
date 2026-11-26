@@ -9,6 +9,7 @@ from access import services as access_services
 from access.models import Venue
 from catalog.models import Performance, SalesStage
 from catalog.services import save_event
+from coupons.models import Coupon
 
 from . import services
 
@@ -102,6 +103,17 @@ class QuoteTests(TestCase):
         self.event.fee_value = 5000
         self.event.save(update_fields=["fee_value"])
         self.assertEqual(self.post(self.validate_url, {"quote_token": fresh["quote_token"]}).status_code, 409)
+
+    def test_exhausted_coupon_has_specific_validation_error(self):
+        coupon = Coupon.objects.create(event=self.event, code="ULTIMO", kind="percent",
+                                       value=1000, max_ticket_uses=1)
+        old = self.post(self.quote_url, {"quantity": 1, "coupon_code": coupon.code}).json()
+        coupon.redeemed_uses = 1
+        coupon.save(update_fields=["redeemed_uses"])
+        stale = self.post(self.validate_url, {"quote_token": old["quote_token"]})
+        self.assertEqual(stale.status_code, 409)
+        self.assertEqual(stale.json()["code"], "coupon_exhausted")
+        self.assertIn("coupon_code", stale.json()["fields"])
 
     def test_old_quote_rejected_when_capacity_or_publication_changes(self):
         old = self.post(self.quote_url, {"quantity": 2}).json()
