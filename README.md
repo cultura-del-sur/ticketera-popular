@@ -16,6 +16,8 @@ Requires Python 3.14, `uv`, Node.js 24, npm, and Docker with Compose.
    select an existing user, and add a venue membership. Clear **Acceso activo**
    on the membership to revoke it. The next workspace request checks the
    current assignment.
+5. In the workspace, select an assigned venue, then open **Administrar eventos**
+   to create or edit a private draft with artists, artwork URLs, and a service fee.
 
 `DJANGO_SECRET_KEY` must be set outside development. The web server forwards
 HttpOnly session cookies to the Django API. Keep the API and web origins on
