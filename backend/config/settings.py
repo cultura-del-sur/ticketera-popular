@@ -22,6 +22,7 @@ INSTALLED_APPS = [
     "coupons",
     "checkout",
     "payments",
+    "artist_access",
 ]
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",

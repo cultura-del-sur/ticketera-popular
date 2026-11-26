@@ -25,6 +25,7 @@ export default async function EventPage({ params }: { params: Promise<{ id: stri
     <PublicationControls venueId={id} eventId={eventId} timezone={venue.timezone} status={event.publication_status} />
     <Link className="inline-block font-medium underline" href={`/workspace/venues/${id}/events/${event.id}/performances`}>Administrar funciones</Link>
     <Link className="block font-medium underline" href={`/workspace/venues/${id}/events/${event.id}/coupons`}>Administrar cupones e invitaciones</Link>
+    <Link className="block font-medium underline" href={`/workspace/venues/${id}/events/${event.id}/artists`}>Administrar acceso de artistas</Link>
     <EventForm venueId={id} initial={event} />
   </Card></main>;
 }

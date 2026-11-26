@@ -18,7 +18,8 @@ export default async function Workspace({ searchParams }: { searchParams: Promis
     {error === "access" && <Alert>No pudimos seleccionar ese espacio. Puede que tu acceso haya cambiado. Elegí uno de los espacios disponibles.</Alert>}
     {error === "unavailable" && <Alert>No pudimos guardar la selección. <Link className="underline" href="/workspace">Reintentá</Link>.</Alert>}
     {state.activeVenue && <p role="status" className="font-medium">Espacio activo: {state.activeVenue.name}</p>}
-    {state.venues.length === 0 ? <Alert>No tenés espacios asignados. <Link className="underline" href="/workspace/access-help">Cómo solicitar acceso</Link>.</Alert> :
+    <nav aria-label="Otras áreas de trabajo" className="flex flex-wrap gap-5"><Link className="font-medium underline" href="/workspace/artist">Mis eventos como artista</Link></nav>
+    {state.venues.length === 0 ? <Alert>No tenés espacios para administrar. Si te asignaron como artista o personal de puerta, usá los enlaces de arriba. <Link className="underline" href="/workspace/access-help">Cómo solicitar acceso de administración</Link>.</Alert> :
       <ul className="grid gap-4 sm:grid-cols-2">{state.venues.map((venue) => {
         const active = state.activeVenue?.id === venue.id;
         return <li key={venue.id}><Card className="space-y-3 p-6"><h2 className="text-lg font-semibold">{venue.name}</h2><p className="text-sm">{active ? "Espacio activo" : "Disponible para seleccionar"}</p>
