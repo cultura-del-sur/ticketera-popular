@@ -72,6 +72,8 @@ class NotificationOutbox(models.Model):
     class State(models.TextChoices):
         PENDING = "pending", "Pendiente"
         HELD_FOR_POLICY = "held_for_policy", "Pendiente de política"
+        SENDING = "sending", "Enviando"
+        FAILED = "failed", "Falló"
         SENT = "sent", "Enviado"
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
@@ -81,6 +83,11 @@ class NotificationOutbox(models.Model):
     state = models.CharField(max_length=20, choices=State.choices)
     created_at = models.DateTimeField(auto_now_add=True)
     sent_at = models.DateTimeField(null=True, blank=True)
+    attempts = models.PositiveIntegerField(default=0)
+    claimed_at = models.DateTimeField(null=True, blank=True)
+    next_attempt_at = models.DateTimeField(null=True, blank=True)
+    claim_token = models.UUIDField(null=True, blank=True)
+    last_error_class = models.CharField(max_length=80, blank=True)
 
     class Meta:
         constraints = [models.UniqueConstraint(fields=["order", "kind", "recipient"], name="outbox_unique_order_kind_recipient")]

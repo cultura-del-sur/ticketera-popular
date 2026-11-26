@@ -6,7 +6,7 @@ import { apiBase } from "@/lib/api";
 import { money } from "@/lib/public-offers";
 import { OrderActions } from "./order-actions";
 
-type Ticket = { id: string; human_code: string; status: string };
+type Ticket = { id: string; human_code: string; status: string; qr_png_data_uri: string };
 type OrderStatus = {
   id: string; venue_id: string; event_id: string; performance_id: string;
   status: "held" | "expired" | "issued" | "paid_unfulfilled";
@@ -78,6 +78,6 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
       <div className="flex flex-wrap gap-4"><a className="underline" href={`/orders/${encodeURIComponent(id)}/`}>Actualizar estado</a><Link className="underline" href={offerHref}>Ver la función y consultar disponibilidad</Link></div>
       <Alert>El regreso desde Mercado Pago no confirma por sí solo la compra. Este estado viene del servidor.</Alert>
     </Card>
-    {issuedTickets.length > 0 && <Card className="space-y-3 p-4 sm:p-6"><h2 className="text-xl font-semibold">Tus entradas ({issuedTickets.length})</h2><p>Guardá un código por persona para presentarlo en el ingreso.</p><ul className="grid gap-3 sm:grid-cols-2">{issuedTickets.map((ticket) => <li key={ticket.id} className="rounded-md border p-4"><p className="text-sm">Entrada válida</p><strong className="select-all font-mono text-2xl tracking-wider">{ticket.human_code}</strong></li>)}</ul></Card>}
+    {issuedTickets.length > 0 && <Card className="space-y-3 p-4 sm:p-6"><h2 className="text-xl font-semibold">Tus entradas ({issuedTickets.length})</h2><p>Guardá un código por persona para presentarlo en el ingreso.</p><ul className="grid gap-3 sm:grid-cols-2">{issuedTickets.map((ticket) => <li key={ticket.id} className="space-y-2 rounded-md border p-4"><p className="text-sm">Entrada válida</p><strong className="select-all font-mono text-2xl tracking-wider">{ticket.human_code}</strong><img className="mx-auto size-52" src={ticket.qr_png_data_uri} alt={`QR de la entrada ${ticket.human_code}`} /></li>)}</ul></Card>}
   </main>;
 }

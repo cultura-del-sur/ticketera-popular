@@ -272,5 +272,13 @@ def order_status(*, order_id, access_token):
     data["event_id"] = str(order.performance.event_id)
     data["payment"] = {"status": payment_state,
                        "attempt_id": str(attempt.id) if attempt else None}
-    data["tickets"] = [ticket_data(ticket) for ticket in order.tickets.all()] if order.status == Order.Status.ISSUED else []
+    if order.status == Order.Status.ISSUED:
+        from base64 import b64encode
+        from .delivery import _qr_png
+        data["tickets"] = [
+            {**ticket_data(ticket), "qr_png_data_uri": "data:image/png;base64," + b64encode(_qr_png(ticket.qr_token)).decode("ascii")}
+            for ticket in order.tickets.all()
+        ]
+    else:
+        data["tickets"] = []
     return data

@@ -6,6 +6,7 @@ from access.services import AccessDenied
 
 from . import services
 from . import reconciliation
+from . import delivery
 
 
 def _error(error):
@@ -95,6 +96,39 @@ class PaymentExceptionsView(APIView):
                 actor=request.user, venue_id=venue_pk,
                 active_venue_id=request.session.get("active_venue_id"),
                 order_id=request.query_params.get("order_id"),
+            )
+        except AccessDenied as error:
+            return Response({"code": "access_denied", "message": str(error)}, status=403)
+        except services.PaymentError as error:
+            return _error(error)
+        return Response(result, headers={"Cache-Control": "no-store"})
+
+
+class OrderDeliveryView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request, venue_pk, order_pk):
+        try:
+            result = delivery.delivery_status(
+                actor=request.user, venue_id=venue_pk,
+                active_venue_id=request.session.get("active_venue_id"), order_id=order_pk,
+            )
+        except AccessDenied as error:
+            return Response({"code": "access_denied", "message": str(error)}, status=403)
+        except services.PaymentError as error:
+            return _error(error)
+        return Response(result, headers={"Cache-Control": "no-store"})
+
+
+class RetryOrderDeliveryView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request, venue_pk, order_pk, item_pk):
+        try:
+            result = delivery.retry_delivery(
+                actor=request.user, venue_id=venue_pk,
+                active_venue_id=request.session.get("active_venue_id"),
+                order_id=order_pk, item_id=item_pk,
             )
         except AccessDenied as error:
             return Response({"code": "access_denied", "message": str(error)}, status=403)

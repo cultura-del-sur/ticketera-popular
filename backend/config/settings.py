@@ -79,6 +79,14 @@ CSRF_FAILURE_VIEW = "config.errors.csrf_failure"
 PAYMENT_ENV = os.environ.get("PAYMENT_ENV", "test")
 PAYMENT_RETURN_BASE_URL = os.environ.get("PAYMENT_RETURN_BASE_URL", "http://localhost:3000")
 PAYMENTS_LIVE_ENABLED = os.environ.get("PAYMENTS_LIVE_ENABLED") == "1"
+TICKETERA_MAIL_ENABLED = os.environ.get("TICKETERA_MAIL_ENABLED") == "1"
+EMAIL_BACKEND = "django.core.mail.backends.smtp.EmailBackend"
+EMAIL_HOST = os.environ.get("EMAIL_HOST", "")
+EMAIL_PORT = int(os.environ.get("EMAIL_PORT", "587"))
+EMAIL_HOST_USER = os.environ.get("EMAIL_HOST_USER", "")
+EMAIL_HOST_PASSWORD = os.environ.get("EMAIL_HOST_PASSWORD", "")
+EMAIL_USE_TLS = os.environ.get("EMAIL_USE_TLS", "1") == "1"
+DEFAULT_FROM_EMAIL = os.environ.get("DEFAULT_FROM_EMAIL", "")
 
 REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": ["rest_framework.authentication.SessionAuthentication"],
