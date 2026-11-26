@@ -11,6 +11,7 @@
   color: var(--ink);
   font-family: Arial, Helvetica, sans-serif;
 }
+.uxp[data-theme="light"] { color-scheme: light; }
 .uxp * { box-sizing: border-box; }
 .uxp button { cursor: pointer; }
 .uxp button:focus-visible, .uxp a:focus-visible { outline: 3px solid var(--blue); outline-offset: 4px; }

@@ -1,19 +1,40 @@
 import Link from "next/link";
 import { Alert } from "@/components/ui/alert";
-import { Card } from "@/components/ui/card";
-import { PublicEventImage } from "@/components/public-event-image";
+import { PublicArtwork } from "@/components/public-artwork";
 import { publicApiGet } from "@/lib/api";
-import { offerLabel, type PublicEvent } from "@/lib/public-offers";
+import { money, offerLabel, type PublicEvent } from "@/lib/public-offers";
+import { performanceDate } from "../public-format";
 
 type PublicVenue = { venue: { id: string; name: string; timezone: string }; events: PublicEvent[] };
 
 export default async function VenuePage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const response = await publicApiGet(`/venues/${encodeURIComponent(id)}/`);
-  if (response.status === 404) return <main className="mx-auto max-w-5xl p-6"><Alert>Este espacio no está disponible.</Alert></main>;
-  if (!response.ok) return <main className="mx-auto max-w-5xl p-6"><Alert>No pudimos cargar el espacio. Reintentá actualizando la página.</Alert></main>;
+  if (response.status === 404) return <main className="ticket-public"><Alert>Este espacio no está disponible.</Alert></main>;
+  if (!response.ok) return <main className="ticket-public"><Alert>No pudimos cargar el espacio. Reintentá actualizando la página.</Alert></main>;
   const { venue, events } = await response.json() as PublicVenue;
-  return <main className="mx-auto max-w-5xl space-y-8 p-4 sm:p-6"><header className="space-y-2"><p className="text-sm">Ticketera Popular</p><h1 className="text-3xl font-semibold">{venue.name}</h1><p>Eventos y funciones en {venue.timezone}</p></header>
-    {events.length === 0 ? <Alert>Este espacio todavía no tiene eventos publicados.</Alert> : <ul className="grid gap-5 md:grid-cols-2">{events.map((event) => <li key={event.id}><Card className="h-full space-y-4 p-4 sm:p-6">{event.images[0] && <PublicEventImage url={event.images[0].url} alt={event.images[0].alt} />}<h2 className="text-xl font-semibold">{event.title}</h2><p className="line-clamp-3 whitespace-pre-wrap">{event.description}</p><p className="text-sm">{event.performances.length ? `${event.performances.length} función${event.performances.length === 1 ? "" : "es"} pública${event.performances.length === 1 ? "" : "s"}` : "Sin funciones públicas"}</p>{event.performances[0] && <p className="text-sm">Próxima función: {event.performances[0].starts_at_local.replace("T", " ")} ({event.performances[0].venue_timezone}) · {offerLabel(event.performances[0].availability.state)}</p>}<Link className="inline-block rounded-md bg-primary px-4 py-3 font-medium text-primary-foreground" href={`/venues/${venue.id}/events/${event.id}`}>Ver evento y funciones</Link></Card></li>)}</ul>}
+  const featured = events[0];
+  return <main className="ticket-public">
+    <header className={featured ? "public-hero" : "public-venue-hero"}>
+      <div className="public-hero-copy">
+        <p className="public-eyebrow">Agenda cultural · {venue.timezone}</p>
+        <h1 className="public-title">{venue.name}</h1>
+        <p className="public-lead">Un lugar para encontrarnos. Explorá los eventos y elegí la función que más te guste.</p>
+        {featured && <Link className="public-button public-button-accent" href={`/venues/${venue.id}/events/${featured.id}`}>Explorar cartelera <span aria-hidden="true">↗</span></Link>}
+      </div>
+      {featured && <div className="public-hero-art"><PublicArtwork title={featured.title} image={featured.images[0]} /></div>}
+    </header>
+    <section aria-labelledby="public-agenda-title">
+      <div className="public-section-head"><div><p className="public-eyebrow">En escena</p><h2 id="public-agenda-title" className="public-subtitle">Próximos encuentros</h2></div><p>{events.length} evento{events.length === 1 ? "" : "s"}</p></div>
+      {events.length === 0 ? <Alert>Este espacio todavía no tiene eventos publicados.</Alert> :
+        <ul className="public-event-list">{events.map((event) => {
+          const next = event.performances[0];
+          const date = next && performanceDate(next);
+          return <li className="public-event-row" key={event.id}>
+            <div className="public-event-row-main"><PublicArtwork title={event.title} image={event.images[0]} compact /><div className="public-event-row-copy"><span className="public-tag">Evento</span><h3>{event.title}</h3><p className="line-clamp-2">{event.description}</p><div className="public-event-meta"><span>{event.performances.length} función{event.performances.length === 1 ? "" : "es"} pública{event.performances.length === 1 ? "" : "s"}</span>{date && <span>Próxima: {date.weekday} {date.day} de {date.month} · {date.time} h</span>}</div></div></div>
+            <div className="public-event-row-action">{next && <><span className="public-availability" data-state={next.availability.state}>{offerLabel(next.availability.state)}</span>{next.availability.state === "available" && next.availability.price_minor !== null && <strong>Desde {money(next.availability.price_minor)}</strong>}</>}<Link className="public-button public-button-secondary" href={`/venues/${venue.id}/events/${event.id}`}>Ver evento <span aria-hidden="true">↗</span></Link></div>
+          </li>;
+        })}</ul>}
+    </section>
   </main>;
 }

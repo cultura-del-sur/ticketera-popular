@@ -3,7 +3,6 @@ import { redirect } from "next/navigation";
 import { selectVenue, signOut } from "@/app/actions";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
 import { apiGet, type WorkspaceState } from "@/lib/api";
 
 export default async function Workspace({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
@@ -12,20 +11,20 @@ export default async function Workspace({ searchParams }: { searchParams: Promis
   if (!response || response.status === 403) redirect("/login");
   if (!response.ok) return <main className="mx-auto max-w-3xl space-y-4 p-6"><Alert>No pudimos cargar tus espacios. Actualizá la página para reintentar.</Alert><Link className="underline" href="/workspace">Reintentar</Link></main>;
   const state = await response.json() as WorkspaceState;
-  return <main className="mx-auto max-w-3xl space-y-6 p-6">
-    <header className="flex items-center justify-between gap-4"><div><h1 className="text-2xl font-semibold">Mis espacios</h1><p className="text-muted-foreground">Administración de espacios asignados</p></div><form action={signOut}><Button type="submit" className="min-h-11">Salir</Button></form></header>
+  return <main className="workspace-home mx-auto space-y-6">
+    <header><div><p className="workspace-eyebrow">TU ESPACIO DE TRABAJO</p><h1>Mis espacios<br /><em>culturales.</em></h1><p>Gestioná la programación, la venta y el ingreso desde el espacio que tenés asignado.</p></div><form action={signOut} className="workspace-logout"><Button type="submit" variant="outline" className="min-h-11">Salir</Button></form></header>
     {state.accessLost && <Alert>Perdiste acceso al espacio activo. Elegí otro de tus espacios disponibles.</Alert>}
     {error === "access" && <Alert>No pudimos seleccionar ese espacio. Puede que tu acceso haya cambiado. Elegí uno de los espacios disponibles.</Alert>}
     {error === "unavailable" && <Alert>No pudimos guardar la selección. <Link className="underline" href="/workspace">Reintentá</Link>.</Alert>}
-    {state.activeVenue && <p role="status" className="font-medium">Espacio activo: {state.activeVenue.name}</p>}
-    <nav aria-label="Otras áreas de trabajo" className="flex flex-wrap gap-5"><Link className="font-medium underline" href="/workspace/artist">Mis eventos como artista</Link><Link className="font-medium underline" href="/workspace/door">Mis funciones de puerta</Link></nav>
+    {state.activeVenue && <p role="status" className="workspace-active">Espacio activo: <strong>{state.activeVenue.name}</strong></p>}
+    <nav aria-label="Otras áreas de trabajo" className="workspace-role-nav"><Link href="/workspace/artist">✳ &nbsp; Mis eventos como artista</Link><Link href="/workspace/door">↗ &nbsp; Mis funciones de puerta</Link></nav>
     {state.venues.length === 0 ? <Alert>No tenés espacios para administrar. Si te asignaron como artista o personal de puerta, usá los enlaces de arriba. <Link className="underline" href="/workspace/access-help">Cómo solicitar acceso de administración</Link>.</Alert> :
-      <ul className="grid gap-4 sm:grid-cols-2">{state.venues.map((venue) => {
+      <section><div className="workspace-section-head"><h2>Administrar espacios</h2><span>{state.venues.length} {state.venues.length === 1 ? "ESPACIO ASIGNADO" : "ESPACIOS ASIGNADOS"}</span></div><ul className="grid gap-4 sm:grid-cols-2">{state.venues.map((venue) => {
         const active = state.activeVenue?.id === venue.id;
-        return <li key={venue.id}><Card className="space-y-3 p-6"><h2 className="text-lg font-semibold">{venue.name}</h2><p className="text-sm">{active ? "Espacio activo" : "Disponible para seleccionar"}</p>
-          {active ? <Link className="inline-block font-medium underline underline-offset-4" href={`/workspace/venues/${venue.id}`}>Abrir {venue.name}</Link> :
+        return <li key={venue.id}><div className="workspace-venue-card space-y-4"><h3>{venue.name}</h3><p>{active ? "Espacio activo" : "Disponible para seleccionar"}</p>
+          {active ? <Link href={`/workspace/venues/${venue.id}`}>Abrir {venue.name} ↗</Link> :
             <form action={selectVenue}><input type="hidden" name="venueId" value={venue.id} /><Button type="submit" className="min-h-11">Seleccionar {venue.name}</Button></form>}
-        </Card></li>;
-      })}</ul>}
+        </div></li>;
+      })}</ul></section>}
   </main>;
 }

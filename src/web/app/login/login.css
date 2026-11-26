@@ -1,0 +1,37 @@
+.login-stage {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(340px, 490px);
+  align-items: center;
+  gap: clamp(30px, 7vw, 110px);
+  width: min(100%, 1280px);
+  min-height: calc(100vh - 80px);
+  margin: auto;
+  padding: clamp(28px, 5vw, 70px);
+  background: var(--background);
+  color: var(--foreground);
+}
+
+.login-intro { position: relative; align-self: stretch; display: flex; flex-direction: column; justify-content: center; overflow: hidden; }
+.login-intro > p:first-child,
+.login-eyebrow { color: var(--accent-ink); font-size: 10px; font-weight: 900; letter-spacing: .18em; }
+.login-intro h1 { position: relative; z-index: 1; margin: 19px 0 29px; font-family: Georgia, 'Times New Roman', serif; font-size: clamp(64px, 7vw, 105px); line-height: .97; letter-spacing: -.065em; font-weight: 500; }
+.login-intro h1 em { color: var(--accent-ink); font-weight: 400; }
+.login-intro-rule { width: 44px; height: 3px; background: var(--accent); }
+.login-intro .login-intro-copy { position: relative; z-index: 1; max-width: 410px; margin-top: 21px; color: var(--text-soft); font-size: 17px; line-height: 1.6; }
+.login-intro-art { position: absolute; right: 4%; bottom: 3%; color: var(--accent); opacity: .13; font-size: clamp(170px, 25vw, 340px); line-height: 1; transform: rotate(15deg); }
+.login-card { position: relative; z-index: 2; padding: clamp(27px, 4vw, 43px); border-color: var(--border); border-radius: 5px; background: var(--surface-raised); color: var(--foreground); box-shadow: 12px 12px 0 var(--surface); }
+.login-card h2 { margin-top: 11px; font-family: Georgia, 'Times New Roman', serif; font-size: clamp(31px, 3vw, 40px); line-height: 1.08; letter-spacing: -.055em; }
+.login-card .text-muted-foreground { color: var(--text-soft); }
+.login-card label { display: block; color: var(--foreground); font-size: 12px; font-weight: 900; }
+.login-card input { width: 100%; min-height: 48px; margin-top: 7px; border: 1px solid var(--border); border-radius: 3px; padding: 12px; background: var(--background); color: var(--foreground); font: inherit; font-size: 14px; }
+.login-card input:focus-visible,
+.login-card button:focus-visible { outline: 3px solid var(--ring); outline-offset: 3px; }
+.login-card button[type="submit"] { min-height: 49px; margin-top: 7px; border-radius: 3px; font-size: 13px; font-weight: 900; }
+@media (max-width: 760px) {
+  .login-stage { grid-template-columns: 1fr; gap: 20px; min-height: calc(100vh - 64px); padding: 33px 20px 60px; }
+  .login-intro { min-height: auto; }
+  .login-intro h1 { margin: 12px 0 18px; font-size: clamp(49px, 12vw, 73px); }
+  .login-intro .login-intro-copy { margin-top: 13px; font-size: 14px; }
+  .login-intro-art { right: 0; bottom: -38px; font-size: 145px; }
+  .login-card { padding: 27px 23px; box-shadow: 6px 6px 0 var(--surface); }
+}
