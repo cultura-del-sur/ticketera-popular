@@ -45,6 +45,38 @@ class PaperSnapshot(models.Model):
     document = models.JSONField()
 
 
+class PendingBuyerDecision(models.Model):
+    class Choice(models.TextChoices):
+        ADMIT = "admit", "Permitir ingreso"
+        DENY = "deny", "No permitir ingreso"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    snapshot = models.ForeignKey(PaperSnapshot, on_delete=models.PROTECT, related_name="pending_decisions")
+    order = models.ForeignKey("checkout.Order", on_delete=models.PROTECT, related_name="pending_door_decisions")
+    idempotency_key = models.UUIDField(unique=True)
+    request_fingerprint = models.CharField(max_length=64)
+    choice = models.CharField(max_length=5, choices=Choice.choices)
+    context = models.TextField(max_length=1000)
+    observed_payment_state = models.CharField(max_length=12)
+    observed_order_status = models.CharField(max_length=24)
+    observed_checked_at = models.DateTimeField(null=True, blank=True)
+    decided_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT,
+                                   related_name="pending_door_decisions")
+    decided_at = models.DateTimeField()
+
+
+class PendingBuyerDoorAdmission(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    order = models.ForeignKey("checkout.Order", on_delete=models.PROTECT,
+                              related_name="pending_door_admissions")
+    decision = models.OneToOneField(PendingBuyerDecision, on_delete=models.PROTECT,
+                                    related_name="actual_admission")
+    admitted_quantity = models.PositiveIntegerField()
+    admitted_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT,
+                                    related_name="pending_buyer_admissions")
+    admitted_at = models.DateTimeField()
+
+
 class Admission(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     ticket = models.OneToOneField("checkout.Ticket", on_delete=models.PROTECT, related_name="admission")

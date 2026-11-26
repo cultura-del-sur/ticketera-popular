@@ -12,6 +12,8 @@ from . import services
 from . import admission
 from . import search
 from . import paper
+from . import pending_decision
+from payments.services import PaymentError
 from .mobile_auth import MobileDoorAuthentication, TOKEN_MAX_AGE, authenticate_mobile_user, issue_mobile_token
 
 
@@ -198,6 +200,45 @@ class PaperSnapshotView(PaperClosureView):
         except AccessDenied as error:
             return _denied(error)
         except paper.PaperError as error:
+            return Response({"code": error.code, "message": error.message}, status=error.status,
+                            headers={"Cache-Control": "no-store"})
+        return Response(result, headers={"Cache-Control": "no-store"})
+
+
+class PendingBuyerCaseView(PaperClosureView):
+    def _case_scope(self, request, venue_pk, event_pk, performance_pk, order_pk):
+        return {**self._scope(request, venue_pk, event_pk, performance_pk), "order_id": order_pk}
+
+    def get(self, request, venue_pk, event_pk, performance_pk, order_pk):
+        try:
+            result = pending_decision.case_status(**self._case_scope(request, venue_pk, event_pk, performance_pk, order_pk))
+        except AccessDenied as error:
+            return _denied(error)
+        except pending_decision.PendingDecisionError as error:
+            return Response({"code": error.code, "message": error.message}, status=error.status,
+                            headers={"Cache-Control": "no-store"})
+        return Response(result, headers={"Cache-Control": "no-store"})
+
+    def post(self, request, venue_pk, event_pk, performance_pk, order_pk):
+        try:
+            result = pending_decision.record_decision(
+                **self._case_scope(request, venue_pk, event_pk, performance_pk, order_pk), data=request.data,
+            )
+        except AccessDenied as error:
+            return _denied(error)
+        except pending_decision.PendingDecisionError as error:
+            return Response({"code": error.code, "message": error.message}, status=error.status,
+                            headers={"Cache-Control": "no-store"})
+        return Response(result, status=201, headers={"Cache-Control": "no-store"})
+
+
+class PendingBuyerRefreshView(PendingBuyerCaseView):
+    def post(self, request, venue_pk, event_pk, performance_pk, order_pk):
+        try:
+            result = pending_decision.refresh_case(**self._case_scope(request, venue_pk, event_pk, performance_pk, order_pk))
+        except AccessDenied as error:
+            return _denied(error)
+        except (pending_decision.PendingDecisionError, PaymentError) as error:
             return Response({"code": error.code, "message": error.message}, status=error.status,
                             headers={"Cache-Control": "no-store"})
         return Response(result, headers={"Cache-Control": "no-store"})

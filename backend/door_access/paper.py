@@ -66,7 +66,7 @@ def closure_preview(*, actor, venue_id, event_id, performance_id, active_venue_i
         "mode": control.mode if control else DoorControl.Mode.DIGITAL,
         "mode_locked_at": control.locked_at.isoformat() if control and control.locked_at else None,
         "snapshot_id": str(snapshot.id) if snapshot else None,
-        "pending_attempts": _pending_attempts(performance),
+        "pending_attempts": snapshot.document.get("pending_attempts", []) if snapshot else _pending_attempts(performance),
         "paid_unfulfilled": _paid_unfulfilled(performance),
     }
 
