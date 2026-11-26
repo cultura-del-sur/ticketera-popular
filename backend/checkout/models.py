@@ -12,6 +12,7 @@ class Order(models.Model):
     class Status(models.TextChoices):
         HELD = "held", "Reservado"
         EXPIRED = "expired", "Vencido"
+        ISSUED = "issued", "Emitido"
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     performance = models.ForeignKey("catalog.Performance", on_delete=models.PROTECT, related_name="orders")
@@ -41,6 +42,7 @@ class Order(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
     expires_at = models.DateTimeField()
     released_at = models.DateTimeField(null=True, blank=True)
+    issued_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         constraints = [
@@ -50,3 +52,22 @@ class Order(models.Model):
 
     def __str__(self):
         return f"{self.id} ({self.status})"
+
+
+class Ticket(models.Model):
+    class Status(models.TextChoices):
+        VALID = "valid", "Válida"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    order = models.ForeignKey(Order, on_delete=models.PROTECT, related_name="tickets")
+    position = models.PositiveIntegerField()
+    human_code = models.CharField(max_length=8, unique=True)
+    qr_token = models.CharField(max_length=64, unique=True)
+    status = models.CharField(max_length=16, choices=Status.choices, default=Status.VALID)
+    issued_at = models.DateTimeField()
+
+    class Meta:
+        ordering = ["position", "id"]
+        constraints = [
+            models.UniqueConstraint(fields=["order", "position"], name="ticket_unique_order_position"),
+        ]

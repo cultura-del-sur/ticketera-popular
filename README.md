@@ -34,6 +34,8 @@ Requires Python 3.14, `uv`, Node.js 24, npm, and Docker with Compose.
     payment requirement.
 12. Buyers can reserve a quoted offer for 15 minutes. A retried reservation
     reuses its idempotency key; expired holds release ticket and coupon capacity.
+13. A buyer with a 100% invitation can confirm the held order without payment
+    and see one unique short code for each issued ticket.
 
 `DJANGO_SECRET_KEY` must be set outside development. The web server forwards
 HttpOnly session cookies to the Django API. Keep the API and web origins on

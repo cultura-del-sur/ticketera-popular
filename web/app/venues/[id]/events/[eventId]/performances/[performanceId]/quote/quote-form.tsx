@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { money } from "@/lib/public-offers";
 import { requestQuote, validateQuote, type Quote } from "./actions";
 import { reserveOrder, type HeldOrder } from "./reserve-action";
+import { confirmInvitation, type IssuedTicket } from "./confirm-invitation-action";
 
 export function QuoteForm({ performanceId, maxQuantity }: { performanceId: string; maxQuantity: number }) {
   const [quantity, setQuantity] = useState(1);
@@ -17,12 +18,13 @@ export function QuoteForm({ performanceId, maxQuantity }: { performanceId: strin
   const [buyerName, setBuyerName] = useState("");
   const [buyerEmail, setBuyerEmail] = useState("");
   const [order, setOrder] = useState<HeldOrder | null>(null);
+  const [tickets, setTickets] = useState<IssuedTicket[]>([]);
   const requestVersion = useRef(0);
   const reservationKey = useRef<string | null>(null);
 
   async function recalculate(next: number) {
     const version = ++requestVersion.current;
-    setQuantity(next); setConfirmed(false); setQuote(null); setOrder(null); setMessage(""); reservationKey.current = null;
+    setQuantity(next); setConfirmed(false); setQuote(null); setOrder(null); setTickets([]); setMessage(""); reservationKey.current = null;
     if (!Number.isInteger(next) || next < 1 || next > maxQuantity) return;
     setChecking(true);
     const result = await requestQuote(performanceId, next, couponCode.trim().toUpperCase());
@@ -60,9 +62,19 @@ export function QuoteForm({ performanceId, maxQuantity }: { performanceId: strin
     setOrder(result.order);
   }
 
+  async function issueInvitation() {
+    if (!order || order.status !== "held" || order.price.payment_required) return;
+    setChecking(true); setMessage("");
+    const result = await confirmInvitation(order.id);
+    setChecking(false);
+    if (!result.ok) { setMessage(result.message); return; }
+    setTickets(result.tickets);
+    setOrder({ ...order, status: "issued" });
+  }
+
   return <div className="space-y-5">
     <label className="block font-medium">Cantidad de entradas (máximo {maxQuantity})<input type="number" min="1" max={maxQuantity} step="1" value={quantity} onChange={(e) => recalculate(Number(e.target.value))} className="mt-1 block w-full rounded-md border px-3 py-2 sm:max-w-40" /></label>
-    <label className="block font-medium">Código de cupón o invitación, opcional<input value={couponCode} onChange={(e) => { requestVersion.current += 1; setCouponCode(e.target.value.toUpperCase()); setQuote(null); setConfirmed(false); setOrder(null); reservationKey.current = null; setMessage(""); }} className="mt-1 block w-full rounded-md border px-3 py-2 sm:max-w-xs" /></label>
+    <label className="block font-medium">Código de cupón o invitación, opcional<input value={couponCode} onChange={(e) => { requestVersion.current += 1; setCouponCode(e.target.value.toUpperCase()); setQuote(null); setConfirmed(false); setOrder(null); setTickets([]); reservationKey.current = null; setMessage(""); }} className="mt-1 block w-full rounded-md border px-3 py-2 sm:max-w-xs" /></label>
     {message && <Alert>{message}</Alert>}
     {checking && <p role="status">Verificando precio y disponibilidad…</p>}
     {!quote && !checking && <Button type="button" onClick={() => recalculate(quantity)}>Consultar precio</Button>}
@@ -71,5 +83,8 @@ export function QuoteForm({ performanceId, maxQuantity }: { performanceId: strin
     {confirmed && quote && !order && <form onSubmit={reserve} className="space-y-4 rounded-md border p-4"><h2 className="font-semibold">Reservar entradas por 15 minutos</h2><label className="block">Nombre de quien compra<input required value={buyerName} onChange={(e) => setBuyerName(e.target.value)} className="mt-1 block w-full rounded-md border px-3 py-2" /></label><label className="block">Correo para recibir las entradas<input type="email" required value={buyerEmail} onChange={(e) => setBuyerEmail(e.target.value)} className="mt-1 block w-full rounded-md border px-3 py-2" /></label><Button type="submit" disabled={checking}>Reservar {quote.quantity} entrada{quote.quantity === 1 ? "" : "s"}</Button></form>}
     {order?.status === "held" && <Alert>Reserva confirmada: {order.id}. Vence el {new Date(order.expires_at).toLocaleString("es-AR")}. Total reservado: {money(order.price.total_minor)}. Guardá esta referencia.</Alert>}
     {order?.status === "expired" && <Alert>La reserva {order.id} venció. Solicitá una nueva cotización para reservar otra vez. <Button type="button" variant="outline" onClick={() => recalculate(quantity)}>Nueva cotización</Button></Alert>}
+    {order?.status === "issued" && <Alert>Invitación confirmada. Se emitieron {tickets.length} entrada{tickets.length === 1 ? "" : "s"}.</Alert>}
+    {order?.status === "held" && !order.price.payment_required && tickets.length === 0 && <Button type="button" disabled={checking} onClick={issueInvitation}>Confirmar invitación sin pago</Button>}
+    {tickets.length > 0 && <section className="space-y-3" aria-label="Entradas emitidas"><h2 className="text-xl font-semibold">Tus entradas</h2><p>Guardá estos códigos para la admisión.</p><ul className="grid gap-3 sm:grid-cols-2">{tickets.map((ticket) => <li key={ticket.id} className="rounded-md border p-4"><p className="text-sm">Entrada válida</p><strong className="select-all font-mono text-2xl tracking-wider">{ticket.human_code}</strong></li>)}</ul></section>}
   </div>;
 }
