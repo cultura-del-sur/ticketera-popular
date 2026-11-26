@@ -32,6 +32,8 @@ Requires Python 3.14, `uv`, Node.js 24, npm, and Docker with Compose.
 11. Venue administrators can configure event coupons and invitations. Buyers
     enter a code on the quote page; a 100% invitation shows zero fee and no
     payment requirement.
+12. Buyers can reserve a quoted offer for 15 minutes. A retried reservation
+    reuses its idempotency key; expired holds release ticket and coupon capacity.
 
 `DJANGO_SECRET_KEY` must be set outside development. The web server forwards
 HttpOnly session cookies to the Django API. Keep the API and web origins on

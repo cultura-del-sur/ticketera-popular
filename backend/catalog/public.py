@@ -42,6 +42,8 @@ def venue_offers(*, venue_id, now=None):
 def offer_availability(*, performance, now=None):
     """Apply the performance closing time before stage availability."""
     now = now or timezone.now()
+    from checkout.services import expire_holds_for_performance
+    expire_holds_for_performance(performance_id=performance.id, now=now)
     if performance.starts_at <= now:
         return {
             "state": "closed", "active_stage_id": None, "price_minor": None,

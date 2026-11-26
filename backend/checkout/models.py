@@ -1,0 +1,52 @@
+import secrets
+import uuid
+
+from django.db import models
+
+
+def new_access_token():
+    return secrets.token_urlsafe(32)
+
+
+class Order(models.Model):
+    class Status(models.TextChoices):
+        HELD = "held", "Reservado"
+        EXPIRED = "expired", "Vencido"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    performance = models.ForeignKey("catalog.Performance", on_delete=models.PROTECT, related_name="orders")
+    # The stage may be reconfigured after a hold expires; its sale-time UUID remains.
+    stage = models.ForeignKey("catalog.SalesStage", on_delete=models.SET_NULL, null=True, related_name="orders")
+    stage_id_snapshot = models.UUIDField()
+    coupon = models.ForeignKey("coupons.Coupon", on_delete=models.PROTECT, null=True, blank=True, related_name="orders")
+    idempotency_key = models.UUIDField()
+    request_fingerprint = models.CharField(max_length=64)
+    access_token = models.CharField(max_length=64, default=new_access_token, unique=True)
+    buyer_name = models.CharField(max_length=200)
+    buyer_email = models.EmailField()
+    status = models.CharField(max_length=20, choices=Status.choices, default=Status.HELD)
+    quantity = models.PositiveIntegerField()
+    currency = models.CharField(max_length=3, default="ARS")
+    unit_original_price_minor = models.PositiveBigIntegerField()
+    original_price_minor = models.PositiveBigIntegerField()
+    discount_minor = models.PositiveBigIntegerField(default=0)
+    service_fee_minor = models.PositiveBigIntegerField()
+    total_minor = models.PositiveBigIntegerField()
+    fee_kind = models.CharField(max_length=10)
+    fee_value = models.PositiveIntegerField()
+    coupon_code = models.CharField(max_length=32, blank=True)
+    coupon_kind = models.CharField(max_length=7, blank=True)
+    coupon_value = models.PositiveIntegerField(null=True, blank=True)
+    payment_required = models.BooleanField()
+    created_at = models.DateTimeField(auto_now_add=True)
+    expires_at = models.DateTimeField()
+    released_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["performance", "idempotency_key"], name="order_unique_performance_idempotency"),
+        ]
+        ordering = ["-created_at", "id"]
+
+    def __str__(self):
+        return f"{self.id} ({self.status})"

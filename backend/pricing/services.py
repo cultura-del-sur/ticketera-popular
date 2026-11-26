@@ -30,8 +30,11 @@ def _availability_payload(state):
     }
 
 
-def _current(*, performance_id, quantity, coupon_code=None, now=None):
+def _current(*, performance_id, quantity, coupon_code=None, now=None, expire_holds=True):
     now = now or timezone.now()
+    if expire_holds:
+        from checkout.services import expire_holds_for_performance
+        expire_holds_for_performance(performance_id=performance_id, now=now)
     try:
         performance = publication.public_performance(performance_id=performance_id, now=now)
     except publication.PublicNotFound:
@@ -104,13 +107,13 @@ def _current(*, performance_id, quantity, coupon_code=None, now=None):
     }
 
 
-def quote(*, performance_id, quantity, coupon_code=None, now=None):
+def quote(*, performance_id, quantity, coupon_code=None, now=None, expire_holds=True):
     amounts = _current(performance_id=performance_id, quantity=quantity,
-                       coupon_code=coupon_code, now=now)
+                       coupon_code=coupon_code, now=now, expire_holds=expire_holds)
     return {**amounts, "quote_token": signing.dumps(amounts, salt=QUOTE_SALT)}
 
 
-def validate_quote(*, performance_id, quote_token, now=None):
+def validate_quote(*, performance_id, quote_token, now=None, expire_holds=True):
     if not isinstance(quote_token, str):
         raise QuoteError("invalid_quote", "Solicitá una nueva cotización.", fields={"quote_token": "Falta la cotización."})
     try:
@@ -123,7 +126,8 @@ def validate_quote(*, performance_id, quote_token, now=None):
         raise QuoteError("invalid_quote", "Solicitá una cotización para esta función.", fields={"quote_token": "La cotización no corresponde a esta función."})
     try:
         current = _current(performance_id=performance_id, quantity=previous.get("quantity"),
-                           coupon_code=previous.get("coupon_code"), now=now)
+                           coupon_code=previous.get("coupon_code"), now=now,
+                           expire_holds=expire_holds)
     except QuoteError as error:
         if error.code == "not_found":
             raise QuoteError("quote_changed", "La oferta dejó de estar disponible. Revisá una nueva cotización.", status=409) from error

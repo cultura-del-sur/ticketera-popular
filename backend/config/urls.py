@@ -7,6 +7,7 @@ urlpatterns = [
     path("admin/", admin.site.urls),
     path("api/v1/", include("access.urls")),
     path("api/v1/public/", include("pricing.urls")),
+    path("api/v1/public/", include("checkout.urls")),
     path("api/v1/venues/<uuid:venue_pk>/", include("catalog.urls")),
     path("api/v1/venues/<uuid:venue_pk>/", include("coupons.urls")),
     path("api/v1/public/performances/<uuid:performance_pk>/availability/", PublicAvailabilityView.as_view()),
