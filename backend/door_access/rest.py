@@ -13,6 +13,7 @@ from . import admission
 from . import search
 from . import paper
 from . import pending_decision
+from . import paper_attendance
 from payments.services import PaymentError
 from .mobile_auth import MobileDoorAuthentication, TOKEN_MAX_AGE, authenticate_mobile_user, issue_mobile_token
 
@@ -242,3 +243,27 @@ class PendingBuyerRefreshView(PendingBuyerCaseView):
             return Response({"code": error.code, "message": error.message}, status=error.status,
                             headers={"Cache-Control": "no-store"})
         return Response(result, headers={"Cache-Control": "no-store"})
+
+
+class PaperAttendanceView(PaperClosureView):
+    def get(self, request, venue_pk, event_pk, performance_pk):
+        try:
+            result = paper_attendance.attendance_status(**self._scope(request, venue_pk, event_pk, performance_pk))
+        except AccessDenied as error:
+            return _denied(error)
+        except paper_attendance.PaperAttendanceError as error:
+            return Response({"code": error.code, "message": error.message}, status=error.status,
+                            headers={"Cache-Control": "no-store"})
+        return Response(result, headers={"Cache-Control": "no-store"})
+
+    def post(self, request, venue_pk, event_pk, performance_pk):
+        try:
+            result = paper_attendance.record_attendance(
+                **self._scope(request, venue_pk, event_pk, performance_pk), data=request.data,
+            )
+        except AccessDenied as error:
+            return _denied(error)
+        except paper_attendance.PaperAttendanceError as error:
+            return Response({"code": error.code, "message": error.message}, status=error.status,
+                            headers={"Cache-Control": "no-store"})
+        return Response(result, status=201, headers={"Cache-Control": "no-store"})

@@ -83,3 +83,29 @@ class Admission(models.Model):
     performance = models.ForeignKey("catalog.Performance", on_delete=models.PROTECT, related_name="admissions")
     admitted_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="admissions_recorded")
     admitted_at = models.DateTimeField()
+
+
+class PaperBackfillBatch(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    snapshot = models.ForeignKey(PaperSnapshot, on_delete=models.PROTECT, related_name="attendance_batches")
+    idempotency_key = models.UUIDField(unique=True)
+    request_fingerprint = models.CharField(max_length=64)
+    submitted_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT,
+                                     related_name="paper_attendance_batches")
+    submitted_at = models.DateTimeField()
+    actual_entry_at = models.DateTimeField()
+    outcomes = models.JSONField()
+
+
+class PaperAdmission(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    ticket = models.OneToOneField("checkout.Ticket", on_delete=models.PROTECT,
+                                  related_name="paper_admission")
+    snapshot = models.ForeignKey(PaperSnapshot, on_delete=models.PROTECT,
+                                 related_name="paper_admissions")
+    batch = models.ForeignKey(PaperBackfillBatch, on_delete=models.PROTECT,
+                              related_name="admissions")
+    admitted_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT,
+                                    related_name="paper_admissions_recorded")
+    admitted_at = models.DateTimeField()
+    recorded_at = models.DateTimeField()
