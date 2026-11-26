@@ -21,6 +21,7 @@ INSTALLED_APPS = [
     "pricing",
     "coupons",
     "checkout",
+    "payments",
 ]
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
@@ -73,6 +74,9 @@ SESSION_COOKIE_SAMESITE = "Lax"
 SESSION_COOKIE_SECURE = not DEBUG
 CSRF_COOKIE_SECURE = not DEBUG
 CSRF_FAILURE_VIEW = "config.errors.csrf_failure"
+PAYMENT_ENV = os.environ.get("PAYMENT_ENV", "test")
+PAYMENT_RETURN_BASE_URL = os.environ.get("PAYMENT_RETURN_BASE_URL", "http://localhost:3000")
+PAYMENTS_LIVE_ENABLED = os.environ.get("PAYMENTS_LIVE_ENABLED") == "1"
 
 REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": ["rest_framework.authentication.SessionAuthentication"],

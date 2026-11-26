@@ -1,4 +1,5 @@
 import json
+import hashlib
 import uuid
 from datetime import timedelta
 from unittest.mock import patch
@@ -10,6 +11,7 @@ from access.models import Venue
 from catalog.models import Event, Performance, SalesStage
 from coupons.models import Coupon
 from pricing import services as pricing_services
+from payments.models import PaymentDestination
 
 from . import issuance, services
 from .models import Order, Ticket
@@ -103,7 +105,15 @@ class InvitationIssuanceTests(TestCase):
         self.assertEqual((self.coupon.reserved_uses, self.coupon.redeemed_uses), (0, 0))
         self.assertEqual(Ticket.objects.count(), 0)
 
-        paid = self.reserve(coupon_code=None)
+        token = "payment-test-token"
+        PaymentDestination.objects.create(
+            venue=self.performance.event.venue, environment="test",
+            expected_seller_id="seller-1", credential_ref="TICKETERA_TEST_MP_TOKEN",
+            verified_seller_id="seller-1", credential_fingerprint=hashlib.sha256(token.encode()).hexdigest(),
+            verified_at=timezone.now(),
+        )
+        with patch.dict("os.environ", {"TICKETERA_TEST_MP_TOKEN": token}):
+            paid = self.reserve(coupon_code=None)
         response = self.confirm(paid)
         self.assertEqual(response.status_code, 409)
         self.assertEqual(response.json()["code"], "payment_required")

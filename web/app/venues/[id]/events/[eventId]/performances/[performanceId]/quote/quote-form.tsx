@@ -7,6 +7,7 @@ import { money } from "@/lib/public-offers";
 import { requestQuote, validateQuote, type Quote } from "./actions";
 import { reserveOrder, type HeldOrder } from "./reserve-action";
 import { confirmInvitation, type IssuedTicket } from "./confirm-invitation-action";
+import { startPayment } from "./start-payment-action";
 
 export function QuoteForm({ performanceId, maxQuantity }: { performanceId: string; maxQuantity: number }) {
   const [quantity, setQuantity] = useState(1);
@@ -72,6 +73,15 @@ export function QuoteForm({ performanceId, maxQuantity }: { performanceId: strin
     setOrder({ ...order, status: "issued" });
   }
 
+  async function pay() {
+    if (!order || order.status !== "held" || !order.price.payment_required) return;
+    setChecking(true); setMessage("");
+    const result = await startPayment(order.id);
+    setChecking(false);
+    if (!result.ok) { setMessage(result.message); return; }
+    window.location.assign(result.redirect_url);
+  }
+
   return <div className="space-y-5">
     <label className="block font-medium">Cantidad de entradas (máximo {maxQuantity})<input type="number" min="1" max={maxQuantity} step="1" value={quantity} onChange={(e) => recalculate(Number(e.target.value))} className="mt-1 block w-full rounded-md border px-3 py-2 sm:max-w-40" /></label>
     <label className="block font-medium">Código de cupón o invitación, opcional<input value={couponCode} onChange={(e) => { requestVersion.current += 1; setCouponCode(e.target.value.toUpperCase()); setQuote(null); setConfirmed(false); setOrder(null); setTickets([]); reservationKey.current = null; setMessage(""); }} className="mt-1 block w-full rounded-md border px-3 py-2 sm:max-w-xs" /></label>
@@ -85,6 +95,7 @@ export function QuoteForm({ performanceId, maxQuantity }: { performanceId: strin
     {order?.status === "expired" && <Alert>La reserva {order.id} venció. Solicitá una nueva cotización para reservar otra vez. <Button type="button" variant="outline" onClick={() => recalculate(quantity)}>Nueva cotización</Button></Alert>}
     {order?.status === "issued" && <Alert>Invitación confirmada. Se emitieron {tickets.length} entrada{tickets.length === 1 ? "" : "s"}.</Alert>}
     {order?.status === "held" && !order.price.payment_required && tickets.length === 0 && <Button type="button" disabled={checking} onClick={issueInvitation}>Confirmar invitación sin pago</Button>}
+    {order?.status === "held" && order.price.payment_required && <Button type="button" disabled={checking} onClick={pay}>Ir a pagar</Button>}
     {tickets.length > 0 && <section className="space-y-3" aria-label="Entradas emitidas"><h2 className="text-xl font-semibold">Tus entradas</h2><p>Guardá estos códigos para la admisión.</p><ul className="grid gap-3 sm:grid-cols-2">{tickets.map((ticket) => <li key={ticket.id} className="rounded-md border p-4"><p className="text-sm">Entrada válida</p><strong className="select-all font-mono text-2xl tracking-wider">{ticket.human_code}</strong></li>)}</ul></section>}
   </div>;
 }

@@ -1,0 +1,262 @@
+import json
+import uuid
+from datetime import timedelta
+from unittest.mock import patch
+
+from django.contrib.auth import get_user_model
+from django.test import TestCase
+from django.utils import timezone
+
+from access import services as access_services
+from access.models import Venue
+from catalog.models import Performance, SalesStage
+from catalog.services import save_event
+from checkout.models import Order, Ticket
+from checkout.services import reserve_order
+from coupons.models import Coupon
+from pricing.services import quote
+
+from . import services
+from .models import PaymentAttempt, PaymentDestination
+from .provider import MercadoPagoOrdersProvider, ProviderError, trusted_checkout_url
+
+
+class FakeProvider:
+    def __init__(self, seller_id="seller-1", checkout_url="https://www.mercadopago.com.ar/checkout/test"):
+        self.seller_id = seller_id
+        self.checkout_url = checkout_url
+        self.calls = []
+
+    def get_identity(self, *, access_token):
+        self.calls.append(("identity", access_token))
+        return self.seller_id
+
+    def create_checkout_order(self, **kwargs):
+        self.calls.append(("create", kwargs))
+        return {"provider_order_id": "ORD-123", "checkout_url": self.checkout_url,
+                "seller_id": self.seller_id}
+
+
+class PaymentStartTests(TestCase):
+    def setUp(self):
+        users = get_user_model()
+        self.platform = users.objects.create_superuser("payment_platform", "platform@example.com", "safe-pass-123")
+        self.manager = users.objects.create_user("payment_manager", "manager@example.com", "safe-pass-123")
+        self.other = users.objects.create_user("payment_other", "other@example.com", "safe-pass-123")
+        self.venue = Venue.objects.create(name="El Taller")
+        self.other_venue = Venue.objects.create(name="Otra sala")
+        access_services.grant_venue_admin(actor=self.platform, user=self.manager, venue=self.venue)
+        access_services.grant_venue_admin(actor=self.platform, user=self.other, venue=self.other_venue)
+        self.env = patch.dict("os.environ", {"TICKETERA_TEST_MP_TOKEN": "private-test-token"})
+        self.env.start()
+        self.addCleanup(self.env.stop)
+        now = timezone.now()
+        self.event = save_event(
+            actor=self.manager, venue_id=self.venue.id, active_venue_id=self.venue.id,
+            data={"title": "Música", "description": "En vivo", "artists": [{"name": "Lula"}],
+                  "images": [], "max_tickets_per_order": 2},
+        )
+        self.event.status = "public"
+        self.event.publication_at = now - timedelta(days=1)
+        self.event.save(update_fields=["status", "publication_at"])
+        self.performance = Performance.objects.create(
+            event=self.event, starts_at=now + timedelta(days=3), capacity=5,
+            base_price_minor=10000, status="public", publication_at=now - timedelta(days=1),
+        )
+        SalesStage.objects.create(
+            performance=self.performance, position=0, opens_at=now - timedelta(days=1),
+            price_minor=10000, allocation=5,
+        )
+
+    def login(self, user, venue):
+        self.client.force_login(user)
+        session = self.client.session
+        session["active_venue_id"] = str(venue.id)
+        session.save()
+
+    def configure(self, expected="seller-1", ref="TICKETERA_TEST_MP_TOKEN"):
+        return services.provision_destination(
+            actor=self.platform, venue=self.venue, environment="test",
+            expected_seller_id=expected, credential_ref=ref,
+        )
+
+    def ready(self):
+        destination = self.configure()
+        self.assertTrue(services.verify_destination(
+            actor=self.manager, venue_id=self.venue.id, active_venue_id=self.venue.id,
+            provider=FakeProvider(),
+        )["ready"])
+        return destination
+
+    def reserve(self, *, coupon_code=None):
+        token = quote(performance_id=self.performance.id, quantity=1, coupon_code=coupon_code)["quote_token"]
+        return reserve_order(performance_id=self.performance.id, data={
+            "quote_token": token, "buyer_name": "Javi", "buyer_email": "javi@example.com",
+            "idempotency_key": str(uuid.uuid4()),
+        })
+
+    def test_missing_destination_blocks_paid_hold_and_reports_not_ready(self):
+        self.login(self.manager, self.venue)
+        status = self.client.get(f"/api/v1/venues/{self.venue.id}/payment-destination/")
+        self.assertEqual(status.status_code, 200)
+        self.assertEqual(status.json()["reason"], "not_configured")
+        self.assertNotIn("private-test-token", str(status.json()))
+        from checkout.services import OrderError
+        with self.assertRaises(OrderError) as context:
+            self.reserve()
+        self.assertEqual(context.exception.code, "payment_not_ready")
+        self.assertFalse(Order.objects.exists())
+
+    def test_verified_destination_is_scoped_and_secret_is_never_returned(self):
+        self.configure()
+        self.login(self.manager, self.venue)
+        path = f"/api/v1/venues/{self.venue.id}/payment-destination/"
+        self.assertEqual(self.client.get(path).json()["reason"], "credential_changed")
+        with patch("payments.services.get_provider", return_value=FakeProvider()):
+            verified = self.client.post(path + "verify/")
+        self.assertTrue(verified.json()["ready"])
+        self.assertNotIn("private-test-token", str(verified.json()))
+        self.login(self.other, self.other_venue)
+        denied = self.client.get(path)
+        self.assertEqual(denied.status_code, 403)
+        self.assertEqual(denied.json()["code"], "access_denied")
+
+    def test_wrong_seller_and_rotated_secret_fail_closed(self):
+        self.configure()
+        status = services.verify_destination(
+            actor=self.manager, venue_id=self.venue.id, active_venue_id=self.venue.id,
+            provider=FakeProvider(seller_id="wrong"),
+        )
+        self.assertEqual(status["reason"], "seller_mismatch")
+        self.ready()
+        with patch.dict("os.environ", {"TICKETERA_TEST_MP_TOKEN": "rotated"}):
+            status = services.destination_status(
+                actor=self.manager, venue_id=self.venue.id, active_venue_id=self.venue.id,
+            )
+            self.assertFalse(status["ready"])
+            self.assertEqual(status["reason"], "credential_changed")
+
+    def test_paid_order_creates_one_attempt_and_return_does_not_issue(self):
+        self.ready()
+        order = self.reserve()
+        fake = FakeProvider()
+        path = f"/api/v1/public/orders/{order.id}/payment/"
+        with patch("payments.services.get_provider", return_value=fake):
+            first = self.client.post(path, data=json.dumps({"access_token": order.access_token}), content_type="application/json")
+            second = self.client.post(path, data=json.dumps({"access_token": order.access_token}), content_type="application/json")
+        self.assertEqual(first.status_code, 200)
+        self.assertEqual(first.json(), second.json())
+        self.assertEqual(first.json()["redirect_url"], fake.checkout_url)
+        self.assertEqual(sum(call[0] == "create" for call in fake.calls), 1)
+        self.assertEqual(PaymentAttempt.objects.count(), 1)
+        attempt = PaymentAttempt.objects.get(order=order)
+        self.assertEqual(attempt.amount_minor, order.total_minor)
+        self.assertEqual(attempt.provider_order_id, "ORD-123")
+        self.assertEqual(Ticket.objects.count(), 0)
+        order.refresh_from_db()
+        self.assertEqual(order.status, "held")
+        status_url = f"/api/v1/public/orders/{order.id}/?status=approved&collection_status=approved"
+        status = self.client.get(status_url, HTTP_AUTHORIZATION=f"Bearer {order.access_token}")
+        self.assertEqual(status.status_code, 200)
+        self.assertEqual(status.json()["payment"]["status"], "pending")
+        self.assertEqual(status.json()["tickets"], [])
+        self.assertNotIn("access_token", status.json())
+        self.assertEqual(self.client.get(status_url).status_code, 404)
+        Order.objects.filter(pk=order.pk).update(expires_at=timezone.now() - timedelta(seconds=1))
+        expired_status = self.client.get(status_url, HTTP_AUTHORIZATION=f"Bearer {order.access_token}")
+        self.assertEqual(expired_status.json()["status"], "expired")
+        self.assertEqual(expired_status.json()["payment"]["status"], "pending")
+        self.assertEqual(expired_status.json()["tickets"], [])
+
+    def test_expired_or_invitation_order_cannot_start_payment(self):
+        self.ready()
+        order = self.reserve()
+        Order.objects.filter(pk=order.pk).update(expires_at=timezone.now() - timedelta(seconds=1))
+        with self.assertRaises(services.PaymentError) as expired:
+            services.start_payment(order_id=order.id, access_token=order.access_token, provider=FakeProvider())
+        self.assertEqual(expired.exception.code, "hold_expired")
+        self.assertFalse(PaymentAttempt.objects.exists())
+        coupon = Coupon.objects.create(
+            event=self.event, code="INVITE100", kind="percent", value=10000, max_ticket_uses=1,
+        )
+        invitation = self.reserve(coupon_code=coupon.code)
+        with self.assertRaises(services.PaymentError) as free:
+            services.start_payment(order_id=invitation.id, access_token=invitation.access_token, provider=FakeProvider())
+        self.assertEqual(free.exception.code, "payment_not_required")
+
+    def test_bad_redirect_and_provider_error_are_retryable_without_new_attempt(self):
+        self.ready()
+        order = self.reserve()
+        fake = FakeProvider(checkout_url="https://evil.example/steal")
+        with self.assertRaises(services.PaymentError) as invalid:
+            services.start_payment(order_id=order.id, access_token=order.access_token, provider=fake)
+        self.assertEqual(invalid.exception.code, "provider_unavailable")
+        attempt = PaymentAttempt.objects.get(order=order)
+        self.assertEqual(attempt.status, "provider_error")
+        safe = FakeProvider()
+        result = services.start_payment(order_id=order.id, access_token=order.access_token, provider=safe)
+        self.assertEqual(result["redirect_url"], safe.checkout_url)
+        self.assertEqual(PaymentAttempt.objects.count(), 1)
+        self.assertEqual(PaymentAttempt.objects.get(order=order).provider_idempotency_key, attempt.provider_idempotency_key)
+
+    def test_unknown_provider_outcome_retries_with_same_idempotency_key(self):
+        self.ready()
+        order = self.reserve()
+
+        class TimeoutProvider(FakeProvider):
+            def create_checkout_order(self, **kwargs):
+                raise ProviderError("provider_unavailable")
+
+        with self.assertRaises(services.PaymentError) as pending:
+            services.start_payment(order_id=order.id, access_token=order.access_token,
+                                   provider=TimeoutProvider())
+        self.assertEqual(pending.exception.status, 503)
+        attempt = PaymentAttempt.objects.get(order=order)
+        self.assertEqual(attempt.status, "provider_error")
+        fake = FakeProvider()
+        services.start_payment(order_id=order.id, access_token=order.access_token, provider=fake)
+        self.assertEqual(fake.calls[0][1]["idempotency_key"], attempt.provider_idempotency_key)
+        self.assertEqual(PaymentAttempt.objects.count(), 1)
+
+    def test_hold_expiring_during_provider_call_never_returns_redirect(self):
+        self.ready()
+        order = self.reserve()
+
+        class SlowProvider(FakeProvider):
+            def create_checkout_order(self, **kwargs):
+                Order.objects.filter(pk=order.pk).update(expires_at=timezone.now() - timedelta(seconds=1))
+                return super().create_checkout_order(**kwargs)
+
+        with self.assertRaises(services.PaymentError) as expired:
+            services.start_payment(order_id=order.id, access_token=order.access_token,
+                                   provider=SlowProvider())
+        self.assertEqual(expired.exception.code, "hold_expired")
+        attempt = PaymentAttempt.objects.get(order=order)
+        self.assertEqual(attempt.status, "hold_expired")
+        self.assertEqual(attempt.provider_order_id, "ORD-123")
+        self.assertEqual(Ticket.objects.count(), 0)
+
+
+class ProviderAdapterTests(TestCase):
+    def test_amount_and_idempotency_are_exact_and_redirect_is_trusted(self):
+        captured = {}
+
+        def fake_request(**kwargs):
+            captured.update(kwargs)
+            return {"id": "ORD-123", "checkout_url": "https://www.mercadopago.com.ar/checkout/test", "user_id": "seller-1"}
+
+        with patch("payments.provider._request", side_effect=fake_request):
+            result = MercadoPagoOrdersProvider().create_checkout_order(
+                access_token="secret", idempotency_key=uuid.uuid4(), order_id=uuid.uuid4(),
+                amount_minor=12345, buyer_email="javi@example.com", title="Evento",
+                return_base_url="https://ticketera.example",
+            )
+        self.assertEqual(captured["path"], "/v1/orders")
+        self.assertEqual(captured["body"]["total_amount"], "123.45")
+        self.assertEqual(captured["body"]["items"][0]["unit_price"], "123.45")
+        self.assertEqual(captured["body"]["type"], "online")
+        self.assertEqual(captured["body"]["processing_mode"], "manual")
+        self.assertEqual(result["provider_order_id"], "ORD-123")
+        self.assertTrue(trusted_checkout_url(result["checkout_url"]))
+        self.assertFalse(trusted_checkout_url("https://mercadopago.com.ar.evil.example/checkout"))
+        self.assertFalse(trusted_checkout_url("http://www.mercadopago.com.ar/checkout"))

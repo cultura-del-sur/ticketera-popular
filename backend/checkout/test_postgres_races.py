@@ -1,10 +1,12 @@
 """Real row-lock races; intentionally skipped by the isolated SQLite suite."""
 
 import threading
+import hashlib
 import unittest
 import uuid
 from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
+from unittest.mock import patch
 
 from django.db import connection, connections
 from django.test import TransactionTestCase
@@ -14,6 +16,7 @@ from access.models import Venue
 from catalog.models import Event, Performance, SalesStage
 from coupons.models import Coupon
 from pricing import services as pricing_services
+from payments.models import PaymentDestination
 
 from . import services
 from .models import Order
@@ -24,6 +27,16 @@ class PostgreSQLReservationRaces(TransactionTestCase):
     def setUp(self):
         now = timezone.now()
         venue = Venue.objects.create(name="El Taller")
+        token = "checkout-race-test-token"
+        env = patch.dict("os.environ", {"TICKETERA_TEST_MP_TOKEN": token})
+        env.start()
+        self.addCleanup(env.stop)
+        PaymentDestination.objects.create(
+            venue=venue, environment="test", expected_seller_id="seller-1",
+            credential_ref="TICKETERA_TEST_MP_TOKEN", verified_seller_id="seller-1",
+            credential_fingerprint=hashlib.sha256(token.encode()).hexdigest(),
+            verified_at=timezone.now(),
+        )
         event = Event.objects.create(
             venue=venue, title="Música", description="En vivo",
             status="public", publication_at=now - timedelta(days=1),

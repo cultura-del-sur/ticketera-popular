@@ -191,6 +191,13 @@ def reserve_order(*, performance_id, data):
             )["quote"]
         except pricing_services.QuoteError as error:
             raise _quote_error(error) from error
+        if validated["payment_required"]:
+            from payments.services import _state_for_venue
+            if not _state_for_venue(event.venue)[0]["ready"]:
+                raise OrderError(
+                    "payment_not_ready", "El cobro para este espacio todavía no está habilitado.",
+                    status=409,
+                )
         stage = SalesStage.objects.get(pk=validated["stage_id"], performance=performance)
         # The signed quote has been recalculated under the performance/stage lock.
         stage.claimed_quantity += quantity

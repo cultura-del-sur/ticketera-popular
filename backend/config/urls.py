@@ -2,14 +2,17 @@ from django.contrib import admin
 from django.urls import include, path
 from catalog.stages_rest import PublicAvailabilityView
 from catalog.publication_rest import PublicEventListView, PublicEventDetailView, PublicVenueView
+from payments.urls import public_urlpatterns as payment_public_urls, venue_urlpatterns as payment_venue_urls
 
 urlpatterns = [
     path("admin/", admin.site.urls),
     path("api/v1/", include("access.urls")),
     path("api/v1/public/", include("pricing.urls")),
     path("api/v1/public/", include("checkout.urls")),
+    path("api/v1/public/", include(payment_public_urls)),
     path("api/v1/venues/<uuid:venue_pk>/", include("catalog.urls")),
     path("api/v1/venues/<uuid:venue_pk>/", include("coupons.urls")),
+    path("api/v1/venues/<uuid:venue_pk>/", include(payment_venue_urls)),
     path("api/v1/public/performances/<uuid:performance_pk>/availability/", PublicAvailabilityView.as_view()),
     path("api/v1/public/venues/<uuid:venue_pk>/", PublicVenueView.as_view()),
     path("api/v1/public/venues/<uuid:venue_pk>/events/", PublicEventListView.as_view()),

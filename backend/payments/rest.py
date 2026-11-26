@@ -1,0 +1,69 @@
+from rest_framework.permissions import AllowAny, IsAuthenticated
+from rest_framework.response import Response
+from rest_framework.views import APIView
+
+from access.services import AccessDenied
+
+from . import services
+
+
+def _error(error):
+    return Response({"code": error.code, "message": error.message},
+                    status=error.status, headers={"Cache-Control": "no-store"})
+
+
+class DestinationView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request, venue_pk):
+        try:
+            result = services.destination_status(
+                actor=request.user, venue_id=venue_pk,
+                active_venue_id=request.session.get("active_venue_id"),
+            )
+        except AccessDenied as error:
+            return Response({"code": "access_denied", "message": str(error)}, status=403)
+        return Response(result, headers={"Cache-Control": "no-store"})
+
+
+class VerifyDestinationView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request, venue_pk):
+        try:
+            result = services.verify_destination(
+                actor=request.user, venue_id=venue_pk,
+                active_venue_id=request.session.get("active_venue_id"),
+            )
+        except AccessDenied as error:
+            return Response({"code": "access_denied", "message": str(error)}, status=403)
+        except services.PaymentError as error:
+            return _error(error)
+        return Response(result, headers={"Cache-Control": "no-store"})
+
+
+class StartPaymentView(APIView):
+    authentication_classes = []
+    permission_classes = [AllowAny]
+
+    def post(self, request, order_pk):
+        token = request.data.get("access_token") if isinstance(request.data, dict) else None
+        try:
+            result = services.start_payment(order_id=order_pk, access_token=token)
+        except services.PaymentError as error:
+            return _error(error)
+        return Response(result, headers={"Cache-Control": "no-store"})
+
+
+class OrderStatusView(APIView):
+    authentication_classes = []
+    permission_classes = [AllowAny]
+
+    def get(self, request, order_pk):
+        authorization = request.headers.get("Authorization", "")
+        token = authorization[7:] if authorization.startswith("Bearer ") else None
+        try:
+            result = services.order_status(order_id=order_pk, access_token=token)
+        except services.PaymentError as error:
+            return _error(error)
+        return Response(result, headers={"Cache-Control": "no-store"})

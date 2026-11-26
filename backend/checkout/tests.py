@@ -1,6 +1,8 @@
 import json
+import hashlib
 import uuid
 from datetime import timedelta
+from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
 from django.test import TestCase
@@ -12,6 +14,7 @@ from catalog.models import Performance, SalesStage
 from catalog.services import save_event
 from coupons.models import Coupon
 from pricing import services as pricing_services
+from payments.models import PaymentDestination
 
 from . import services
 from .models import Order
@@ -23,6 +26,16 @@ class ReserveOrderTests(TestCase):
         platform = users.objects.create_superuser("hold_platform", "platform@example.com", "safe-pass-123")
         manager = users.objects.create_user("hold_manager", "manager@example.com", "safe-pass-123")
         venue = Venue.objects.create(name="El Taller")
+        token = "checkout-test-token"
+        env = patch.dict("os.environ", {"TICKETERA_TEST_MP_TOKEN": token})
+        env.start()
+        self.addCleanup(env.stop)
+        PaymentDestination.objects.create(
+            venue=venue, environment="test", expected_seller_id="seller-1",
+            credential_ref="TICKETERA_TEST_MP_TOKEN", verified_seller_id="seller-1",
+            credential_fingerprint=hashlib.sha256(token.encode()).hexdigest(),
+            verified_at=timezone.now(),
+        )
         access_services.grant_venue_admin(actor=platform, user=manager, venue=venue)
         now = timezone.now()
         self.event = save_event(
