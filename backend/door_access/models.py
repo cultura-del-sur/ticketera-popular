@@ -30,6 +30,19 @@ class DoorControl(models.Model):
                                        primary_key=True, related_name="door_control")
     mode = models.CharField(max_length=8, choices=Mode.choices, default=Mode.DIGITAL)
     locked_at = models.DateTimeField(null=True, blank=True)
+    online_sales_closed_at = models.DateTimeField(null=True, blank=True)
+    closed_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT,
+                                  null=True, blank=True, related_name="door_sales_closures")
+
+
+class PaperSnapshot(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    performance = models.OneToOneField("catalog.Performance", on_delete=models.PROTECT,
+                                       related_name="paper_snapshot")
+    generated_at = models.DateTimeField()
+    generated_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT,
+                                     related_name="paper_snapshots")
+    document = models.JSONField()
 
 
 class Admission(models.Model):

@@ -1,9 +1,11 @@
 from django.urls import path
 
-from .rest import AdmitTicketView, DoorAssignmentDetailView, DoorAssignmentsView, DoorPerformanceView, DoorTicketSearchView, DoorWorkspaceView, MobileDoorSignInView
+from .rest import AdmitTicketView, DoorAssignmentDetailView, DoorAssignmentsView, DoorPerformanceView, DoorTicketSearchView, DoorWorkspaceView, MobileDoorSignInView, PaperClosureView, PaperSnapshotView
 
 
 venue_urlpatterns = [
+    path("events/<uuid:event_pk>/performances/<uuid:performance_pk>/paper/closure/", PaperClosureView.as_view()),
+    path("events/<uuid:event_pk>/performances/<uuid:performance_pk>/paper/snapshot/", PaperSnapshotView.as_view()),
     path("events/<uuid:event_pk>/performances/<uuid:performance_pk>/door-assignments/", DoorAssignmentsView.as_view()),
     path("events/<uuid:event_pk>/performances/<uuid:performance_pk>/door-assignments/<int:user_pk>/", DoorAssignmentDetailView.as_view()),
 ]

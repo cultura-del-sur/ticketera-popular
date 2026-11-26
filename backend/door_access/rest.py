@@ -11,6 +11,7 @@ from access.services import AccessDenied
 from . import services
 from . import admission
 from . import search
+from . import paper
 from .mobile_auth import MobileDoorAuthentication, TOKEN_MAX_AGE, authenticate_mobile_user, issue_mobile_token
 
 
@@ -149,3 +150,54 @@ class MobileDoorSignInView(APIView):
         cache.delete(key)
         return Response({"token": issue_mobile_token(user), "expires_in_seconds": TOKEN_MAX_AGE},
                         headers={"Cache-Control": "no-store"})
+
+
+class PaperClosureView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def _scope(self, request, venue_pk, event_pk, performance_pk):
+        return {"actor": request.user, "venue_id": venue_pk, "event_id": event_pk,
+                "performance_id": performance_pk, "active_venue_id": request.session.get("active_venue_id")}
+
+    def get(self, request, venue_pk, event_pk, performance_pk):
+        try:
+            result = paper.closure_preview(**self._scope(request, venue_pk, event_pk, performance_pk))
+        except AccessDenied as error:
+            return _denied(error)
+        return Response(result, headers={"Cache-Control": "no-store"})
+
+    def post(self, request, venue_pk, event_pk, performance_pk):
+        try:
+            result = paper.close_online_sales(
+                **self._scope(request, venue_pk, event_pk, performance_pk), body=request.data,
+            )
+        except AccessDenied as error:
+            return _denied(error)
+        except paper.PaperError as error:
+            return Response({"code": error.code, "message": error.message}, status=error.status,
+                            headers={"Cache-Control": "no-store"})
+        return Response(result, headers={"Cache-Control": "no-store"})
+
+
+class PaperSnapshotView(PaperClosureView):
+    def get(self, request, venue_pk, event_pk, performance_pk):
+        try:
+            result = paper.get_snapshot(**self._scope(request, venue_pk, event_pk, performance_pk))
+        except AccessDenied as error:
+            return _denied(error)
+        except paper.PaperError as error:
+            return Response({"code": error.code, "message": error.message}, status=error.status,
+                            headers={"Cache-Control": "no-store"})
+        return Response(result, headers={"Cache-Control": "no-store"})
+
+    def post(self, request, venue_pk, event_pk, performance_pk):
+        try:
+            result = paper.print_snapshot(
+                **self._scope(request, venue_pk, event_pk, performance_pk), body=request.data,
+            )
+        except AccessDenied as error:
+            return _denied(error)
+        except paper.PaperError as error:
+            return Response({"code": error.code, "message": error.message}, status=error.status,
+                            headers={"Cache-Control": "no-store"})
+        return Response(result, headers={"Cache-Control": "no-store"})

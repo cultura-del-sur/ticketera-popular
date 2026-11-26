@@ -166,6 +166,9 @@ def reserve_order(*, performance_id, data):
             if existing.request_fingerprint != fingerprint:
                 raise OrderError("idempotency_conflict", "Esa clave de reintento ya corresponde a otro pedido.", status=409)
             return existing
+        from door_access.paper import sales_closed
+        if sales_closed(performance.id):
+            raise OrderError("sales_closed", "La venta online para esta función cerró.", status=409)
         previous = _decoded_quote(quote_token=quote_token, performance_id=identifier)
         quantity = previous.get("quantity")
         if type(quantity) is not int or quantity <= 0 or quantity > event.max_tickets_per_order:

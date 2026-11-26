@@ -44,7 +44,8 @@ def offer_availability(*, performance, now=None):
     now = now or timezone.now()
     from checkout.services import expire_holds_for_performance
     expire_holds_for_performance(performance_id=performance.id, now=now)
-    if performance.starts_at <= now:
+    from door_access.paper import sales_closed
+    if performance.starts_at <= now or sales_closed(performance.id):
         return {
             "state": "closed", "active_stage_id": None, "price_minor": None,
             "available_quantity": 0, "next_opens_at": None,

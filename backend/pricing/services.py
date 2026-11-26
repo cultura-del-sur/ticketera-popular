@@ -39,6 +39,12 @@ def _current(*, performance_id, quantity, coupon_code=None, now=None, expire_hol
         performance = publication.public_performance(performance_id=performance_id, now=now)
     except publication.PublicNotFound:
         raise QuoteError("not_found", "La oferta no está disponible.", status=404) from None
+    from door_access.paper import sales_closed
+    if sales_closed(performance.id):
+        raise QuoteError(
+            "sales_closed", "La venta online para esta función cerró.",
+            availability={"state": "closed", "available_quantity": 0, "next_opens_at": None}, status=409,
+        )
     if now >= performance.starts_at:
         raise QuoteError(
             "offer_unavailable", "La venta para esta función cerró.",

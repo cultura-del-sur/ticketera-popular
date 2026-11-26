@@ -1,0 +1,9 @@
+@media print {
+  @page { margin: 8mm; }
+  body { color: #000 !important; background: #fff !important; font-size: 11pt; }
+  .paper-controls { display: none !important; }
+  .paper-list { max-width: none !important; padding: 0 !important; }
+  .paper-row { break-inside: avoid; min-height: 14mm; }
+  .paper-mark { width: 20mm; border: 1px solid #000; min-height: 9mm; }
+  .paper-section { break-before: auto; }
+}

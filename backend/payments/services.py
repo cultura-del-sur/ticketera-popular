@@ -172,6 +172,10 @@ def _claim_attempt(*, order_id, access_token):
         if not state["ready"]:
             raise PaymentError("payment_not_ready", "El cobro para este espacio todavía no está habilitado.")
         attempt = PaymentAttempt.objects.select_for_update().filter(order=order).first()
+        if attempt is None:
+            from door_access.paper import sales_closed
+            if sales_closed(order.performance_id):
+                raise PaymentError("sales_closed", "La venta online para esta función cerró.")
         if attempt is not None:
             if attempt.credential_fingerprint != destination.credential_fingerprint:
                 raise PaymentError("payment_not_ready", "La cuenta de cobro cambió. Contactá al espacio.")
