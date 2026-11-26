@@ -14,16 +14,21 @@ export type Quote = {
   total_minor: number;
   fee_kind: "fixed" | "percent";
   fee_value: number;
+  coupon_id: string | null;
+  coupon_code: string | null;
+  coupon_kind: "fixed" | "percent" | null;
+  coupon_value: number | null;
+  payment_required: boolean;
   quote_token: string;
 };
 
 export type QuoteResult = { ok: true; quote: Quote } | { ok: false; code: string; message: string; availability?: { state: string } };
 
-export async function requestQuote(performanceId: string, quantity: number): Promise<QuoteResult> {
+export async function requestQuote(performanceId: string, quantity: number, couponCode?: string): Promise<QuoteResult> {
   let response: Response;
   try {
     response = await fetch(`${apiBase}/api/v1/public/performances/${encodeURIComponent(performanceId)}/quote/`, {
-      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ quantity }), cache: "no-store",
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ quantity, ...(couponCode ? { coupon_code: couponCode } : {}) }), cache: "no-store",
     });
   } catch { return { ok: false, code: "unavailable", message: "No pudimos conectar para calcular el precio. Reintentá." }; }
   const data = await response.json().catch(() => ({}));

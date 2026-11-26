@@ -29,6 +29,9 @@ Requires Python 3.14, `uv`, Node.js 24, npm, and Docker with Compose.
    with El Taller before public release.
 10. Available public functions offer a server-calculated ARS price breakdown.
     The quote is revalidated before proceeding and does not yet reserve tickets.
+11. Venue administrators can configure event coupons and invitations. Buyers
+    enter a code on the quote page; a 100% invitation shows zero fee and no
+    payment requirement.
 
 `DJANGO_SECRET_KEY` must be set outside development. The web server forwards
 HttpOnly session cookies to the Django API. Keep the API and web origins on

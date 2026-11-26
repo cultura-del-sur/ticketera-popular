@@ -23,7 +23,10 @@ class QuoteView(APIView):
     def post(self, request, performance_pk):
         if not isinstance(request.data, dict):
             return Response({"code": "invalid_request", "message": "Ingresá una cantidad."}, status=400)
-        return _response(lambda: services.quote(performance_id=performance_pk, quantity=request.data.get("quantity")))
+        return _response(lambda: services.quote(
+            performance_id=performance_pk, quantity=request.data.get("quantity"),
+            coupon_code=request.data.get("coupon_code"),
+        ))
 
 
 class ValidateQuoteView(APIView):

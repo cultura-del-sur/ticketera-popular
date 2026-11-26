@@ -24,6 +24,7 @@ export default async function EventPage({ params }: { params: Promise<{ id: stri
     <section className="space-y-2"><h2 className="font-semibold">Funciones en vista privada</h2>{event.performances.length === 0 ? <p>Aún no hay funciones.</p> : <ul className="space-y-2">{event.performances.map((performance) => <li key={performance.id} className="rounded-md border p-3"><p>{performance.starts_at_local.replace("T", " ")} ({performance.venue_timezone})</p><p>Estado: {performance.publication_status.state} · Venta: {performance.availability.state}</p></li>)}</ul>}</section>
     <PublicationControls venueId={id} eventId={eventId} timezone={venue.timezone} status={event.publication_status} />
     <Link className="inline-block font-medium underline" href={`/workspace/venues/${id}/events/${event.id}/performances`}>Administrar funciones</Link>
+    <Link className="block font-medium underline" href={`/workspace/venues/${id}/events/${event.id}/coupons`}>Administrar cupones e invitaciones</Link>
     <EventForm venueId={id} initial={event} />
   </Card></main>;
 }

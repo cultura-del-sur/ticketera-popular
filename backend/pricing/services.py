@@ -4,6 +4,8 @@ from django.core import signing
 from django.utils import timezone
 
 from catalog import publication, stages
+from coupons import services as coupon_services
+from coupons.models import Coupon
 
 
 QUOTE_SALT = "ticketera.pricing.quote.v1"
@@ -28,7 +30,7 @@ def _availability_payload(state):
     }
 
 
-def _current(*, performance_id, quantity, now=None):
+def _current(*, performance_id, quantity, coupon_code=None, now=None):
     now = now or timezone.now()
     try:
         performance = publication.public_performance(performance_id=performance_id, now=now)
@@ -65,7 +67,23 @@ def _current(*, performance_id, quantity, now=None):
     else:
         raise QuoteError("offer_unavailable", "La tarifa de esta oferta no está configurada.", status=409)
     original = unit_price * quantity
-    fee = fee_per_ticket * quantity
+    coupon = None
+    discount_per_ticket = 0
+    if coupon_code is not None and coupon_code != "":
+        try:
+            coupon = coupon_services.coupon_for_quote(
+                event=event, code=coupon_code, quantity=quantity,
+            )
+        except coupon_services.CouponUnavailable as error:
+            message = ("El cupón no tiene usos suficientes para esta cantidad."
+                       if error.code == "coupon_exhausted" else "El cupón no está disponible para este evento.")
+            raise QuoteError(error.code, message, fields={"coupon_code": message}) from error
+        if coupon.kind == Coupon.Kind.FIXED:
+            discount_per_ticket = min(unit_price, coupon.value)
+        else:
+            discount_per_ticket = min(unit_price, (unit_price * coupon.value + 5000) // 10000)
+    discount = discount_per_ticket * quantity
+    fee = 0 if coupon is not None and coupon.is_invitation else fee_per_ticket * quantity
     return {
         "currency": "ARS",
         "performance_id": str(performance.id),
@@ -73,16 +91,22 @@ def _current(*, performance_id, quantity, now=None):
         "quantity": quantity,
         "unit_original_price_minor": unit_price,
         "original_price_minor": original,
-        "discount_minor": 0,
+        "discount_minor": discount,
         "service_fee_minor": fee,
-        "total_minor": original + fee,
+        "total_minor": original - discount + fee,
         "fee_kind": event.fee_kind,
         "fee_value": event.fee_value,
+        "coupon_id": str(coupon.id) if coupon else None,
+        "coupon_code": coupon.code if coupon else None,
+        "coupon_kind": coupon.kind if coupon else None,
+        "coupon_value": coupon.value if coupon else None,
+        "payment_required": not (coupon is not None and coupon.is_invitation),
     }
 
 
-def quote(*, performance_id, quantity, now=None):
-    amounts = _current(performance_id=performance_id, quantity=quantity, now=now)
+def quote(*, performance_id, quantity, coupon_code=None, now=None):
+    amounts = _current(performance_id=performance_id, quantity=quantity,
+                       coupon_code=coupon_code, now=now)
     return {**amounts, "quote_token": signing.dumps(amounts, salt=QUOTE_SALT)}
 
 
@@ -98,7 +122,8 @@ def validate_quote(*, performance_id, quote_token, now=None):
     if not isinstance(previous, dict) or previous.get("performance_id") != str(performance_id):
         raise QuoteError("invalid_quote", "Solicitá una cotización para esta función.", fields={"quote_token": "La cotización no corresponde a esta función."})
     try:
-        current = _current(performance_id=performance_id, quantity=previous.get("quantity"), now=now)
+        current = _current(performance_id=performance_id, quantity=previous.get("quantity"),
+                           coupon_code=previous.get("coupon_code"), now=now)
     except QuoteError as error:
         if error.code == "not_found":
             raise QuoteError("quote_changed", "La oferta dejó de estar disponible. Revisá una nueva cotización.", status=409) from error

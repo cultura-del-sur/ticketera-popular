@@ -19,6 +19,7 @@ INSTALLED_APPS = [
     "access",
     "catalog",
     "pricing",
+    "coupons",
 ]
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
