@@ -126,7 +126,7 @@ class CouponTests(TestCase):
         Coupon.objects.filter(pk=created.json()["id"]).update(reserved_uses=1)
         stale = self.post_json(self.validate_url, {"quote_token": quote["quote_token"]})
         self.assertEqual(stale.status_code, 409)
-        self.assertEqual(stale.json()["code"], "quote_changed")
+        self.assertEqual(stale.json()["code"], "coupon_exhausted")
         other_event = Event.objects.create(venue=self.venue, title="Otra obra", description="Otra")
         other_performance = Performance.objects.create(
             event=other_event, starts_at=timezone.now() + timedelta(days=5),

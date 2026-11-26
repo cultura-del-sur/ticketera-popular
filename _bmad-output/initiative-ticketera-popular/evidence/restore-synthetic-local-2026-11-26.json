@@ -1,0 +1,67 @@
+{
+  "cleanup": "created-database-dropped",
+  "duration_seconds": 0.287,
+  "kind": "synthetic-local",
+  "restored_database": "ticketera_rehearsal_restore_031357be23c8",
+  "result": "passed",
+  "run_id": "031357be23c8",
+  "source_label": "synthetic-local",
+  "started_at": "2026-11-26T18:22:36.399227+00:00",
+  "tables": {
+    "cash_sales_cashadmission": {
+      "match": true,
+      "restored": {
+        "count": 1,
+        "sha256": "542a81a0dd5f87c7b2fd06611781376ab82abc011bbe2c7e8e8428b04d67afe8"
+      },
+      "source": {
+        "count": 1,
+        "sha256": "542a81a0dd5f87c7b2fd06611781376ab82abc011bbe2c7e8e8428b04d67afe8"
+      }
+    },
+    "cash_sales_cashsale": {
+      "match": true,
+      "restored": {
+        "count": 1,
+        "sha256": "8ead7ce860318bc136566a310d47ab322b217ae8d2889c447a4bcaa9724e0113"
+      },
+      "source": {
+        "count": 1,
+        "sha256": "8ead7ce860318bc136566a310d47ab322b217ae8d2889c447a4bcaa9724e0113"
+      }
+    },
+    "checkout_order": {
+      "match": true,
+      "restored": {
+        "count": 1,
+        "sha256": "bd4482f79e626ed1315a25af53d83d9987e3e2d85984866e1244a24201815e5e"
+      },
+      "source": {
+        "count": 1,
+        "sha256": "bd4482f79e626ed1315a25af53d83d9987e3e2d85984866e1244a24201815e5e"
+      }
+    },
+    "checkout_ticket": {
+      "match": true,
+      "restored": {
+        "count": 1,
+        "sha256": "3745aee659a1270704914b2f1a9fba1806273c1f859ed132f252200d9190bba1"
+      },
+      "source": {
+        "count": 1,
+        "sha256": "3745aee659a1270704914b2f1a9fba1806273c1f859ed132f252200d9190bba1"
+      }
+    },
+    "door_access_admission": {
+      "match": true,
+      "restored": {
+        "count": 1,
+        "sha256": "2b83154a2624aa94f4d7bc612b9a1375b5f48608966f2e708a60ab53424e0bf0"
+      },
+      "source": {
+        "count": 1,
+        "sha256": "2b83154a2624aa94f4d7bc612b9a1375b5f48608966f2e708a60ab53424e0bf0"
+      }
+    }
+  }
+}
