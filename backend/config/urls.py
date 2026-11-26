@@ -21,6 +21,7 @@ urlpatterns = [
     path("api/v1/venues/<uuid:venue_pk>/", include(payment_venue_urls)),
     path("api/v1/venues/<uuid:venue_pk>/", include(artist_managed_urls)),
     path("api/v1/venues/<uuid:venue_pk>/", include(door_venue_urls)),
+    path("api/v1/venues/<uuid:venue_pk>/", include(cash_sales_urls.venue_urlpatterns)),
     path("api/v1/artists/", include(artist_urlpatterns)),
     path("api/v1/door/", include(door_urlpatterns)),
     path("api/v1/door/", include(cash_sales_urls)),

@@ -108,7 +108,7 @@ def replace_sales_stages(*, actor, venue_id, event_id, performance_id, active_ve
     return list(performance.sales_stages.order_by("position", "id"))
 
 
-def stage_availability(*, performance, now=None):
+def stage_availability(*, performance, now=None, replacing_manual_order_id=None):
     """Evaluate only the stage timetable; publication and closure gate it upstream.
 
     Checkout must lock the performance and stage rows before consuming this
@@ -129,7 +129,9 @@ def stage_availability(*, performance, now=None):
     # Unused allocations from every earlier stage roll into the current one.
     from cash_sales.services import occupied_capacity
 
-    physical_remaining = max(performance.capacity - occupied_capacity(performance), 0)
+    physical_remaining = max(performance.capacity - occupied_capacity(
+        performance, replacing_manual_order_id=replacing_manual_order_id,
+    ), 0)
     available = min(sum(stage.allocation - stage.claimed_quantity for stage in opened), physical_remaining)
     if available > 0:
         state = "available"

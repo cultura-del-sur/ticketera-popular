@@ -10,6 +10,7 @@ from catalog.services import get_event
 from checkout.models import Order, Ticket
 from payments.models import PaymentAttempt, PaymentException, ProviderAdjustment
 from cash_sales.models import CashAdmission
+from door_access.models import PaperAdmission, PendingBuyerDoorAdmission
 
 from .services import require_artist_event
 
@@ -80,6 +81,7 @@ def _ledger(event):
                 "ticket_id": str(ticket.id), "order_id": str(order.id),
                 "performance_id": str(order.performance_id),
                 "sale_at": (order.issued_at or ticket.issued_at).isoformat(),
+                "sale_on": None, "recorded_at": None,
                 "channel": "online" if order.payment_required else "invitation",
                 "buyer_name": order.buyer_name, "buyer_email": order.buyer_email,
                 "original_price_minor": original[index], "discount_minor": discount[index],
@@ -103,14 +105,16 @@ def _ledger(event):
             rows.append({
                 "ticket_id": str(admission.id), "order_id": str(sale.id),
                 "performance_id": str(sale.performance_id),
-                "sale_at": admission.admitted_at.isoformat(),
+                "sale_at": admission.admitted_at.isoformat() if admission.admitted_at else None,
+                "sale_on": admission.admitted_on.isoformat() if admission.admitted_on else None,
+                "recorded_at": sale.recorded_at.isoformat(),
                 "channel": "cash", "provenance": sale.provenance,
                 "buyer_name": "", "buyer_email": "",
                 "original_price_minor": prices[index], "discount_minor": 0,
                 "service_fee_minor": 0, "total_minor": prices[index],
                 "payment_outcome": "cash_collected",
             })
-    rows.sort(key=lambda item: (item["sale_at"], item["order_id"], item["ticket_id"]))
+    rows.sort(key=lambda item: (item["sale_on"] or item["sale_at"] or "", item["order_id"], item["ticket_id"]))
     return rows, payment_by_order
 
 
@@ -126,6 +130,21 @@ def _report(event, *, performance_id=None, channel=None, now=None):
     if errors:
         raise ReportValidationError(errors)
     rows, payments = _ledger(event)
+    attendance = [{
+        "kind": "paper", "performance_id": str(item.ticket.order.performance_id),
+        "ticket_id": str(item.ticket_id), "order_id": str(item.ticket.order_id),
+        "quantity": 1, "admitted_at": item.admitted_at.isoformat(),
+        "recorded_at": item.recorded_at.isoformat(),
+    } for item in PaperAdmission.objects.filter(ticket__order__performance__event=event)
+        .select_related("ticket__order").order_by("admitted_at", "id")]
+    attendance.extend({
+        "kind": "pending_buyer", "performance_id": str(item.order.performance_id),
+        "ticket_id": None, "order_id": str(item.order_id),
+        "quantity": item.admitted_quantity, "admitted_at": item.admitted_at.isoformat(),
+        "recorded_at": item.admitted_at.isoformat(),
+    } for item in PendingBuyerDoorAdmission.objects.filter(order__performance__event=event)
+        .select_related("order").order_by("admitted_at", "id"))
+    attendance = [item for item in attendance if not performance_id or item["performance_id"] == performance_id]
     pending_attempts = list(PaymentAttempt.objects.filter(
         order__performance__event=event,
         outcome__in=[PaymentAttempt.Outcome.UNKNOWN, PaymentAttempt.Outcome.PENDING],
@@ -173,6 +192,7 @@ def _report(event, *, performance_id=None, channel=None, now=None):
                                 **_totals([row for row in rows if row["performance_id"] == str(performance.id)])}
                                for performance in performances],
         "rows": selected,
+        "attendance": attendance,
         "payment_adjustments": adjustments,
         "payment_exceptions": [{
             "order_id": str(case.order_id), "performance_id": str(case.order.performance_id),

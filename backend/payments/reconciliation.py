@@ -129,9 +129,13 @@ def _reacquire_or_except(*, order, performance, now):
     if not stage_rows:
         return _paid_unfulfilled(order, PaymentException.Reason.STAGE_UNAVAILABLE)
     from cash_sales.services import occupied_capacity
-    if performance.capacity - occupied_capacity(performance) < order.quantity:
+    if performance.capacity - occupied_capacity(
+        performance, replacing_manual_order_id=order.id,
+    ) < order.quantity:
         return _paid_unfulfilled(order, PaymentException.Reason.CAPACITY_UNAVAILABLE)
-    availability = stages.stage_availability(performance=performance, now=now)
+    availability = stages.stage_availability(
+        performance=performance, now=now, replacing_manual_order_id=order.id,
+    )
     if availability["state"] != "available" or availability["available_quantity"] < order.quantity:
         return _paid_unfulfilled(order, PaymentException.Reason.STAGE_UNAVAILABLE)
     coupon = None

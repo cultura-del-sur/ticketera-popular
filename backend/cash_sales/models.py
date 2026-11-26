@@ -19,6 +19,10 @@ class CashSale(models.Model):
     recorded_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT,
                                     related_name="cash_sales_recorded")
     recorded_at = models.DateTimeField()
+    occurred_on = models.DateField(null=True, blank=True)
+    capacity_at_recording = models.PositiveIntegerField(null=True, blank=True)
+    occupied_before_recording = models.PositiveIntegerField(null=True, blank=True)
+    over_capacity_by = models.PositiveIntegerField(default=0)
 
     class Meta:
         constraints = [
@@ -34,8 +38,9 @@ class CashAdmission(models.Model):
     sale = models.ForeignKey(CashSale, on_delete=models.PROTECT, related_name="admissions")
     position = models.PositiveIntegerField()
     admitted_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT,
-                                    related_name="cash_admissions_recorded")
-    admitted_at = models.DateTimeField()
+                                    related_name="cash_admissions_recorded", null=True, blank=True)
+    admitted_at = models.DateTimeField(null=True, blank=True)
+    admitted_on = models.DateField(null=True, blank=True)
 
     class Meta:
         constraints = [

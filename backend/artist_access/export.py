@@ -5,12 +5,13 @@ from io import StringIO
 
 
 HEADERS = [
-    "tipo_fila", "evento_id", "funcion_id", "fecha_funcion", "fecha_venta",
+    "tipo_fila", "evento_id", "funcion_id", "fecha_funcion", "fecha_venta", "fecha_carga",
     "canal", "procedencia", "entrada_id", "pedido_id", "nombre_comprador", "email_comprador",
     "cantidad_entradas", "precio_original_centavos", "descuento_centavos",
     "tarifa_servicio_centavos", "total_centavos", "estado_pago", "tipo_ajuste",
     "importe_ajuste_centavos", "moneda_ajuste", "estado_ajuste", "fecha_ajuste",
     "motivo_excepcion", "estado_excepcion", "generado_en", "estado_actualizacion",
+    "tipo_asistencia", "fecha_ingreso", "fecha_registro_asistencia",
 ]
 
 
@@ -39,7 +40,8 @@ def serialize_report(report):
 
     for row in report["rows"]:
         write("entrada", funcion_id=row["performance_id"],
-              fecha_funcion=dates.get(row["performance_id"]), fecha_venta=row["sale_at"],
+              fecha_funcion=dates.get(row["performance_id"]),
+              fecha_venta=row.get("sale_on") or row["sale_at"], fecha_carga=row.get("recorded_at"),
               canal=row["channel"], procedencia=row.get("provenance"),
               entrada_id=row["ticket_id"], pedido_id=row["order_id"],
               nombre_comprador=row["buyer_name"], email_comprador=row["buyer_email"],
@@ -48,6 +50,13 @@ def serialize_report(report):
               descuento_centavos=row["discount_minor"],
               tarifa_servicio_centavos=row["service_fee_minor"],
               total_centavos=row["total_minor"], estado_pago=row["payment_outcome"])
+
+    for item in report.get("attendance", []):
+        write("asistencia", funcion_id=item["performance_id"],
+              fecha_funcion=dates.get(item["performance_id"]),
+              entrada_id=item["ticket_id"], pedido_id=item["order_id"],
+              cantidad_entradas=item["quantity"], tipo_asistencia=item["kind"],
+              fecha_ingreso=item["admitted_at"], fecha_registro_asistencia=item["recorded_at"])
 
     def total(kind, values, performance_id=None):
         write(kind, funcion_id=performance_id, fecha_funcion=dates.get(performance_id),

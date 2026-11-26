@@ -22,7 +22,7 @@ from payments.models import PaymentException
 from payments.reconciliation import _reacquire_or_except
 
 from .models import CashAdmission, CashSale
-from .services import record_connected_sale
+from .services import occupied_capacity, record_connected_sale
 
 
 class ConnectedCashSaleTests(TestCase):
@@ -51,6 +51,80 @@ class ConnectedCashSaleTests(TestCase):
 
     def post(self, data):
         return self.client.post(self.url, data=json.dumps(data), content_type="application/json")
+
+    def _manual_pending_admission(self, *, status):
+        order = Order.objects.create(
+            performance=self.performance, stage=self.stage, stage_id_snapshot=self.stage.id,
+            idempotency_key=uuid.uuid4(), request_fingerprint="x" * 64,
+            buyer_name="Pendiente", buyer_email="pendiente@example.com",
+            status=status, quantity=1, unit_original_price_minor=100,
+            original_price_minor=100, discount_minor=0, service_fee_minor=0,
+            total_minor=100, fee_kind="fixed", fee_value=0, payment_required=True,
+            expires_at=self.today - timedelta(hours=1),
+            released_at=self.today - timedelta(minutes=30) if status == Order.Status.EXPIRED else None,
+        )
+        snapshot = PaperSnapshot.objects.create(performance=self.performance,
+                                                generated_at=self.today - timedelta(hours=2),
+                                                generated_by=self.manager, document={})
+        decision = PendingBuyerDecision.objects.create(
+            snapshot=snapshot, order=order, idempotency_key=uuid.uuid4(),
+            request_fingerprint="x" * 64, choice="admit", context="Ingreso manual en puerta",
+            observed_payment_state="pending", observed_order_status=status,
+            decided_by=self.manager, decided_at=self.today,
+        )
+        PendingBuyerDoorAdmission.objects.create(
+            order=order, decision=decision, admitted_quantity=1,
+            admitted_by=self.manager, admitted_at=self.today,
+        )
+        if status == Order.Status.HELD:
+            self.stage.claimed_quantity = 1
+            self.stage.save(update_fields=["claimed_quantity"])
+        return order
+
+    def test_live_hold_and_manual_admission_share_one_place(self):
+        self._manual_pending_admission(status=Order.Status.HELD)
+        self.assertEqual(occupied_capacity(self.performance), 1)
+        with patch("cash_sales.services.timezone.now", return_value=self.today):
+            response = self.post({"idempotency_key": str(uuid.uuid4()), "quantity": 2,
+                                  "collected_minor": 200})
+        self.assertEqual(response.status_code, 201)
+        self.assertEqual(occupied_capacity(self.performance), 3)
+
+    def test_released_hold_manual_admission_still_occupies_place(self):
+        self._manual_pending_admission(status=Order.Status.EXPIRED)
+        self.assertEqual(occupied_capacity(self.performance), 1)
+        with patch("cash_sales.services.timezone.now", return_value=self.today):
+            saved = self.post({"idempotency_key": str(uuid.uuid4()), "quantity": 2,
+                               "collected_minor": 200})
+            denied = self.post({"idempotency_key": str(uuid.uuid4()), "quantity": 1,
+                                "collected_minor": 100})
+        self.assertEqual(saved.status_code, 201)
+        self.assertEqual(denied.json()["code"], "capacity_exhausted")
+
+    def test_late_approval_replaces_manual_admission_without_double_counting(self):
+        self.performance.capacity = 1
+        self.performance.starts_at = timezone.now() + timedelta(days=2)
+        self.performance.status = "public"
+        self.performance.publication_at = timezone.now() - timedelta(days=1)
+        self.performance.save(update_fields=["capacity", "starts_at", "status", "publication_at"])
+        self.stage.allocation = 1
+        self.stage.save(update_fields=["allocation"])
+        self.event.status = "public"
+        self.event.publication_at = timezone.now() - timedelta(days=1)
+        self.event.save(update_fields=["status", "publication_at"])
+        order = self._manual_pending_admission(status=Order.Status.EXPIRED)
+        approval_time = self.performance.starts_at - timedelta(hours=1)
+        self.assertEqual(occupied_capacity(self.performance), 1)
+        with transaction.atomic():
+            locked = Performance.objects.select_for_update().get(pk=self.performance.pk)
+            _reacquire_or_except(order=order, performance=locked, now=approval_time)
+        order.refresh_from_db()
+        self.stage.refresh_from_db()
+        self.assertEqual(order.status, Order.Status.ISSUED)
+        self.assertEqual(order.tickets.count(), 1)
+        self.assertEqual(self.stage.claimed_quantity, 1)
+        self.assertEqual(occupied_capacity(self.performance), 1)
+        self.assertEqual(PendingBuyerDoorAdmission.objects.filter(order=order).count(), 1)
 
     def test_sale_admits_each_entry_atomically_and_retry_is_idempotent(self):
         key = str(uuid.uuid4())
