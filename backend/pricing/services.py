@@ -93,6 +93,7 @@ def _current(*, performance_id, quantity, coupon_code=None, now=None, expire_hol
             discount_per_ticket = min(unit_price, (unit_price * coupon.value + 5000) // 10000)
     discount = discount_per_ticket * quantity
     fee = 0 if coupon is not None and coupon.is_invitation else fee_per_ticket * quantity
+    total = original - discount + fee
     return {
         "currency": "ARS",
         "performance_id": str(performance.id),
@@ -102,14 +103,14 @@ def _current(*, performance_id, quantity, coupon_code=None, now=None, expire_hol
         "original_price_minor": original,
         "discount_minor": discount,
         "service_fee_minor": fee,
-        "total_minor": original - discount + fee,
+        "total_minor": total,
         "fee_kind": event.fee_kind,
         "fee_value": event.fee_value,
         "coupon_id": str(coupon.id) if coupon else None,
         "coupon_code": coupon.code if coupon else None,
         "coupon_kind": coupon.kind if coupon else None,
         "coupon_value": coupon.value if coupon else None,
-        "payment_required": not (coupon is not None and coupon.is_invitation),
+        "payment_required": total > 0,
     }
 
 

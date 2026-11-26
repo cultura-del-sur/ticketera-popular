@@ -54,6 +54,7 @@ def attendance_status(*, actor, venue_id, event_id, performance_id, active_venue
         } if admission else None})
     return {"performance_id": str(performance.id), "snapshot_id": str(snapshot.id),
             "snapshot_generated_at": snapshot.generated_at.isoformat(),
+            "venue_timezone": performance.event.venue.timezone,
             "event_title": snapshot.document.get("event_title", performance.event.title),
             "rows": rows}
 

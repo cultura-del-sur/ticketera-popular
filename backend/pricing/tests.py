@@ -115,6 +115,24 @@ class QuoteTests(TestCase):
         self.assertEqual(stale.json()["code"], "coupon_exhausted")
         self.assertIn("coupon_code", stale.json()["fields"])
 
+    def test_fixed_coupon_covering_price_is_free_only_when_no_fee_remains(self):
+        coupon = Coupon.objects.create(event=self.event, code="TOTALFIJO", kind="fixed",
+                                       value=150000, max_ticket_uses=2)
+        with_fee = self.post(self.quote_url, {"quantity": 1, "coupon_code": coupon.code}).json()
+        self.assertEqual(with_fee["discount_minor"], 100000)
+        self.assertEqual(with_fee["service_fee_minor"], 12500)
+        self.assertEqual(with_fee["total_minor"], 12500)
+        self.assertTrue(with_fee["payment_required"])
+
+        self.event.fee_value = 0
+        self.event.save(update_fields=["fee_value"])
+        free = self.post(self.quote_url, {"quantity": 1, "coupon_code": coupon.code}).json()
+        self.assertEqual(free["discount_minor"], 100000)
+        self.assertEqual(free["service_fee_minor"], 0)
+        self.assertEqual(free["total_minor"], 0)
+        self.assertFalse(free["payment_required"])
+        self.assertEqual(self.post(self.validate_url, {"quote_token": free["quote_token"]}).status_code, 200)
+
     def test_old_quote_rejected_when_capacity_or_publication_changes(self):
         old = self.post(self.quote_url, {"quantity": 2}).json()
         self.stage.claimed_quantity = 4

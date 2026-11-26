@@ -93,6 +93,24 @@ class InvitationIssuanceTests(TestCase):
         self.coupon.refresh_from_db()
         self.assertEqual((self.coupon.reserved_uses, self.coupon.redeemed_uses), (1, 0))
 
+    def test_fixed_coupon_with_zero_fee_reserves_and_issues_without_payment_destination(self):
+        self.performance.event.fee_value = 0
+        self.performance.event.save(update_fields=["fee_value"])
+        fixed = Coupon.objects.create(
+            event=self.performance.event, code="FIJOGRATIS", kind="fixed",
+            value=20000, max_ticket_uses=2,
+        )
+        order = self.reserve(2, coupon_code=fixed.code)
+        self.assertEqual(order.total_minor, 0)
+        self.assertFalse(order.payment_required)
+        self.assertEqual(PaymentDestination.objects.count(), 0)
+        issued = self.confirm(order)
+        self.assertEqual(issued.status_code, 200)
+        self.assertEqual(issued.json()["order"]["status"], "issued")
+        self.assertEqual(Ticket.objects.filter(order=order).count(), 2)
+        fixed.refresh_from_db()
+        self.assertEqual((fixed.reserved_uses, fixed.redeemed_uses), (0, 2))
+
     def test_expired_or_paid_order_cannot_issue_as_invitation(self):
         expired = self.reserve()
         Order.objects.filter(pk=expired.pk).update(expires_at=timezone.now() - timedelta(seconds=1))

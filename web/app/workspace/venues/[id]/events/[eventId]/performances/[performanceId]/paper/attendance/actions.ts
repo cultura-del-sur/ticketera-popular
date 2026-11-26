@@ -5,7 +5,7 @@ import { apiBase } from "@/lib/api";
 
 export type Admission = { id: string; admitted_at: string; recorded_at: string; recorded_by: string };
 export type Row = { ticket_id: string; buyer_name: string; human_code: string; position: number; order_quantity: number; admission: Admission | null };
-export type AttendanceStatus = { performance_id: string; snapshot_id: string; snapshot_generated_at: string; event_title: string; rows: Row[] };
+export type AttendanceStatus = { performance_id: string; snapshot_id: string; snapshot_generated_at: string; venue_timezone: string; event_title: string; rows: Row[] };
 export type Outcome = { ticket_id: string; result: "saved" | "already_recorded" | "duplicate_in_batch" | "invalid"; admission_id?: string; admitted_at?: string; recorded_at?: string; recorded_by?: string };
 type Result = { ok: true; data: { batch_id: string; outcomes: Outcome[] } } | { ok: false; message: string };
 

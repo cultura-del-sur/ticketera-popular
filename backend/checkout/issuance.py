@@ -86,8 +86,7 @@ def issue_tickets_locked(*, order, now, late_reacquired=False):
 
 def _invitation_order(order):
     return (
-        order.coupon_id is not None and order.coupon_kind == Coupon.Kind.PERCENT
-        and order.coupon_value == 10000 and not order.payment_required
+        order.coupon_id is not None and not order.payment_required
         and order.total_minor == 0 and order.service_fee_minor == 0
         and order.discount_minor == order.original_price_minor
     )
