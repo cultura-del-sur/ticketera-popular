@@ -9,6 +9,7 @@ from catalog.models import Performance
 from catalog.services import get_event
 from checkout.models import Order, Ticket
 from payments.models import PaymentAttempt, PaymentException, ProviderAdjustment
+from cash_sales.models import CashAdmission
 
 from .services import require_artist_event
 
@@ -84,9 +85,32 @@ def _ledger(event):
                 "original_price_minor": original[index], "discount_minor": discount[index],
                 "service_fee_minor": fee[index], "total_minor": total,
                 "payment_outcome": payment["outcome"],
+                "provenance": None,
             })
         if sum(row["total_minor"] for row in rows if row["order_id"] == str(order.id)) != order.total_minor:
             raise ReportIntegrityError("Los importes de la venta no concilian.")
+    cash_by_sale = {}
+    for admission in CashAdmission.objects.filter(sale__performance__event=event).select_related("sale").order_by(
+        "sale__recorded_at", "sale_id", "position",
+    ):
+        cash_by_sale.setdefault(admission.sale_id, []).append(admission)
+    for admissions in cash_by_sale.values():
+        sale = admissions[0].sale
+        if len(admissions) != sale.quantity:
+            raise ReportIntegrityError("La cantidad de ingresos en efectivo no coincide con la venta.")
+        prices = _parts(sale.collected_minor, sale.quantity)
+        for index, admission in enumerate(admissions):
+            rows.append({
+                "ticket_id": str(admission.id), "order_id": str(sale.id),
+                "performance_id": str(sale.performance_id),
+                "sale_at": admission.admitted_at.isoformat(),
+                "channel": "cash", "provenance": sale.provenance,
+                "buyer_name": "", "buyer_email": "",
+                "original_price_minor": prices[index], "discount_minor": 0,
+                "service_fee_minor": 0, "total_minor": prices[index],
+                "payment_outcome": "cash_collected",
+            })
+    rows.sort(key=lambda item: (item["sale_at"], item["order_id"], item["ticket_id"]))
     return rows, payment_by_order
 
 
@@ -97,8 +121,8 @@ def _report(event, *, performance_id=None, channel=None, now=None):
     errors = {}
     if performance_id and performance_id not in allowed_performances:
         errors["performance_id"] = "Elegí una función de este evento."
-    if channel not in (None, "", "online", "invitation"):
-        errors["channel"] = "Elegí online o invitación."
+    if channel not in (None, "", "online", "invitation", "cash"):
+        errors["channel"] = "Elegí online, invitación o efectivo."
     if errors:
         raise ReportValidationError(errors)
     rows, payments = _ledger(event)
@@ -114,7 +138,7 @@ def _report(event, *, performance_id=None, channel=None, now=None):
     ).select_related("order").order_by("created_at", "id"))
     selected_exceptions = [case for case in exceptions
                            if (not performance_id or str(case.order.performance_id) == performance_id)
-                           and channel != "invitation"]
+                           and channel not in {"invitation", "cash"}]
     unresolved = [payment for payment in payments.values() if payment["outcome"] in {"unknown", "pending"}]
     stale_before = now - timedelta(minutes=15)
     stale = any(checked_at is None or checked_at < stale_before for checked_at in pending_attempts)
@@ -124,7 +148,7 @@ def _report(event, *, performance_id=None, channel=None, now=None):
     adjustment_scope = ProviderAdjustment.objects.filter(attempt__order__performance__event=event)
     if performance_id:
         adjustment_scope = adjustment_scope.filter(attempt__order__performance_id=performance_id)
-    if channel == "invitation":
+    if channel in {"invitation", "cash"}:
         adjustment_scope = adjustment_scope.none()
     adjustments = [{
         "order_id": str(item.attempt.order_id), "kind": item.kind,
@@ -157,7 +181,7 @@ def _report(event, *, performance_id=None, channel=None, now=None):
             "created_at": case.created_at.isoformat(),
             "resolved_at": case.resolved_at.isoformat() if case.resolved_at else None,
         } for case in selected_exceptions],
-        "unavailable_channels": ["cash"],
+        "unavailable_channels": [],
     }
 
 

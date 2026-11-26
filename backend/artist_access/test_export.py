@@ -128,7 +128,7 @@ class SalesExportTests(TestCase):
         self.assertEqual(int(next(row for row in rows if row["tipo_fila"] == "total_evento")["total_centavos"]),
                          report["event_totals"]["total_minor"])
         self.assertFalse(any(row["tipo_fila"] == "ajuste" for row in rows))
-        self.assertEqual(self.client.get(self.artist_export, {"channel": "cash"}).status_code, 400)
+        self.assertEqual(self.csv_rows(self.client.get(self.artist_export, {"channel": "cash"}))[0]["tipo_fila"], "total_filtrado")
 
     def test_denied_unknown_revoked_and_write_method(self):
         self.login(self.other)
@@ -155,9 +155,9 @@ class SalesExportTests(TestCase):
         self.assertEqual(response.status_code, 503)
         self.assertEqual(response.json()["code"], "report_unavailable")
 
-    def test_no_sales_still_exports_zero_totals_and_unavailable_cash_note(self):
+    def test_no_sales_still_exports_zero_totals(self):
         self.login(self.artist)
         rows = self.csv_rows(self.client.get(self.artist_export))
         self.assertEqual([row["tipo_fila"] for row in rows],
-                         ["total_filtrado", "total_evento", "total_funcion", "canal_no_disponible"])
+                         ["total_filtrado", "total_evento", "total_funcion"])
         self.assertEqual(next(row for row in rows if row["tipo_fila"] == "total_evento")["total_centavos"], "0")

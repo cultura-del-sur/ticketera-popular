@@ -128,7 +128,8 @@ def _reacquire_or_except(*, order, performance, now):
     stage_rows = list(SalesStage.objects.select_for_update().filter(performance=performance).order_by("id"))
     if not stage_rows:
         return _paid_unfulfilled(order, PaymentException.Reason.STAGE_UNAVAILABLE)
-    if performance.capacity - sum(row.claimed_quantity for row in stage_rows) < order.quantity:
+    from cash_sales.services import occupied_capacity
+    if performance.capacity - occupied_capacity(performance) < order.quantity:
         return _paid_unfulfilled(order, PaymentException.Reason.CAPACITY_UNAVAILABLE)
     availability = stages.stage_availability(performance=performance, now=now)
     if availability["state"] != "available" or availability["available_quantity"] < order.quantity:

@@ -127,9 +127,14 @@ def stage_availability(*, performance, now=None):
                 "next_opens_at": stages[0].opens_at}
     active = opened[-1]
     # Unused allocations from every earlier stage roll into the current one.
-    available = sum(stage.allocation - stage.claimed_quantity for stage in opened)
+    from cash_sales.services import occupied_capacity
+
+    physical_remaining = max(performance.capacity - occupied_capacity(performance), 0)
+    available = min(sum(stage.allocation - stage.claimed_quantity for stage in opened), physical_remaining)
     if available > 0:
         state = "available"
+    elif physical_remaining == 0:
+        state = "exhausted"
     elif upcoming is not None:
         state = "paused"
     else:

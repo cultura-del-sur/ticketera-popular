@@ -6,7 +6,7 @@ from io import StringIO
 
 HEADERS = [
     "tipo_fila", "evento_id", "funcion_id", "fecha_funcion", "fecha_venta",
-    "canal", "entrada_id", "pedido_id", "nombre_comprador", "email_comprador",
+    "canal", "procedencia", "entrada_id", "pedido_id", "nombre_comprador", "email_comprador",
     "cantidad_entradas", "precio_original_centavos", "descuento_centavos",
     "tarifa_servicio_centavos", "total_centavos", "estado_pago", "tipo_ajuste",
     "importe_ajuste_centavos", "moneda_ajuste", "estado_ajuste", "fecha_ajuste",
@@ -40,7 +40,8 @@ def serialize_report(report):
     for row in report["rows"]:
         write("entrada", funcion_id=row["performance_id"],
               fecha_funcion=dates.get(row["performance_id"]), fecha_venta=row["sale_at"],
-              canal=row["channel"], entrada_id=row["ticket_id"], pedido_id=row["order_id"],
+              canal=row["channel"], procedencia=row.get("provenance"),
+              entrada_id=row["ticket_id"], pedido_id=row["order_id"],
               nombre_comprador=row["buyer_name"], email_comprador=row["buyer_email"],
               cantidad_entradas=1,
               precio_original_centavos=row["original_price_minor"],
