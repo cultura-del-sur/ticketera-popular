@@ -17,7 +17,7 @@ class EventValidationError(Exception):
 
 def _validate(data, *, creating, current=None):
     errors = {}
-    allowed = {"title", "description", "is_active", "fee_kind", "fee_value", "artists", "images"}
+    allowed = {"title", "description", "is_active", "fee_kind", "fee_value", "default_price_minor", "max_tickets_per_order", "artists", "images"}
     for field in data.keys() - allowed:
         errors[field] = "Campo desconocido."
 
@@ -40,6 +40,16 @@ def _validate(data, *, creating, current=None):
         errors["fee_kind"] = "Elegí importe fijo o porcentaje."
     if type(value) is not int or value < 0 or (kind == Event.FeeKind.PERCENT and value > 10000):
         errors["fee_value"] = "Ingresá un entero no negativo; el porcentaje máximo es 100%."
+    default_price = data.get("default_price_minor", current.default_price_minor if current else None)
+    if default_price is not None and (type(default_price) is not int or default_price <= 0):
+        errors["default_price_minor"] = "Ingresá un precio positivo en centavos o dejalo vacío."
+    order_limit = data.get("max_tickets_per_order", current.max_tickets_per_order if current else 1)
+    if type(order_limit) is not int or order_limit <= 0:
+        errors["max_tickets_per_order"] = "Ingresá un máximo positivo por pedido."
+    elif current and not current._state.adding:
+        smallest_capacity = current.performances.order_by("capacity").values_list("capacity", flat=True).first()
+        if smallest_capacity is not None and order_limit > smallest_capacity:
+            errors["max_tickets_per_order"] = "El máximo no puede superar la capacidad de una función."
 
     for list_name in ("artists", "images"):
         if creating or list_name in data:
@@ -125,7 +135,7 @@ def save_event(*, actor, venue_id, data, active_venue_id, event_id=None):
         if event is None:
             raise access_services.AccessDenied("No tenés acceso a este evento.")
     _validate(data, creating=creating, current=event)
-    for field in ("title", "description", "is_active", "fee_kind", "fee_value"):
+    for field in ("title", "description", "is_active", "fee_kind", "fee_value", "default_price_minor", "max_tickets_per_order"):
         if field in data:
             setattr(event, field, data[field].strip() if field in {"title", "description"} else data[field])
     event.save()

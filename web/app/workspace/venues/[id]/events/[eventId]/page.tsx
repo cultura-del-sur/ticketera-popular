@@ -14,6 +14,7 @@ export default async function EventPage({ params }: { params: Promise<{ id: stri
   return <main className="mx-auto max-w-3xl space-y-6 p-6"><Link href={`/workspace/venues/${id}/events`} className="underline">Volver a eventos</Link><Card className="space-y-5 p-6">
     <div><h1 className="text-2xl font-semibold">{event.title}</h1><p className="text-sm">{event.status === "draft" ? "Borrador privado" : event.status} · {event.is_active ? "Activo" : "Desactivado"}</p></div>
     {event.images.length > 0 && <EventImage url={event.images[0].url} alt={event.images[0].alt || event.title} />}
+    <Link className="inline-block font-medium underline" href={`/workspace/venues/${id}/events/${event.id}/performances`}>Administrar funciones</Link>
     <EventForm venueId={id} initial={event} />
   </Card></main>;
 }

@@ -16,6 +16,8 @@ def event_data(event):
         "status": event.status,
         "fee_kind": event.fee_kind,
         "fee_value": event.fee_value,
+        "default_price_minor": event.default_price_minor,
+        "max_tickets_per_order": event.max_tickets_per_order,
         "artists": [{"name": artist.name, "email": artist.email} for artist in event.artists.all()],
         "images": [{"url": image.url, "alt": image.alt} for image in event.images.all()],
     }

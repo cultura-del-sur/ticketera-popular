@@ -18,6 +18,8 @@ Requires Python 3.14, `uv`, Node.js 24, npm, and Docker with Compose.
    current assignment.
 5. In the workspace, select an assigned venue, then open **Administrar eventos**
    to create or edit a private draft with artists, artwork URLs, and a service fee.
+6. Open an event's **Administrar funciones** page to set each function's local
+   date and time, capacity, and base price. The editor shows the venue timezone.
 
 `DJANGO_SECRET_KEY` must be set outside development. The web server forwards
 HttpOnly session cookies to the Django API. Keep the API and web origins on

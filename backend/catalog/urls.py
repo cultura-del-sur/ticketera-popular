@@ -2,8 +2,14 @@ from django.urls import include, path
 from rest_framework.routers import SimpleRouter
 
 from .rest import EventViewSet
+from .performances_rest import PerformanceViewSet
 
 router = SimpleRouter()
 router.register("events", EventViewSet, basename="event")
+performance_router = SimpleRouter()
+performance_router.register("performances", PerformanceViewSet, basename="performance")
 
-urlpatterns = [path("", include(router.urls))]
+urlpatterns = [
+    path("events/<uuid:event_pk>/", include(performance_router.urls)),
+    path("", include(router.urls)),
+]

@@ -8,7 +8,7 @@ import { saveEvent, type EventInput } from "./actions";
 
 export type VenueEvent = EventInput & { id: string; status: string };
 
-const empty: EventInput = { title: "", description: "", fee_kind: "fixed", fee_value: 0, artists: [{ name: "", email: "" }], images: [] };
+const empty: EventInput = { title: "", description: "", fee_kind: "fixed", fee_value: 0, default_price_minor: null, max_tickets_per_order: 1, artists: [{ name: "", email: "" }], images: [] };
 
 export function EventForm({ venueId, initial }: { venueId: string; initial?: VenueEvent }) {
   const router = useRouter();
@@ -57,6 +57,10 @@ export function EventForm({ venueId, initial }: { venueId: string; initial?: Ven
       <div className="flex flex-wrap gap-4"><label><input type="radio" checked={value.fee_kind === "fixed"} onChange={() => setValue({ ...value, fee_kind: "fixed", fee_value: 0 })} /> Importe fijo</label><label><input type="radio" checked={value.fee_kind === "percent"} onChange={() => setValue({ ...value, fee_kind: "percent", fee_value: 0 })} /> Porcentaje</label></div>
       <label className="block">{value.fee_kind === "fixed" ? "Centavos ARS" : "Puntos básicos (1000 = 10 %)"}<input type="number" min="0" step="1" required value={value.fee_value} onChange={(e) => setValue({ ...value, fee_value: Number(e.target.value) })} className="mt-1 block w-full rounded-md border px-3 py-2 sm:max-w-xs" /></label>
       {fields.fee_value && <p className="text-sm text-destructive">{fields.fee_value}</p>}
+    </fieldset>
+    <fieldset className="grid gap-4 sm:grid-cols-2"><legend className="font-medium">Configuración de entradas</legend>
+      <label className="block">Precio sugerido para nuevas funciones (centavos ARS, opcional)<input type="number" min="1" step="1" value={value.default_price_minor ?? ""} onChange={(e) => setValue({ ...value, default_price_minor: e.target.value ? Number(e.target.value) : null })} className="mt-1 block w-full rounded-md border px-3 py-2" />{fields.default_price_minor && <span className="block text-sm text-destructive">{fields.default_price_minor}</span>}</label>
+      <label className="block">Máximo de entradas por pedido<input type="number" min="1" step="1" required value={value.max_tickets_per_order} onChange={(e) => setValue({ ...value, max_tickets_per_order: Number(e.target.value) })} className="mt-1 block w-full rounded-md border px-3 py-2" />{fields.max_tickets_per_order && <span className="block text-sm text-destructive">{fields.max_tickets_per_order}</span>}</label>
     </fieldset>
     {initial && <label className="flex items-center gap-2"><input type="checkbox" checked={value.is_active ?? true} onChange={(e) => setValue({ ...value, is_active: e.target.checked })} /> Evento activo</label>}
     <Button type="submit" disabled={saving}>{saving ? "Guardando…" : "Guardar evento"}</Button>
