@@ -5,6 +5,7 @@ from rest_framework.views import APIView
 from access.services import AccessDenied
 
 from . import services
+from . import admission
 
 
 def _denied(error):
@@ -75,3 +76,20 @@ class DoorPerformanceView(APIView):
         except AccessDenied as error:
             return _denied(error)
         return Response(data, headers={"Cache-Control": "no-store"})
+
+
+class AdmitTicketView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request, performance_pk):
+        try:
+            result = admission.admit_ticket(
+                actor=request.user, performance_id=performance_pk,
+                code=request.data.get("code") if isinstance(request.data, dict) else None,
+            )
+        except AccessDenied as error:
+            return _denied(error)
+        except admission.AdmissionError as error:
+            return Response({"code": error.code, "message": error.message}, status=error.status,
+                            headers={"Cache-Control": "no-store"})
+        return Response(result, headers={"Cache-Control": "no-store"})

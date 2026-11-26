@@ -19,3 +19,22 @@ class DoorAssignment(models.Model):
     @property
     def active(self):
         return self.revoked_at is None
+
+
+class DoorControl(models.Model):
+    class Mode(models.TextChoices):
+        DIGITAL = "digital", "Digital"
+        PAPER = "paper", "Papel"
+
+    performance = models.OneToOneField("catalog.Performance", on_delete=models.PROTECT,
+                                       primary_key=True, related_name="door_control")
+    mode = models.CharField(max_length=8, choices=Mode.choices, default=Mode.DIGITAL)
+    locked_at = models.DateTimeField(null=True, blank=True)
+
+
+class Admission(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    ticket = models.OneToOneField("checkout.Ticket", on_delete=models.PROTECT, related_name="admission")
+    performance = models.ForeignKey("catalog.Performance", on_delete=models.PROTECT, related_name="admissions")
+    admitted_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="admissions_recorded")
+    admitted_at = models.DateTimeField()
