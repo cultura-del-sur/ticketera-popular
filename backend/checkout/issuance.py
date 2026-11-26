@@ -77,6 +77,8 @@ def issue_tickets_locked(*, order, now):
     order.status = Order.Status.ISSUED
     order.issued_at = now
     order.save(update_fields=["status", "issued_at"])
+    from payments.outbox import enqueue_issued_order
+    enqueue_issued_order(order)
     return tickets
 
 

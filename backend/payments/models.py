@@ -13,6 +13,7 @@ class PaymentDestination(models.Model):
     environment = models.CharField(max_length=12, choices=Environment.choices)
     expected_seller_id = models.CharField(max_length=64)
     credential_ref = models.CharField(max_length=128)
+    webhook_secret_ref = models.CharField(max_length=128, blank=True)
     verified_seller_id = models.CharField(max_length=64, blank=True)
     credential_fingerprint = models.CharField(max_length=64, blank=True)
     verified_at = models.DateTimeField(null=True, blank=True)
@@ -25,6 +26,11 @@ class PaymentDestination(models.Model):
 
 
 class PaymentAttempt(models.Model):
+    class Outcome(models.TextChoices):
+        UNKNOWN = "unknown", "Desconocido"
+        PENDING = "pending", "Pendiente"
+        FAILED = "failed", "Fallido"
+        APPROVED = "approved", "Aprobado"
     class Status(models.TextChoices):
         CREATING = "creating", "Creando"
         REDIRECT_READY = "redirect_ready", "Redirección lista"
@@ -42,8 +48,39 @@ class PaymentAttempt(models.Model):
     checkout_url = models.URLField(max_length=2000, blank=True)
     status = models.CharField(max_length=20, choices=Status.choices, default=Status.CREATING)
     last_error_code = models.CharField(max_length=40, blank=True)
+    outcome = models.CharField(max_length=12, choices=Outcome.choices, default=Outcome.UNKNOWN)
+    provider_status = models.CharField(max_length=40, blank=True)
+    provider_status_detail = models.CharField(max_length=80, blank=True)
+    confirmed_amount_minor = models.PositiveBigIntegerField(null=True, blank=True)
+    processor_deduction_minor = models.PositiveBigIntegerField(null=True, blank=True)
+    provider_marketplace_fee_minor = models.PositiveBigIntegerField(null=True, blank=True)
+    provider_payment_id = models.CharField(max_length=128, blank=True)
+    checked_at = models.DateTimeField(null=True, blank=True)
     started_at = models.DateTimeField()
     updated_at = models.DateTimeField(auto_now=True)
 
     def __str__(self):
         return f"{self.order_id} → {self.status}"
+
+
+class NotificationOutbox(models.Model):
+    class Kind(models.TextChoices):
+        BUYER_CONFIRMATION = "buyer_confirmation", "Confirmación al comprador"
+        VENUE_SALE = "venue_sale", "Venta al espacio"
+        ARTIST_SALE = "artist_sale", "Venta al artista"
+
+    class State(models.TextChoices):
+        PENDING = "pending", "Pendiente"
+        HELD_FOR_POLICY = "held_for_policy", "Pendiente de política"
+        SENT = "sent", "Enviado"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    order = models.ForeignKey("checkout.Order", on_delete=models.PROTECT, related_name="notification_outbox")
+    kind = models.CharField(max_length=24, choices=Kind.choices)
+    recipient = models.EmailField()
+    state = models.CharField(max_length=20, choices=State.choices)
+    created_at = models.DateTimeField(auto_now_add=True)
+    sent_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["order", "kind", "recipient"], name="outbox_unique_order_kind_recipient")]

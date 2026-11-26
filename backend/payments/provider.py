@@ -60,6 +60,13 @@ def _request(*, method, path, token, body=None, idempotency_key=None, timeout=8)
 
 
 class MercadoPagoOrdersProvider:
+    def get_order(self, *, access_token, provider_order_id):
+        if not isinstance(provider_order_id, str) or not provider_order_id or not all(
+            character.isalnum() or character in "-_" for character in provider_order_id
+        ):
+            raise ProviderError("provider_invalid_order_id")
+        return _request(method="GET", path=f"/v1/orders/{provider_order_id}", token=access_token)
+
     def get_identity(self, *, access_token):
         result = _request(method="GET", path="/users/me", token=access_token)
         seller_id = result.get("id")

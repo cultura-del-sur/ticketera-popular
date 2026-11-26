@@ -42,7 +42,7 @@ def _fingerprint(token):
     return hashlib.sha256(token.encode("utf-8")).hexdigest()
 
 
-def provision_destination(*, actor, venue, environment, expected_seller_id, credential_ref):
+def provision_destination(*, actor, venue, environment, expected_seller_id, credential_ref, webhook_secret_ref=""):
     access_services.require_platform_admin(actor)
     if environment not in PaymentDestination.Environment.values:
         raise ValueError("Elegí un ambiente de pago válido.")
@@ -50,15 +50,21 @@ def provision_destination(*, actor, venue, environment, expected_seller_id, cred
         raise ValueError("Ingresá el identificador de la cuenta vendedora.")
     if not isinstance(credential_ref, str) or not re.fullmatch(r"[A-Z][A-Z0-9_]{2,127}", credential_ref):
         raise ValueError("Ingresá el nombre de una variable de entorno para la credencial.")
+    if webhook_secret_ref and (not isinstance(webhook_secret_ref, str) or not re.fullmatch(r"[A-Z][A-Z0-9_]{2,127}", webhook_secret_ref)):
+        raise ValueError("Ingresá el nombre de una variable de entorno para la firma webhook.")
     with transaction.atomic():
         destination, _ = PaymentDestination.objects.select_for_update().get_or_create(
             venue=venue, environment=environment,
-            defaults={"expected_seller_id": expected_seller_id.strip(), "credential_ref": credential_ref},
+            defaults={"expected_seller_id": expected_seller_id.strip(), "credential_ref": credential_ref,
+                      "webhook_secret_ref": webhook_secret_ref},
         )
         if (destination.expected_seller_id != expected_seller_id.strip()
-                or destination.credential_ref != credential_ref):
+                or destination.credential_ref != credential_ref
+                or (webhook_secret_ref and destination.webhook_secret_ref != webhook_secret_ref)):
             destination.expected_seller_id = expected_seller_id.strip()
             destination.credential_ref = credential_ref
+            if webhook_secret_ref:
+                destination.webhook_secret_ref = webhook_secret_ref
             destination.verified_seller_id = ""
             destination.credential_fingerprint = ""
             destination.verified_at = None
@@ -245,12 +251,19 @@ def order_status(*, order_id, access_token):
     attempt = PaymentAttempt.objects.filter(order=order).first()
     payment_state = "not_started"
     if attempt is not None:
-        payment_state = {
-            PaymentAttempt.Status.CREATING: "creating",
-            PaymentAttempt.Status.REDIRECT_READY: "pending",
-            PaymentAttempt.Status.PROVIDER_ERROR: "retry",
-            PaymentAttempt.Status.HOLD_EXPIRED: "pending",
-        }[attempt.status]
+        if attempt.outcome == PaymentAttempt.Outcome.APPROVED:
+            payment_state = "approved"
+        elif attempt.outcome == PaymentAttempt.Outcome.FAILED:
+            payment_state = "failed"
+        elif attempt.outcome == PaymentAttempt.Outcome.PENDING:
+            payment_state = "pending"
+        else:
+            payment_state = {
+                PaymentAttempt.Status.CREATING: "creating",
+                PaymentAttempt.Status.REDIRECT_READY: "pending",
+                PaymentAttempt.Status.PROVIDER_ERROR: "retry",
+                PaymentAttempt.Status.HOLD_EXPIRED: "pending",
+            }[attempt.status]
     from checkout.issuance import ticket_data
     from checkout.services import order_data
     data = order_data(order)

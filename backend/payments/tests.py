@@ -1,10 +1,15 @@
 import json
+import hashlib
+import hmac
 import uuid
+from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
+from threading import Barrier
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
-from django.test import TestCase
+from django.db import close_old_connections, connection
+from django.test import TestCase, TransactionTestCase
 from django.utils import timezone
 
 from access import services as access_services
@@ -17,7 +22,7 @@ from coupons.models import Coupon
 from pricing.services import quote
 
 from . import services
-from .models import PaymentAttempt, PaymentDestination
+from .models import NotificationOutbox, PaymentAttempt, PaymentDestination
 from .provider import MercadoPagoOrdersProvider, ProviderError, trusted_checkout_url
 
 
@@ -35,6 +40,10 @@ class FakeProvider:
         self.calls.append(("create", kwargs))
         return {"provider_order_id": "ORD-123", "checkout_url": self.checkout_url,
                 "seller_id": self.seller_id}
+
+    def get_order(self, *, access_token, provider_order_id):
+        self.calls.append(("get_order", provider_order_id))
+        return self.order_response
 
 
 class PaymentStartTests(TestCase):
@@ -260,3 +269,178 @@ class ProviderAdapterTests(TestCase):
         self.assertTrue(trusted_checkout_url(result["checkout_url"]))
         self.assertFalse(trusted_checkout_url("https://mercadopago.com.ar.evil.example/checkout"))
         self.assertFalse(trusted_checkout_url("http://www.mercadopago.com.ar/checkout"))
+
+
+class PaymentReconciliationTests(PaymentStartTests):
+    # Reuse the paid-order fixture and its readiness setup.
+    def prepare(self, *, coupon_code=None):
+        from . import reconciliation
+        self.ready()
+        order = self.reserve(coupon_code=coupon_code)
+        services.start_payment(order_id=order.id, access_token=order.access_token, provider=FakeProvider())
+        attempt = PaymentAttempt.objects.get(order=order)
+        fake = FakeProvider()
+        fake.order_response = {
+            "id": attempt.provider_order_id, "type": "online", "processing_mode": "manual",
+            "external_reference": str(order.id), "user_id": "seller-1", "currency": "ARS",
+            "total_amount": f"{order.total_minor // 100}.{order.total_minor % 100:02d}",
+            "total_paid_amount": "0.00", "status": "created", "status_detail": "created",
+            "marketplace_fee": "1.23",
+        }
+        return reconciliation, order, attempt, fake
+
+    def test_pending_failed_and_approved_issue_only_once(self):
+        reconciliation, order, attempt, fake = self.prepare()
+        pending = reconciliation.reconcile_attempt(attempt_id=attempt.id, provider=fake)
+        self.assertEqual(pending["payment_status"], "pending")
+        self.assertEqual(Ticket.objects.count(), 0)
+        fake.order_response.pop("total_paid_amount")
+        self.assertEqual(reconciliation.reconcile_attempt(attempt_id=attempt.id, provider=fake)["payment_status"], "pending")
+        fake.order_response.update(status="failed", status_detail="processing_error")
+        self.assertEqual(reconciliation.reconcile_attempt(attempt_id=attempt.id, provider=fake)["payment_status"], "failed")
+        self.assertEqual(Ticket.objects.count(), 0)
+        fake.order_response["total_paid_amount"] = fake.order_response["total_amount"]
+        fake.order_response.update(status="processed", status_detail="accredited",
+                                   total_paid_amount=fake.order_response["total_amount"])
+        result = reconciliation.reconcile_attempt(attempt_id=attempt.id, provider=fake)
+        self.assertEqual(result["tickets_issued"], 1)
+        self.assertEqual(result["order_status"], "issued")
+        ids = list(Ticket.objects.values_list("id", flat=True))
+        reconciliation.reconcile_attempt(attempt_id=attempt.id, provider=fake)
+        self.assertEqual(list(Ticket.objects.values_list("id", flat=True)), ids)
+        self.assertEqual(NotificationOutbox.objects.filter(order=order).count(), 2)
+        self.assertEqual(NotificationOutbox.objects.get(order=order, kind="buyer_confirmation").state, "pending")
+        self.assertEqual(NotificationOutbox.objects.get(order=order, kind="venue_sale").state, "held_for_policy")
+        attempt.refresh_from_db()
+        self.assertEqual(attempt.provider_marketplace_fee_minor, 123)
+        self.assertIsNone(attempt.processor_deduction_minor)
+        order.refresh_from_db()
+        self.assertEqual(order.total_minor, attempt.amount_minor)
+        fake.order_response.update(status="processing", status_detail="in_process")
+        self.assertEqual(reconciliation.reconcile_attempt(attempt_id=attempt.id, provider=fake)["payment_status"], "approved")
+
+    def test_mismatched_provider_data_never_issues(self):
+        reconciliation, order, attempt, fake = self.prepare()
+        fake.order_response.update(status="processed", status_detail="accredited",
+                                   total_paid_amount=fake.order_response["total_amount"], user_id="other")
+        with self.assertRaises(services.PaymentError) as mismatch:
+            reconciliation.reconcile_attempt(attempt_id=attempt.id, provider=fake)
+        self.assertEqual(mismatch.exception.code, "provider_mismatch")
+        self.assertEqual(Ticket.objects.count(), 0)
+
+    def test_approved_coupon_redeems_once(self):
+        coupon = Coupon.objects.create(event=self.event, code="DIEZ", kind="percent", value=1000,
+                                       max_ticket_uses=2)
+        reconciliation, order, attempt, fake = self.prepare(coupon_code=coupon.code)
+        coupon.refresh_from_db()
+        self.assertEqual(coupon.reserved_uses, 1)
+        fake.order_response.update(status="processed", status_detail="accredited",
+                                   total_paid_amount=fake.order_response["total_amount"])
+        reconciliation.reconcile_attempt(attempt_id=attempt.id, provider=fake)
+        reconciliation.reconcile_attempt(attempt_id=attempt.id, provider=fake)
+        coupon.refresh_from_db()
+        self.assertEqual(coupon.reserved_uses, 0)
+        self.assertEqual(coupon.redeemed_uses, 1)
+        self.assertEqual(Ticket.objects.filter(order=order).count(), 1)
+
+    def test_expired_approval_records_fact_without_tickets(self):
+        reconciliation, order, attempt, fake = self.prepare()
+        Order.objects.filter(pk=order.pk).update(expires_at=timezone.now() - timedelta(seconds=1))
+        fake.order_response.update(status="processed", status_detail="accredited",
+                                   total_paid_amount=fake.order_response["total_amount"])
+        result = reconciliation.reconcile_attempt(attempt_id=attempt.id, provider=fake)
+        self.assertEqual(result["payment_status"], "approved")
+        self.assertEqual(result["tickets_issued"], 0)
+
+    def test_signed_webhook_and_active_venue_staff_refresh(self):
+        reconciliation, order, attempt, fake = self.prepare()
+        attempt.destination.webhook_secret_ref = "TICKETERA_TEST_MP_WEBHOOK"
+        attempt.destination.save(update_fields=["webhook_secret_ref"])
+        fake.order_response.update(status="processed", status_detail="accredited",
+                                   total_paid_amount=fake.order_response["total_amount"])
+        path = "/api/v1/public/payments/mercadopago/webhook/?type=order&data.id=ORD-123"
+        timestamp, request_id = str(int(timezone.now().timestamp() * 1000)), "request-123"
+        manifest = f"id:ORD-123;request-id:{request_id};ts:{timestamp};"
+        digest = hmac.new(b"webhook-secret", manifest.encode(), hashlib.sha256).hexdigest()
+        with patch.dict("os.environ", {"TICKETERA_TEST_MP_WEBHOOK": "webhook-secret"}), patch(
+            "payments.reconciliation.get_provider", return_value=fake,
+        ):
+            self.assertEqual(self.client.post(path, HTTP_X_SIGNATURE="ts=1,v1=bad", HTTP_X_REQUEST_ID=request_id).status_code, 401)
+            old_timestamp = "1742505638683"
+            old_manifest = f"id:ORD-123;request-id:{request_id};ts:{old_timestamp};"
+            old_digest = hmac.new(b"webhook-secret", old_manifest.encode(), hashlib.sha256).hexdigest()
+            self.assertEqual(self.client.post(path, HTTP_X_SIGNATURE=f"ts={old_timestamp},v1={old_digest}", HTTP_X_REQUEST_ID=request_id).status_code, 401)
+            self.assertEqual(Ticket.objects.count(), 0)
+            response = self.client.post(path, HTTP_X_SIGNATURE=f"ts={timestamp},v1={digest}", HTTP_X_REQUEST_ID=request_id)
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual(self.client.post(path, HTTP_X_SIGNATURE=f"ts={timestamp},v1={digest}", HTTP_X_REQUEST_ID=request_id).status_code, 200)
+        self.assertEqual(Ticket.objects.count(), 1)
+        self.login(self.other, self.other_venue)
+        staff_path = f"/api/v1/venues/{self.venue.id}/orders/{order.id}/reconcile/"
+        self.assertEqual(self.client.post(staff_path).status_code, 403)
+        self.login(self.manager, self.venue)
+        with patch("payments.reconciliation.get_provider", return_value=fake):
+            self.assertEqual(self.client.post(staff_path).status_code, 200)
+        self.assertEqual(Ticket.objects.count(), 1)
+
+    def test_outbox_failure_rolls_back_issuance_and_approval(self):
+        reconciliation, order, attempt, fake = self.prepare()
+        fake.order_response.update(status="processed", status_detail="accredited",
+                                   total_paid_amount=fake.order_response["total_amount"])
+        with patch("payments.outbox.enqueue_issued_order", side_effect=RuntimeError("outbox unavailable")):
+            with self.assertRaises(RuntimeError):
+                reconciliation.reconcile_attempt(attempt_id=attempt.id, provider=fake)
+        order.refresh_from_db()
+        attempt.refresh_from_db()
+        self.assertEqual(order.status, "held")
+        self.assertEqual(attempt.outcome, "unknown")
+        self.assertEqual(Ticket.objects.count(), 0)
+
+
+class ConcurrentPaymentReconciliationTests(TransactionTestCase):
+    # TransactionTestCase permits independent connections and actual row locks.
+    setUp = PaymentStartTests.setUp
+    configure = PaymentStartTests.configure
+    ready = PaymentStartTests.ready
+    reserve = PaymentStartTests.reserve
+    prepare = PaymentReconciliationTests.prepare
+
+    def test_two_approvals_issue_one_set_of_tickets_coupon_and_outbox(self):
+        if connection.vendor != "postgresql":
+            self.skipTest("SELECT FOR UPDATE concurrency requires PostgreSQL")
+        coupon = Coupon.objects.create(event=self.event, code="CONCURRENT", kind="percent",
+                                       value=1000, max_ticket_uses=2)
+        reconciliation, order, attempt, fake = self.prepare(coupon_code=coupon.code)
+        fake.order_response.update(status="processed", status_detail="accredited",
+                                   total_paid_amount=fake.order_response["total_amount"])
+        barrier = Barrier(2)
+
+        class OverlappingProvider:
+            def get_order(self, **kwargs):
+                barrier.wait(timeout=10)
+                return dict(fake.order_response)
+
+        def reconcile():
+            close_old_connections()
+            try:
+                return reconciliation.reconcile_attempt(
+                    attempt_id=attempt.id, provider=OverlappingProvider(),
+                )
+            finally:
+                close_old_connections()
+
+        with ThreadPoolExecutor(max_workers=2) as executor:
+            futures = [executor.submit(reconcile) for _ in range(2)]
+            outcomes = [future.result(timeout=15) for future in futures]
+
+        self.assertEqual([item["payment_status"] for item in outcomes], ["approved", "approved"])
+        self.assertEqual([item["tickets_issued"] for item in outcomes], [1, 1])
+        order.refresh_from_db()
+        coupon.refresh_from_db()
+        attempt.refresh_from_db()
+        self.assertEqual(order.status, "issued")
+        self.assertEqual(attempt.outcome, "approved")
+        self.assertEqual(Ticket.objects.filter(order=order).count(), 1)
+        self.assertEqual(coupon.reserved_uses, 0)
+        self.assertEqual(coupon.redeemed_uses, 1)
+        self.assertEqual(NotificationOutbox.objects.filter(order=order).count(), 2)

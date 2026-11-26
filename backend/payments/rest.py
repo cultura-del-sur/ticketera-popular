@@ -5,6 +5,7 @@ from rest_framework.views import APIView
 from access.services import AccessDenied
 
 from . import services
+from . import reconciliation
 
 
 def _error(error):
@@ -67,3 +68,37 @@ class OrderStatusView(APIView):
         except services.PaymentError as error:
             return _error(error)
         return Response(result, headers={"Cache-Control": "no-store"})
+
+
+class ReconcileOrderView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request, venue_pk, order_pk):
+        try:
+            result = reconciliation.reconcile_staff(
+                actor=request.user, venue_id=venue_pk,
+                active_venue_id=request.session.get("active_venue_id"), order_id=order_pk,
+            )
+        except AccessDenied as error:
+            return Response({"code": "access_denied", "message": str(error)}, status=403)
+        except services.PaymentError as error:
+            return _error(error)
+        return Response(result, headers={"Cache-Control": "no-store"})
+
+
+class MercadoPagoWebhookView(APIView):
+    authentication_classes = []
+    permission_classes = [AllowAny]
+
+    def post(self, request):
+        try:
+            attempt_id = reconciliation.verify_webhook(
+                provider_order_id=request.query_params.get("data.id"),
+                topic=request.query_params.get("type"),
+                signature=request.headers.get("X-Signature"),
+                request_id=request.headers.get("X-Request-Id"),
+            )
+            reconciliation.reconcile_attempt(attempt_id=attempt_id)
+        except services.PaymentError as error:
+            return _error(error)
+        return Response({"status": "received"}, headers={"Cache-Control": "no-store"})
