@@ -6,6 +6,7 @@ from access.services import AccessDenied
 
 from . import services
 from . import admission
+from . import search
 
 
 def _denied(error):
@@ -90,6 +91,23 @@ class AdmitTicketView(APIView):
         except AccessDenied as error:
             return _denied(error)
         except admission.AdmissionError as error:
+            return Response({"code": error.code, "message": error.message}, status=error.status,
+                            headers={"Cache-Control": "no-store"})
+        return Response(result, headers={"Cache-Control": "no-store"})
+
+
+class DoorTicketSearchView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request, performance_pk):
+        try:
+            result = search.search_tickets(
+                actor=request.user, performance_id=performance_pk,
+                query=request.query_params.get("q"),
+            )
+        except AccessDenied as error:
+            return _denied(error)
+        except search.DoorSearchError as error:
             return Response({"code": error.code, "message": error.message}, status=error.status,
                             headers={"Cache-Control": "no-store"})
         return Response(result, headers={"Cache-Control": "no-store"})
