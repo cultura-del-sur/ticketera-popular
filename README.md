@@ -1,8 +1,34 @@
 # Ticketera Popular
 
-Ticketera Popular is being planned as a ticket sales and event promotion platform for independent, community-run cultural spaces. The intended system has a Django REST API, a Next.js web app, and an Expo app for QR ticket check-in.
+Ticketera Popular is being rebuilt as a ticket sales and event promotion platform for independent, community-run cultural spaces. Story 1.1 establishes venue administration with a Django API and Admin, a PostgreSQL database, and a Next.js workspace. Event, checkout, and door features follow in later stories.
 
-This `development` branch is the clean starting point for the new implementation. It currently contains BMad tooling and planning artifacts, with no application code.
+## Local setup
+
+Requires Python 3.14, `uv`, Node.js 24, npm, and Docker with Compose.
+
+1. Start PostgreSQL 18.6: `docker compose up -d postgres`.
+2. From `backend/`, run `uv sync --python 3.14`. Set the variables in
+   `backend/.env.example` in your shell, then run `uv run python manage.py migrate`,
+   `uv run python manage.py createsuperuser`, and `uv run python manage.py runserver`.
+3. From `web/`, run `npm ci`, set `API_BASE_URL=http://localhost:8000`, and run
+   `npm run dev`. Open `http://localhost:3000/login`.
+4. In Django Admin at `http://localhost:8000/admin/`, create a venue, create or
+   select an existing user, and add a venue membership. Clear **Acceso activo**
+   on the membership to revoke it. The next workspace request checks the
+   current assignment.
+
+`DJANGO_SECRET_KEY` must be set outside development. The web server forwards
+HttpOnly session cookies to the Django API. Keep the API and web origins on
+HTTPS in deployment.
+
+## Checks
+
+From `backend/`: `TICKETERA_TEST_SQLITE=1 DJANGO_DEBUG=1 uv run python manage.py test access`.
+The SQLite setting is only for the isolated test suite; the application uses
+PostgreSQL by default. From `web/`: `npm run typecheck` and `npm run build`.
+
+The BMad plan for this implementation is
+`_bmad-output/initiative-ticketera-popular/plan-1-1-grant-revoke-venue-administration.md`.
 
 - Product brief: `_bmad-output/planning-artifacts/briefs/brief-ticketera-popular-2026-11-09/brief.md` (draft)
 - Technical and transition notes: `_bmad-output/planning-artifacts/briefs/brief-ticketera-popular-2026-11-09/addendum.md`

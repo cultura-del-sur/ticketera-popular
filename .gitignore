@@ -2,4 +2,10 @@
 *.python-version
 _bmad/config.user.yaml
 _bmad/config.user.toml
-  
+backend/.venv/
+backend/test.sqlite3
+**/__pycache__/
+*.pyc
+web/node_modules/
+web/.next/
+web/*.tsbuildinfo

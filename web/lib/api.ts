@@ -1,0 +1,16 @@
+import "server-only";
+import { cookies } from "next/headers";
+
+export type Venue = { id: string; name: string; timezone: string };
+export type ApiError = { code: string; message: string };
+
+export const apiBase = process.env.API_BASE_URL ?? "http://localhost:8000";
+
+export async function apiGet(path: string): Promise<Response | null> {
+  const session = (await cookies()).get("sessionid")?.value;
+  if (!session) return null;
+  return fetch(`${apiBase}/api/v1${path}`, {
+    headers: { Cookie: `sessionid=${encodeURIComponent(session)}` },
+    cache: "no-store",
+  }).catch(() => new Response(null, { status: 503 }));
+}
