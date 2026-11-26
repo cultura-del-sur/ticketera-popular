@@ -4,7 +4,7 @@ services:
   api:
     image: ticketera-api:${TICKETERA_IMAGE_TAG:-local}
     build:
-      context: ../backend
+      context: ../src/backend
     env_file:
       - ${TICKETERA_API_ENV_FILE:?set an external API environment file}
     ports:
@@ -19,7 +19,7 @@ services:
   web:
     image: ticketera-web:${TICKETERA_IMAGE_TAG:-local}
     build:
-      context: ../web
+      context: ../src/web
     env_file:
       - ${TICKETERA_WEB_ENV_FILE:?set an external web environment file}
     ports:

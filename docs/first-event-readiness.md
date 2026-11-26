@@ -26,7 +26,7 @@ Prerequisites for a real staging rehearsal:
    a command line, evidence file, shell history, or repository file. Set
    `TICKETERA_REHEARSAL_SOURCE_LABEL` to a non-sensitive environment label.
 2. Install compatible `pg_dump` and `pg_restore` clients on the runner.
-   Run `backend/.venv/bin/python scripts/rehearse_restore.py --evidence
+   Run `src/backend/.venv/bin/python scripts/rehearse_restore.py --evidence
    <new-private-evidence-path>.json`. The evidence path must not already
    exist. A nonzero exit or `result != passed` blocks readiness.
 3. Inspect the JSON: every required table must have matching count and
