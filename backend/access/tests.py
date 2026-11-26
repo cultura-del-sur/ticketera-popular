@@ -101,3 +101,52 @@ class VenueAccessTests(TestCase):
         malformed = client.post("/api/v1/session/login/", data=json.dumps({"username": [], "password": {}}), content_type="application/json", HTTP_X_CSRFTOKEN=token)
         self.assertEqual(malformed.status_code, 400)
         self.assertEqual(malformed.json()["code"], "invalid_request")
+
+    def test_active_venue_selection_scopes_subsequent_reads(self):
+        services.grant_venue_admin(actor=self.platform, user=self.person, venue=self.venue)
+        services.grant_venue_admin(actor=self.platform, user=self.person, venue=self.secret_venue)
+        client = Client(enforce_csrf_checks=True)
+        token = client.get("/api/v1/session/csrf/").json()["csrfToken"]
+        client.post("/api/v1/session/login/", data=json.dumps({
+            "username": "lula", "password": "pass123strong",
+        }), content_type="application/json", HTTP_X_CSRFTOKEN=token)
+        workspace = client.get("/api/v1/workspace/").json()
+        self.assertEqual({item["id"] for item in workspace["venues"]}, {
+            str(self.venue.id), str(self.secret_venue.id),
+        })
+        self.assertEqual(workspace["activeVenue"]["id"], str(self.venue.id))
+        self.assertEqual(client.get(f"/api/v1/venues/{self.secret_venue.id}/").status_code, 403)
+        token = client.cookies["csrftoken"].value
+        selection = client.post("/api/v1/workspace/active-venue/", data=json.dumps({
+            "venueId": str(self.secret_venue.id),
+        }), content_type="application/json", HTTP_X_CSRFTOKEN=token)
+        self.assertEqual(selection.status_code, 200)
+        self.assertEqual(selection.json()["activeVenue"]["id"], str(self.secret_venue.id))
+        self.assertEqual(client.get(f"/api/v1/venues/{self.secret_venue.id}/").status_code, 200)
+        self.assertEqual(client.get(f"/api/v1/venues/{self.venue.id}/").status_code, 403)
+
+    def test_revoked_active_venue_is_cleared_without_stale_content(self):
+        services.grant_venue_admin(actor=self.platform, user=self.person, venue=self.venue)
+        self.client.force_login(self.person)
+        selected = self.client.post("/api/v1/workspace/active-venue/", {"venueId": str(self.venue.id)})
+        self.assertEqual(selected.status_code, 200)
+        services.revoke_venue_admin(actor=self.platform, user=self.person, venue=self.venue)
+        state = self.client.get("/api/v1/workspace/").json()
+        self.assertEqual(state, {"venues": [], "activeVenue": None, "accessLost": True})
+        self.assertNotIn("active_venue_id", self.client.session)
+        self.assertEqual(self.client.get(f"/api/v1/venues/{self.venue.id}/").status_code, 403)
+
+    def test_empty_workspace_and_inaccessible_selection(self):
+        self.client.force_login(self.person)
+        self.assertEqual(self.client.get("/api/v1/workspace/").json(), {
+            "venues": [], "activeVenue": None, "accessLost": False,
+        })
+        inaccessible = self.client.post("/api/v1/workspace/active-venue/", {
+            "venueId": str(self.secret_venue.id),
+        })
+        unknown = self.client.post("/api/v1/workspace/active-venue/", {
+            "venueId": str(uuid.uuid4()),
+        })
+        self.assertEqual(inaccessible.status_code, 403)
+        self.assertEqual(inaccessible.json(), unknown.json())
+        self.assertNotIn(self.secret_venue.name, str(inaccessible.json()))

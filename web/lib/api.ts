@@ -2,6 +2,7 @@ import "server-only";
 import { cookies } from "next/headers";
 
 export type Venue = { id: string; name: string; timezone: string };
+export type WorkspaceState = { venues: Venue[]; activeVenue: Venue | null; accessLost: boolean };
 export type ApiError = { code: string; message: string };
 
 export const apiBase = process.env.API_BASE_URL ?? "http://localhost:8000";

@@ -79,6 +79,20 @@ def assigned_venue(*, user, venue_id):
     return membership.venue
 
 
+def selected_venue(*, user, venue_id, active_venue_id):
+    """Return a venue only when it is both assigned and the current scope."""
+    venue = assigned_venue(user=user, venue_id=venue_id)
+    if str(venue.id) != str(active_venue_id):
+        raise AccessDenied("No tenés acceso a este espacio.")
+    return venue
+
+
+def workspace_venues(*, user, active_venue_id):
+    venues = assigned_venues(user=user)
+    active = next((venue for venue in venues if str(venue.id) == active_venue_id), None)
+    return venues, active, active_venue_id is not None and active is None
+
+
 def platform_memberships(*, actor):
     require_platform_admin(actor)
     return VenueMembership.objects.select_related("user", "venue", "granted_by", "revoked_by")

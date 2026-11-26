@@ -1,4 +1,5 @@
 from rest_framework import permissions, viewsets
+from rest_framework.decorators import action
 from rest_framework.exceptions import PermissionDenied
 from rest_framework.response import Response
 
@@ -21,7 +22,40 @@ class VenueViewSet(viewsets.ViewSet):
 
     def retrieve(self, request, pk=None):
         try:
-            venue = services.assigned_venue(user=request.user, venue_id=pk)
+            venue = services.selected_venue(
+                user=request.user,
+                venue_id=pk,
+                active_venue_id=request.session.get("active_venue_id"),
+            )
         except services.AccessDenied as error:
             raise PermissionDenied(str(error)) from error
         return Response(venue_data(venue), headers={"Cache-Control": "no-store"})
+
+
+class WorkspaceViewSet(viewsets.ViewSet):
+    permission_classes = [permissions.IsAuthenticated]
+
+    def list(self, request):
+        active_id = request.session.get("active_venue_id")
+        venues, active, lost_access = services.workspace_venues(
+            user=request.user, active_venue_id=active_id,
+        )
+        if lost_access:
+            request.session.pop("active_venue_id", None)
+        return Response({
+            "venues": [venue_data(venue) for venue in venues],
+            "activeVenue": venue_data(active) if active else None,
+            "accessLost": lost_access,
+        }, headers={"Cache-Control": "no-store"})
+
+    @action(detail=False, methods=["post"], url_path="active-venue")
+    def active_venue(self, request):
+        try:
+            venue = services.assigned_venue(
+                user=request.user,
+                venue_id=request.data.get("venueId") if isinstance(request.data, dict) else None,
+            )
+        except services.AccessDenied as error:
+            raise PermissionDenied(str(error)) from error
+        request.session["active_venue_id"] = str(venue.id)
+        return Response({"activeVenue": venue_data(venue)}, headers={"Cache-Control": "no-store"})

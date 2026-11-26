@@ -6,6 +6,8 @@ from django.middleware.csrf import get_token
 from django.views.decorators.csrf import csrf_protect
 from django.views.decorators.http import require_GET, require_POST
 
+from . import services
+
 
 def no_store(response):
     response["Cache-Control"] = "no-store"
@@ -34,6 +36,11 @@ def sign_in(request):
     if user is None or not user.is_active:
         return no_store(JsonResponse({"code": "invalid_credentials", "message": "Usuario o contraseña incorrectos."}, status=400))
     login(request, user)
+    venues = services.assigned_venues(user=user)
+    if venues:
+        request.session["active_venue_id"] = str(venues[0].id)
+    else:
+        request.session.pop("active_venue_id", None)
     return no_store(JsonResponse({"username": user.get_username()}))
 
 
