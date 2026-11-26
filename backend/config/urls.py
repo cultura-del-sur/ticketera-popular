@@ -6,6 +6,7 @@ from catalog.publication_rest import PublicEventListView, PublicEventDetailView,
 urlpatterns = [
     path("admin/", admin.site.urls),
     path("api/v1/", include("access.urls")),
+    path("api/v1/public/", include("pricing.urls")),
     path("api/v1/venues/<uuid:venue_pk>/", include("catalog.urls")),
     path("api/v1/public/performances/<uuid:performance_pk>/availability/", PublicAvailabilityView.as_view()),
     path("api/v1/public/venues/<uuid:venue_pk>/", PublicVenueView.as_view()),

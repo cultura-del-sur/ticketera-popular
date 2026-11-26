@@ -85,6 +85,7 @@ def _public_event(event, *, include_performances, performances=None, now=None):
     result = {
         "id": str(event.id), "venue_id": str(event.venue_id),
         "title": event.title, "description": event.description,
+        "max_tickets_per_order": event.max_tickets_per_order,
         "artists": [{"name": item.name} for item in event.artists.all()],
         "images": [{"url": item.url, "alt": item.alt} for item in event.images.all()],
         "status": "public",

@@ -1,0 +1,139 @@
+import json
+from datetime import timedelta
+
+from django.contrib.auth import get_user_model
+from django.test import TestCase
+from django.utils import timezone
+
+from access import services as access_services
+from access.models import Venue
+from catalog.models import Performance, SalesStage
+from catalog.services import save_event
+
+from . import services
+
+
+class QuoteTests(TestCase):
+    def setUp(self):
+        users = get_user_model()
+        platform = users.objects.create_superuser("pricing_platform", "platform@example.com", "safe-pass-123")
+        manager = users.objects.create_user("pricing_manager", "manager@example.com", "safe-pass-123")
+        venue = Venue.objects.create(name="El Taller")
+        access_services.grant_venue_admin(actor=platform, user=manager, venue=venue)
+        self.event = save_event(
+            actor=manager, venue_id=venue.id, active_venue_id=venue.id,
+            data={
+                "title": "Música", "description": "En vivo", "artists": [{"name": "Lula"}],
+                "images": [], "fee_kind": "fixed", "fee_value": 12500,
+                "max_tickets_per_order": 3,
+            },
+        )
+        now = timezone.now()
+        self.event.status = "public"
+        self.event.publication_at = now - timedelta(days=1)
+        self.event.save(update_fields=["status", "publication_at"])
+        self.performance = Performance.objects.create(
+            event=self.event, starts_at=now + timedelta(days=10),
+            capacity=10, base_price_minor=100000,
+            status="public", publication_at=now - timedelta(days=1),
+        )
+        self.stage = SalesStage.objects.create(
+            performance=self.performance, position=0,
+            opens_at=now - timedelta(days=1), price_minor=100000, allocation=5,
+        )
+        self.next_stage = SalesStage.objects.create(
+            performance=self.performance, position=1,
+            opens_at=now + timedelta(days=1), price_minor=150000, allocation=5,
+        )
+        self.quote_url = f"/api/v1/public/performances/{self.performance.id}/quote/"
+        self.validate_url = f"{self.quote_url}validate/"
+
+    def post(self, url, body):
+        return self.client.post(url, data=json.dumps(body), content_type="application/json")
+
+    def test_fixed_fee_and_quantity_are_all_integer_minor_units(self):
+        response = self.post(self.quote_url, {"quantity": 2})
+        self.assertEqual(response.status_code, 200)
+        quote = response.json()
+        self.assertEqual(quote["currency"], "ARS")
+        self.assertEqual(quote["quantity"], 2)
+        self.assertEqual(quote["unit_original_price_minor"], 100000)
+        self.assertEqual(quote["original_price_minor"], 200000)
+        self.assertEqual(quote["discount_minor"], 0)
+        self.assertEqual(quote["service_fee_minor"], 25000)
+        self.assertEqual(quote["total_minor"], 225000)
+        self.assertEqual(response["Cache-Control"], "no-store")
+        valid = self.post(self.validate_url, {"quote_token": quote["quote_token"]})
+        self.assertEqual(valid.status_code, 200)
+        self.assertTrue(valid.json()["valid"])
+
+    def test_percentage_fee_rounds_per_ticket_using_integer_arithmetic(self):
+        self.event.fee_kind = "percent"
+        self.event.fee_value = 3333
+        self.event.save(update_fields=["fee_kind", "fee_value"])
+        self.stage.price_minor = 101
+        self.stage.save(update_fields=["price_minor"])
+        quote = self.post(self.quote_url, {"quantity": 3}).json()
+        self.assertEqual(quote["original_price_minor"], 303)
+        self.assertEqual(quote["service_fee_minor"], 102)
+        self.assertEqual(quote["total_minor"], 405)
+
+    def test_invalid_or_unavailable_quantity_has_clear_error(self):
+        for quantity in (0, 4, True, "2"):
+            response = self.post(self.quote_url, {"quantity": quantity})
+            self.assertEqual(response.status_code, 400)
+            self.assertEqual(response.json()["code"], "invalid_quantity")
+            self.assertIn("quantity", response.json()["fields"])
+        self.stage.claimed_quantity = 4
+        self.stage.save(update_fields=["claimed_quantity"])
+        unavailable = self.post(self.quote_url, {"quantity": 2})
+        self.assertEqual(unavailable.status_code, 409)
+        self.assertEqual(unavailable.json()["availability"]["available_quantity"], 1)
+
+    def test_old_quote_rejected_when_stage_or_fee_changes(self):
+        old = self.post(self.quote_url, {"quantity": 2}).json()
+        self.next_stage.opens_at = timezone.now() - timedelta(minutes=1)
+        self.next_stage.save(update_fields=["opens_at"])
+        stale = self.post(self.validate_url, {"quote_token": old["quote_token"]})
+        self.assertEqual(stale.status_code, 409)
+        self.assertEqual(stale.json()["code"], "quote_changed")
+        fresh = self.post(self.quote_url, {"quantity": 2}).json()
+        self.assertEqual(fresh["unit_original_price_minor"], 150000)
+        self.event.fee_value = 5000
+        self.event.save(update_fields=["fee_value"])
+        self.assertEqual(self.post(self.validate_url, {"quote_token": fresh["quote_token"]}).status_code, 409)
+
+    def test_old_quote_rejected_when_capacity_or_publication_changes(self):
+        old = self.post(self.quote_url, {"quantity": 2}).json()
+        self.stage.claimed_quantity = 4
+        self.stage.save(update_fields=["claimed_quantity"])
+        stale = self.post(self.validate_url, {"quote_token": old["quote_token"]})
+        self.assertEqual(stale.status_code, 409)
+        self.assertEqual(stale.json()["availability"]["available_quantity"], 1)
+        self.event.status = "hidden"
+        self.event.save(update_fields=["status"])
+        hidden = self.post(self.validate_url, {"quote_token": old["quote_token"]})
+        self.assertEqual(hidden.status_code, 409)
+        self.assertEqual(self.post(self.quote_url, {"quantity": 1}).status_code, 404)
+
+    def test_closed_performance_and_tampered_token_are_rejected(self):
+        old = self.post(self.quote_url, {"quantity": 1}).json()
+        self.performance.starts_at = timezone.now() - timedelta(seconds=1)
+        self.performance.save(update_fields=["starts_at"])
+        self.assertEqual(self.post(self.validate_url, {"quote_token": old["quote_token"]}).status_code, 409)
+        self.assertEqual(self.post(self.quote_url, {"quantity": 1}).json()["availability"]["state"], "closed")
+        invalid = self.post(self.validate_url, {"quote_token": old["quote_token"] + "x"})
+        self.assertEqual(invalid.status_code, 400)
+        self.assertEqual(invalid.json()["code"], "invalid_quote")
+
+    def test_unknown_or_draft_performance_does_not_leak_details(self):
+        self.performance.status = "draft"
+        self.performance.save(update_fields=["status"])
+        hidden = self.post(self.quote_url, {"quantity": 1})
+        self.assertEqual(hidden.status_code, 404)
+        self.assertNotIn("Música", str(hidden.json()))
+
+    def test_quote_service_can_be_rechecked_by_reservation_under_lock(self):
+        result = services.quote(performance_id=self.performance.id, quantity=1)
+        validated = services.validate_quote(performance_id=self.performance.id, quote_token=result["quote_token"])
+        self.assertEqual(validated["quote"]["total_minor"], 112500)
