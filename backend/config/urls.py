@@ -4,6 +4,7 @@ from catalog.stages_rest import PublicAvailabilityView
 from catalog.publication_rest import PublicEventListView, PublicEventDetailView, PublicVenueView
 from payments.urls import public_urlpatterns as payment_public_urls, venue_urlpatterns as payment_venue_urls
 from artist_access.urls import managed_urlpatterns as artist_managed_urls, artist_urlpatterns
+from door_access.urls import venue_urlpatterns as door_venue_urls, door_urlpatterns
 
 urlpatterns = [
     path("admin/", admin.site.urls),
@@ -15,7 +16,9 @@ urlpatterns = [
     path("api/v1/venues/<uuid:venue_pk>/", include("coupons.urls")),
     path("api/v1/venues/<uuid:venue_pk>/", include(payment_venue_urls)),
     path("api/v1/venues/<uuid:venue_pk>/", include(artist_managed_urls)),
+    path("api/v1/venues/<uuid:venue_pk>/", include(door_venue_urls)),
     path("api/v1/artists/", include(artist_urlpatterns)),
+    path("api/v1/door/", include(door_urlpatterns)),
     path("api/v1/public/performances/<uuid:performance_pk>/availability/", PublicAvailabilityView.as_view()),
     path("api/v1/public/venues/<uuid:venue_pk>/", PublicVenueView.as_view()),
     path("api/v1/public/venues/<uuid:venue_pk>/events/", PublicEventListView.as_view()),

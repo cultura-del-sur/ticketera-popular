@@ -1,0 +1,77 @@
+from rest_framework.permissions import IsAuthenticated
+from rest_framework.response import Response
+from rest_framework.views import APIView
+
+from access.services import AccessDenied
+
+from . import services
+
+
+def _denied(error):
+    return Response({"code": "access_denied", "message": str(error)}, status=403,
+                    headers={"Cache-Control": "no-store"})
+
+
+class DoorAssignmentsView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request, venue_pk, event_pk, performance_pk):
+        try:
+            data = services.list_assignments(
+                actor=request.user, venue_id=venue_pk, event_id=event_pk,
+                performance_id=performance_pk, active_venue_id=request.session.get("active_venue_id"),
+            )
+        except AccessDenied as error:
+            return _denied(error)
+        return Response(data, headers={"Cache-Control": "no-store"})
+
+    def post(self, request, venue_pk, event_pk, performance_pk):
+        try:
+            data = services.assign_worker(
+                actor=request.user, venue_id=venue_pk, event_id=event_pk,
+                performance_id=performance_pk, active_venue_id=request.session.get("active_venue_id"),
+                username=request.data.get("username") if isinstance(request.data, dict) else None,
+            )
+        except AccessDenied as error:
+            return _denied(error)
+        except services.DoorValidationError as error:
+            return Response({"code": "validation_error", "fields": error.fields}, status=400,
+                            headers={"Cache-Control": "no-store"})
+        return Response(data, status=201, headers={"Cache-Control": "no-store"})
+
+
+class DoorAssignmentDetailView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def delete(self, request, venue_pk, event_pk, performance_pk, user_pk):
+        try:
+            services.revoke_worker(
+                actor=request.user, venue_id=venue_pk, event_id=event_pk,
+                performance_id=performance_pk, active_venue_id=request.session.get("active_venue_id"),
+                user_id=user_pk,
+            )
+        except AccessDenied as error:
+            return _denied(error)
+        return Response(status=204, headers={"Cache-Control": "no-store"})
+
+
+class DoorWorkspaceView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        try:
+            data = services.assigned_door_performances(actor=request.user)
+        except AccessDenied as error:
+            return _denied(error)
+        return Response(data, headers={"Cache-Control": "no-store"})
+
+
+class DoorPerformanceView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request, performance_pk):
+        try:
+            data = services.door_performance(actor=request.user, performance_id=performance_pk)
+        except AccessDenied as error:
+            return _denied(error)
+        return Response(data, headers={"Cache-Control": "no-store"})
