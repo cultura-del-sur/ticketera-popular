@@ -15,3 +15,8 @@ export async function apiGet(path: string): Promise<Response | null> {
     cache: "no-store",
   }).catch(() => new Response(null, { status: 503 }));
 }
+
+export async function publicApiGet(path: string): Promise<Response> {
+  return fetch(`${apiBase}/api/v1/public${path}`, { cache: "no-store" })
+    .catch(() => new Response(null, { status: 503 }));
+}

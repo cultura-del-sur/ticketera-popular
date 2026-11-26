@@ -5,8 +5,9 @@ import { useRouter } from "next/navigation";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { saveEvent, type EventInput } from "./actions";
+import type { PublicationStatus } from "./publication-controls";
 
-export type VenueEvent = EventInput & { id: string; status: string };
+export type VenueEvent = EventInput & { id: string; status: string; publication_status: PublicationStatus };
 
 const empty: EventInput = { title: "", description: "", fee_kind: "fixed", fee_value: 0, default_price_minor: null, max_tickets_per_order: 1, artists: [{ name: "", email: "" }], images: [] };
 

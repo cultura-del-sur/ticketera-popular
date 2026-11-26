@@ -7,13 +7,17 @@ from . import services
 
 
 def event_data(event):
+    from .publication import event_publication
+
+    publication_status = event_publication(event)
     return {
         "id": str(event.id),
         "venue_id": str(event.venue_id),
         "title": event.title,
         "description": event.description,
         "is_active": event.is_active,
-        "status": event.status,
+        "status": publication_status["state"],
+        "publication_status": publication_status,
         "fee_kind": event.fee_kind,
         "fee_value": event.fee_value,
         "default_price_minor": event.default_price_minor,

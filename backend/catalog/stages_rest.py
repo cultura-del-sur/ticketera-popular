@@ -10,7 +10,6 @@ from access.services import AccessDenied
 
 from . import stages
 from .performances import get_performance
-from .models import Performance
 
 
 def stage_data(stage):
@@ -68,9 +67,10 @@ class PublicAvailabilityView(APIView):
     permission_classes = [AllowAny]
 
     def get(self, request, performance_pk):
-        performance = Performance.objects.filter(
-            pk=performance_pk, status="public", event__status="public", event__is_active=True,
-        ).first()
-        if performance is None:
-            return Response({"code": "not_found", "message": "La oferta no está disponible."}, status=404)
+        from .publication import PublicNotFound, public_performance
+
+        try:
+            performance = public_performance(performance_id=performance_pk)
+        except PublicNotFound:
+            return Response({"code": "not_found", "message": "La oferta no está disponible."}, status=404, headers={"Cache-Control": "no-store"})
         return Response(availability_data(stages.stage_availability(performance=performance)), headers={"Cache-Control": "no-store"})

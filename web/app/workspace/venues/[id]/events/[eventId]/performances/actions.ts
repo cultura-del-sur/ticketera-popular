@@ -2,9 +2,10 @@
 
 import { cookies } from "next/headers";
 import { apiBase } from "@/lib/api";
+import type { PublicationStatus } from "../../publication-controls";
 
 export type PerformanceInput = { starts_at_local: string; capacity: number; base_price_minor: number };
-export type Performance = PerformanceInput & { id: string; event_id: string; status: string; venue_timezone: string; starts_at: string };
+export type Performance = PerformanceInput & { id: string; event_id: string; status: string; venue_timezone: string; starts_at: string; publication_status: PublicationStatus };
 export type PerformanceResult = { ok: true; id: string } | { ok: false; message: string; fields?: Record<string, string> };
 
 export async function savePerformance(venueId: string, eventId: string, input: PerformanceInput, performanceId?: string): Promise<PerformanceResult> {

@@ -71,7 +71,7 @@ class EventManagementTests(TestCase):
         result = self.client.get(detail).json()
         self.assertEqual(result["title"], "Nueva noche")
         self.assertFalse(result["is_active"])
-        self.assertEqual(result["status"], "draft")
+        self.assertEqual(result["status"], "hidden")
         self.assertEqual(result["fee_value"], 25000)
         self.assertEqual(result["artists"], [{"name": "Lula", "email": "nuevo@example.com"}])
         self.assertEqual(result["images"], self.payload["images"])

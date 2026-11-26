@@ -15,6 +15,8 @@ class Event(models.Model):
     is_active = models.BooleanField(default=True)
     # Publication is introduced in story 2.4. Every new event is a private draft.
     status = models.CharField(max_length=20, default="draft")
+    publication_at = models.DateTimeField(null=True, blank=True)
+    hidden_at = models.DateTimeField(null=True, blank=True)
     fee_kind = models.CharField(max_length=10, choices=FeeKind.choices, default=FeeKind.FIXED)
     # Fixed: ARS minor units. Percent: basis points, e.g. 1000 = 10%.
     fee_value = models.PositiveIntegerField(default=0)
@@ -60,6 +62,8 @@ class Performance(models.Model):
     base_price_minor = models.PositiveIntegerField()
     # Story 2.4 adds publication transitions. A new performance is always private.
     status = models.CharField(max_length=20, default="draft")
+    publication_at = models.DateTimeField(null=True, blank=True)
+    hidden_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 

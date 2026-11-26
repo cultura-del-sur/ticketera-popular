@@ -33,8 +33,11 @@ def _local_instant(raw, timezone_name):
 
 
 def performance_data(performance):
+    from .publication import performance_publication
+
     zone_name = performance.event.venue.timezone
     local = performance.starts_at.astimezone(ZoneInfo(zone_name))
+    publication_status = performance_publication(performance)
     return {
         "id": str(performance.id),
         "event_id": str(performance.event_id),
@@ -43,7 +46,8 @@ def performance_data(performance):
         "venue_timezone": zone_name,
         "capacity": performance.capacity,
         "base_price_minor": performance.base_price_minor,
-        "status": performance.status,
+        "status": publication_status["state"],
+        "publication_status": publication_status,
     }
 
 

@@ -126,8 +126,9 @@ class SalesStageTests(TestCase):
     def test_public_availability_hides_drafts_and_pauses_sold_out_stage(self):
         path = f"/api/v1/public/performances/{self.performance.id}/availability/"
         self.assertEqual(self.client.get(path).status_code, 404)
-        Event.objects.filter(pk=self.event.pk).update(status="public")
-        Performance.objects.filter(pk=self.performance.pk).update(status="public")
+        from django.utils import timezone
+        Event.objects.filter(pk=self.event.pk).update(status="public", publication_at=timezone.now())
+        Performance.objects.filter(pk=self.performance.pk).update(status="public", publication_at=timezone.now())
         saved = replace_sales_stages(**self.scope, data=self.schedule())
         SalesStage.objects.filter(pk=saved[0].pk).update(claimed_quantity=25)
         response = self.client.get(path)
