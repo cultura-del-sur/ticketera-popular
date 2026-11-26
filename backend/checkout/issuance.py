@@ -48,7 +48,7 @@ def _create_ticket(*, order, position, now):
     raise RuntimeError("No se pudo generar un identificador único de entrada.")
 
 
-def issue_tickets_locked(*, order, now):
+def issue_tickets_locked(*, order, now, late_reacquired=False):
     """Issue under a locked performance/order transaction, once per order.
 
     Paid reconciliation must establish authoritative approval before calling
@@ -59,8 +59,10 @@ def issue_tickets_locked(*, order, now):
         if len(tickets) != order.quantity:
             raise RuntimeError("El pedido emitido tiene una cantidad de entradas inconsistente.")
         return tickets
-    if order.status != Order.Status.HELD or order.expires_at <= now:
+    if order.status != Order.Status.HELD or (order.expires_at <= now and not late_reacquired):
         raise OrderError("expired_order", "La reserva venció. Iniciá un pedido nuevo.", status=409)
+    if late_reacquired and order.late_reacquired_at is None:
+        raise RuntimeError("La emisión tardía requiere cupo recuperado en esta transacción.")
 
     coupon = None
     if order.coupon_id:

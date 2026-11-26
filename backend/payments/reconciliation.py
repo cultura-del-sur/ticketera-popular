@@ -4,17 +4,21 @@ import hashlib
 import hmac
 import os
 import re
+import uuid
 from decimal import Decimal, InvalidOperation
 
 from django.db import transaction
 from django.utils import timezone
 
 from access import services as access_services
-from catalog.models import Performance
+from catalog import publication, stages
+from catalog.models import Performance, SalesStage
 from checkout.issuance import issue_tickets_locked
 from checkout.models import Order
+from checkout.services import expire_holds_for_performance
+from coupons.models import Coupon
 
-from .models import PaymentAttempt
+from .models import PaymentAttempt, PaymentException, ProviderAdjustment
 from .provider import ProviderError
 from .services import PaymentError, _fingerprint, get_provider
 
@@ -83,24 +87,117 @@ def reconcile_attempt(*, attempt_id, provider=None):
         raise PaymentError("provider_unavailable", "No pudimos consultar el pago. Reintentá.", status=503) from error
     outcome, status, detail, paid, marketplace_fee, payment_id = _validated_observation(attempt, result)
     with transaction.atomic():
-        Performance.objects.select_for_update().get(pk=attempt.order.performance_id)
+        performance = Performance.objects.select_for_update().get(pk=attempt.order.performance_id)
+        now = timezone.now()
+        # Release every elapsed hold while the performance lock is held, then
+        # inspect current inventory. This includes the late paid order itself.
+        expire_holds_for_performance(performance_id=performance.id, now=now)
         order = Order.objects.select_for_update().get(pk=attempt.order_id)
         attempt = PaymentAttempt.objects.select_for_update().get(pk=attempt.pk)
-        # A stale provider response must never undo an approval already observed.
-        if attempt.outcome == PaymentAttempt.Outcome.APPROVED and outcome != PaymentAttempt.Outcome.APPROVED:
-            return _result(order, attempt)
-        now = timezone.now()
-        attempt.outcome = outcome
+        _import_adjustments(attempt=attempt, result=result, status=status, now=now)
+        # Approval is monotonic: a later refund/chargeback is a separate fact,
+        # never a reason to silently revoke issued admission rights.
+        if attempt.outcome != PaymentAttempt.Outcome.APPROVED:
+            attempt.outcome = outcome
         attempt.provider_status = status
         attempt.provider_status_detail = detail
-        attempt.confirmed_amount_minor = paid
+        if outcome == PaymentAttempt.Outcome.APPROVED:
+            attempt.confirmed_amount_minor = paid
         attempt.provider_marketplace_fee_minor = marketplace_fee
-        attempt.provider_payment_id = payment_id
+        if payment_id:
+            attempt.provider_payment_id = payment_id
         attempt.checked_at = now
         attempt.save(update_fields=["outcome", "provider_status", "provider_status_detail", "confirmed_amount_minor", "provider_marketplace_fee_minor", "provider_payment_id", "checked_at", "updated_at"])
         if outcome == PaymentAttempt.Outcome.APPROVED and order.status == Order.Status.HELD and order.expires_at > now:
             issue_tickets_locked(order=order, now=now)
+        elif outcome == PaymentAttempt.Outcome.APPROVED and order.status == Order.Status.EXPIRED:
+            _reacquire_or_except(order=order, performance=performance, now=now)
         return _result(order, attempt)
+
+
+def _reacquire_or_except(*, order, performance, now):
+    if PaymentException.objects.filter(order=order).exists():
+        order.status = Order.Status.PAID_UNFULFILLED
+        return
+    try:
+        publication.public_performance(performance_id=performance.id, now=now)
+    except publication.PublicNotFound:
+        return _paid_unfulfilled(order, PaymentException.Reason.SALES_CLOSED)
+    if now >= performance.starts_at:
+        return _paid_unfulfilled(order, PaymentException.Reason.SALES_CLOSED)
+    stage_rows = list(SalesStage.objects.select_for_update().filter(performance=performance).order_by("id"))
+    if not stage_rows:
+        return _paid_unfulfilled(order, PaymentException.Reason.STAGE_UNAVAILABLE)
+    if performance.capacity - sum(row.claimed_quantity for row in stage_rows) < order.quantity:
+        return _paid_unfulfilled(order, PaymentException.Reason.CAPACITY_UNAVAILABLE)
+    availability = stages.stage_availability(performance=performance, now=now)
+    if availability["state"] != "available" or availability["available_quantity"] < order.quantity:
+        return _paid_unfulfilled(order, PaymentException.Reason.STAGE_UNAVAILABLE)
+    coupon = None
+    if order.coupon_id:
+        coupon = Coupon.objects.select_for_update().get(pk=order.coupon_id)
+        if not coupon.is_active or coupon.remaining_uses < order.quantity:
+            return _paid_unfulfilled(order, PaymentException.Reason.COUPON_UNAVAILABLE)
+    active = next(row for row in stage_rows if row.id == availability["active_stage_id"])
+    active.claimed_quantity += order.quantity
+    active.save(update_fields=["claimed_quantity"])
+    if coupon:
+        coupon.reserved_uses += order.quantity
+        coupon.save(update_fields=["reserved_uses", "updated_at"])
+    # Preserve original sale-time stage and amounts; only allocation moves.
+    order.stage = active
+    order.late_reacquired_at = now
+    order.status = Order.Status.HELD
+    order.save(update_fields=["stage", "late_reacquired_at", "status"])
+    issue_tickets_locked(order=order, now=now, late_reacquired=True)
+
+
+def _paid_unfulfilled(order, reason):
+    order.status = Order.Status.PAID_UNFULFILLED
+    order.save(update_fields=["status"])
+    PaymentException.objects.get_or_create(order=order, defaults={"reason": reason})
+
+
+def _import_adjustments(*, attempt, result, status, now):
+    transactions = result.get("transactions")
+    transactions = transactions if isinstance(transactions, dict) else {}
+    saw_refund_resource = False
+    for kind, key in ((ProviderAdjustment.Kind.REFUND, "refunds"),
+                      (ProviderAdjustment.Kind.CHARGEBACK, "chargebacks")):
+        resources = transactions.get(key)
+        if not isinstance(resources, list):
+            continue
+        for resource in resources:
+            if not isinstance(resource, dict) or not isinstance(resource.get("id"), str) or not resource["id"]:
+                continue
+            if kind == ProviderAdjustment.Kind.REFUND:
+                saw_refund_resource = True
+            resource_id = resource["id"][:128]
+            amount = resource.get("amount")
+            ProviderAdjustment.objects.get_or_create(
+                attempt=attempt, kind=kind, provider_resource_id=resource_id,
+                defaults={"amount_minor": _minor(amount) if amount is not None else None,
+                          "currency": attempt.currency,
+                          "provider_status": str(resource.get("status") or "")[:40]},
+            )
+    if not saw_refund_resource and (status == "refunded" or result.get("status_detail") == "partially_refunded"):
+        # A state transition is still an auditable provider observation when
+        # the Orders response omits the individual refund resource list.
+        key = f"{attempt.provider_order_id}:{status}:{result.get('status_detail')}"
+        stable_id = "order-state:" + hashlib.sha256(key.encode()).hexdigest()
+        ProviderAdjustment.objects.get_or_create(
+            attempt=attempt, kind=ProviderAdjustment.Kind.REFUND,
+            provider_resource_id=stable_id,
+            defaults={"amount_minor": None, "currency": attempt.currency,
+                      "provider_status": status},
+        )
+    if status == "canceled":
+        ProviderAdjustment.objects.get_or_create(
+            attempt=attempt, kind=ProviderAdjustment.Kind.CANCELLATION,
+            provider_resource_id=attempt.provider_order_id,
+            defaults={"amount_minor": None, "currency": attempt.currency,
+                      "provider_status": status},
+        )
 
 
 def _result(order, attempt):
@@ -114,6 +211,27 @@ def reconcile_staff(*, actor, venue_id, active_venue_id, order_id, provider=None
     if attempt is None:
         raise PaymentError("not_found", "El pago no está disponible.", status=404)
     return reconcile_attempt(attempt_id=attempt.id, provider=provider)
+
+
+def list_payment_exceptions(*, actor, venue_id, active_venue_id, order_id=None):
+    venue = access_services.selected_venue(user=actor, venue_id=venue_id, active_venue_id=active_venue_id)
+    cases = PaymentException.objects.select_related("order").filter(
+        order__performance__event__venue=venue, resolved_at__isnull=True,
+    ).order_by("created_at", "id")
+    if order_id is not None:
+        try:
+            order_uuid = uuid.UUID(str(order_id))
+        except (TypeError, ValueError, AttributeError):
+            raise PaymentError("invalid_order_id", "Ingresá un pedido válido.", status=400) from None
+        cases = cases.filter(order_id=order_uuid)
+    return {"exceptions": [
+        {"id": str(case.id), "order_id": str(case.order_id), "reason": case.reason,
+         "status": "unresolved", "created_at": case.created_at.isoformat(),
+         "quantity": case.order.quantity, "performance_id": str(case.order.performance_id),
+         "buyer_email": case.order.buyer_email, "total_minor": case.order.total_minor,
+         "currency": case.order.currency}
+        for case in cases
+    ]}
 
 
 def verify_webhook(*, provider_order_id, topic, signature, request_id):

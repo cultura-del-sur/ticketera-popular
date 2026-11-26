@@ -13,6 +13,7 @@ class Order(models.Model):
         HELD = "held", "Reservado"
         EXPIRED = "expired", "Vencido"
         ISSUED = "issued", "Emitido"
+        PAID_UNFULFILLED = "paid_unfulfilled", "Pagado sin entradas"
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     performance = models.ForeignKey("catalog.Performance", on_delete=models.PROTECT, related_name="orders")
@@ -43,6 +44,7 @@ class Order(models.Model):
     expires_at = models.DateTimeField()
     released_at = models.DateTimeField(null=True, blank=True)
     issued_at = models.DateTimeField(null=True, blank=True)
+    late_reacquired_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         constraints = [

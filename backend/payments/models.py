@@ -84,3 +84,37 @@ class NotificationOutbox(models.Model):
 
     class Meta:
         constraints = [models.UniqueConstraint(fields=["order", "kind", "recipient"], name="outbox_unique_order_kind_recipient")]
+
+
+class PaymentException(models.Model):
+    class Reason(models.TextChoices):
+        CAPACITY_UNAVAILABLE = "capacity_unavailable", "Sin capacidad"
+        STAGE_UNAVAILABLE = "stage_unavailable", "Etapa no disponible"
+        COUPON_UNAVAILABLE = "coupon_unavailable", "Cupón no disponible"
+        SALES_CLOSED = "sales_closed", "Venta cerrada"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    order = models.OneToOneField("checkout.Order", on_delete=models.PROTECT, related_name="payment_exception")
+    reason = models.CharField(max_length=32, choices=Reason.choices)
+    created_at = models.DateTimeField(auto_now_add=True)
+    resolved_at = models.DateTimeField(null=True, blank=True)
+
+
+class ProviderAdjustment(models.Model):
+    class Kind(models.TextChoices):
+        REFUND = "refund", "Reembolso"
+        CANCELLATION = "cancellation", "Cancelación"
+        CHARGEBACK = "chargeback", "Contracargo"
+        PROCESSOR_DEDUCTION = "processor_deduction", "Deducción del procesador"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    attempt = models.ForeignKey(PaymentAttempt, on_delete=models.PROTECT, related_name="adjustments")
+    kind = models.CharField(max_length=24, choices=Kind.choices)
+    provider_resource_id = models.CharField(max_length=128)
+    amount_minor = models.PositiveBigIntegerField(null=True, blank=True)
+    currency = models.CharField(max_length=3)
+    provider_status = models.CharField(max_length=40, blank=True)
+    observed_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["attempt", "kind", "provider_resource_id"], name="unique_provider_adjustment")]

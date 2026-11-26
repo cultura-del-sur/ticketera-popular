@@ -86,6 +86,23 @@ class ReconcileOrderView(APIView):
         return Response(result, headers={"Cache-Control": "no-store"})
 
 
+class PaymentExceptionsView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request, venue_pk):
+        try:
+            result = reconciliation.list_payment_exceptions(
+                actor=request.user, venue_id=venue_pk,
+                active_venue_id=request.session.get("active_venue_id"),
+                order_id=request.query_params.get("order_id"),
+            )
+        except AccessDenied as error:
+            return Response({"code": "access_denied", "message": str(error)}, status=403)
+        except services.PaymentError as error:
+            return _error(error)
+        return Response(result, headers={"Cache-Control": "no-store"})
+
+
 class MercadoPagoWebhookView(APIView):
     authentication_classes = []
     permission_classes = [AllowAny]

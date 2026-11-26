@@ -22,7 +22,7 @@ from coupons.models import Coupon
 from pricing.services import quote
 
 from . import services
-from .models import NotificationOutbox, PaymentAttempt, PaymentDestination
+from .models import NotificationOutbox, PaymentAttempt, PaymentDestination, PaymentException, ProviderAdjustment
 from .provider import MercadoPagoOrdersProvider, ProviderError, trusted_checkout_url
 
 
@@ -343,14 +343,146 @@ class PaymentReconciliationTests(PaymentStartTests):
         self.assertEqual(coupon.redeemed_uses, 1)
         self.assertEqual(Ticket.objects.filter(order=order).count(), 1)
 
-    def test_expired_approval_records_fact_without_tickets(self):
+    def test_expired_approval_reacquires_and_issues_at_locked_terms(self):
         reconciliation, order, attempt, fake = self.prepare()
+        original_stage_id = order.stage_id_snapshot
+        original_total = order.total_minor
+        self.performance.capacity = 6
+        self.performance.save(update_fields=["capacity"])
+        SalesStage.objects.create(performance=self.performance, position=1,
+                                  opens_at=timezone.now() - timedelta(seconds=1),
+                                  price_minor=25000, allocation=1)
         Order.objects.filter(pk=order.pk).update(expires_at=timezone.now() - timedelta(seconds=1))
         fake.order_response.update(status="processed", status_detail="accredited",
                                    total_paid_amount=fake.order_response["total_amount"])
         result = reconciliation.reconcile_attempt(attempt_id=attempt.id, provider=fake)
         self.assertEqual(result["payment_status"], "approved")
-        self.assertEqual(result["tickets_issued"], 0)
+        self.assertEqual(result["tickets_issued"], 1)
+        order.refresh_from_db()
+        self.assertEqual(order.status, "issued")
+        self.assertEqual(order.stage_id_snapshot, original_stage_id)
+        self.assertNotEqual(order.stage_id, original_stage_id)
+        self.assertEqual(order.total_minor, original_total)
+        self.assertIsNotNone(order.late_reacquired_at)
+        self.assertIsNotNone(order.released_at)
+
+    def test_late_approval_with_no_capacity_is_paid_unfulfilled_once(self):
+        reconciliation, order, attempt, fake = self.prepare()
+        Order.objects.filter(pk=order.pk).update(expires_at=timezone.now() - timedelta(seconds=1))
+        for _ in range(5):
+            self.reserve()
+        fake.order_response.update(status="processed", status_detail="accredited",
+                                   total_paid_amount=fake.order_response["total_amount"])
+        first = reconciliation.reconcile_attempt(attempt_id=attempt.id, provider=fake)
+        second = reconciliation.reconcile_attempt(attempt_id=attempt.id, provider=fake)
+        self.assertEqual(first["order_status"], "paid_unfulfilled")
+        self.assertEqual(second["order_status"], "paid_unfulfilled")
+        self.assertEqual(second["tickets_issued"], 0)
+        self.assertEqual(PaymentException.objects.filter(order=order).count(), 1)
+        self.assertEqual(PaymentException.objects.get(order=order).reason, "capacity_unavailable")
+        self.assertEqual(Ticket.objects.filter(order=order).count(), 0)
+        Order.objects.filter(performance=self.performance, status="held").update(
+            expires_at=timezone.now() - timedelta(seconds=1),
+        )
+        third = reconciliation.reconcile_attempt(attempt_id=attempt.id, provider=fake)
+        self.assertEqual(third["order_status"], "paid_unfulfilled")
+        self.assertEqual(PaymentException.objects.filter(order=order).count(), 1)
+        self.login(self.other, self.other_venue)
+        path = f"/api/v1/venues/{self.venue.id}/payment-exceptions/"
+        self.assertEqual(self.client.get(path).status_code, 403)
+        self.login(self.manager, self.venue)
+        response = self.client.get(path)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["exceptions"][0]["order_id"], str(order.id))
+        self.assertEqual(response.json()["exceptions"][0]["buyer_email"], order.buyer_email)
+
+    def test_late_approval_with_consumed_coupon_keeps_exception_without_claim(self):
+        coupon = Coupon.objects.create(event=self.event, code="ULTIMO", kind="percent",
+                                       value=1000, max_ticket_uses=1)
+        reconciliation, order, attempt, fake = self.prepare(coupon_code=coupon.code)
+        Order.objects.filter(pk=order.pk).update(expires_at=timezone.now() - timedelta(seconds=1))
+        replacement = self.reserve(coupon_code=coupon.code)
+        fake.order_response.update(status="processed", status_detail="accredited",
+                                   total_paid_amount=fake.order_response["total_amount"])
+        result = reconciliation.reconcile_attempt(attempt_id=attempt.id, provider=fake)
+        self.assertEqual(result["order_status"], "paid_unfulfilled")
+        self.assertEqual(PaymentException.objects.get(order=order).reason, "coupon_unavailable")
+        coupon.refresh_from_db()
+        self.assertEqual(coupon.reserved_uses, 1)
+        self.assertEqual(coupon.redeemed_uses, 0)
+        self.assertEqual(Ticket.objects.filter(order=order).count(), 0)
+        self.assertEqual(replacement.status, "held")
+
+    def test_late_approval_paused_stage_and_closed_sale_do_not_issue(self):
+        reconciliation, order, attempt, fake = self.prepare()
+        first_stage = SalesStage.objects.get(performance=self.performance)
+        first_stage.allocation = 1
+        first_stage.save(update_fields=["allocation"])
+        self.performance.capacity = 6
+        self.performance.save(update_fields=["capacity"])
+        SalesStage.objects.create(performance=self.performance, position=1,
+                                  opens_at=timezone.now() + timedelta(days=1),
+                                  price_minor=25000, allocation=5)
+        Order.objects.filter(pk=order.pk).update(expires_at=timezone.now() - timedelta(seconds=1))
+        self.reserve()
+        fake.order_response.update(status="processed", status_detail="accredited",
+                                   total_paid_amount=fake.order_response["total_amount"])
+        self.assertEqual(reconciliation.reconcile_attempt(attempt_id=attempt.id, provider=fake)["order_status"], "paid_unfulfilled")
+        self.assertEqual(PaymentException.objects.get(order=order).reason, "stage_unavailable")
+        self.assertEqual(Ticket.objects.filter(order=order).count(), 0)
+
+
+    def test_late_approval_after_performance_start_is_sales_closed(self):
+        reconciliation, order, attempt, fake = self.prepare()
+        Order.objects.filter(pk=order.pk).update(expires_at=timezone.now() - timedelta(seconds=1))
+        self.performance.starts_at = timezone.now() - timedelta(seconds=1)
+        self.performance.save(update_fields=["starts_at"])
+        fake.order_response.update(status="processed", status_detail="accredited",
+                                   total_paid_amount=fake.order_response["total_amount"])
+        result = reconciliation.reconcile_attempt(attempt_id=attempt.id, provider=fake)
+        self.assertEqual(result["order_status"], "paid_unfulfilled")
+        self.assertEqual(PaymentException.objects.get(order=order).reason, "sales_closed")
+        self.assertEqual(Ticket.objects.filter(order=order).count(), 0)
+
+    def test_refund_chargeback_and_cancellation_are_append_only_facts(self):
+        reconciliation, order, attempt, fake = self.prepare()
+        fake.order_response.update(status="processed", status_detail="accredited",
+                                   total_paid_amount=fake.order_response["total_amount"])
+        reconciliation.reconcile_attempt(attempt_id=attempt.id, provider=fake)
+        ticket = Ticket.objects.get(order=order)
+        fake.order_response.update(status_detail="partially_refunded", transactions={
+            "refunds": [{"id": "REF-1", "amount": "12.34", "status": "processed"}],
+            "chargebacks": [{"id": "CBK-1", "status": "in_process"}],
+        })
+        reconciliation.reconcile_attempt(attempt_id=attempt.id, provider=fake)
+        reconciliation.reconcile_attempt(attempt_id=attempt.id, provider=fake)
+        fake.order_response.update(status="canceled", status_detail="canceled")
+        reconciliation.reconcile_attempt(attempt_id=attempt.id, provider=fake)
+        self.assertEqual(ProviderAdjustment.objects.filter(attempt=attempt).count(), 3)
+        self.assertEqual(ProviderAdjustment.objects.get(attempt=attempt, kind="refund").amount_minor, 1234)
+        self.assertIsNone(ProviderAdjustment.objects.get(attempt=attempt, kind="chargeback").amount_minor)
+        self.assertIsNone(ProviderAdjustment.objects.get(attempt=attempt, kind="cancellation").amount_minor)
+        attempt.refresh_from_db()
+        order.refresh_from_db()
+        ticket.refresh_from_db()
+        self.assertEqual(attempt.outcome, "approved")
+        self.assertEqual(order.status, "issued")
+        self.assertEqual(ticket.status, "valid")
+
+    def test_refund_state_without_resource_id_is_retained_without_invented_amount(self):
+        reconciliation, order, attempt, fake = self.prepare()
+        fake.order_response.update(status="processed", status_detail="accredited",
+                                   total_paid_amount=fake.order_response["total_amount"])
+        reconciliation.reconcile_attempt(attempt_id=attempt.id, provider=fake)
+        fake.order_response.update(status="refunded", status_detail="refunded")
+        reconciliation.reconcile_attempt(attempt_id=attempt.id, provider=fake)
+        reconciliation.reconcile_attempt(attempt_id=attempt.id, provider=fake)
+        adjustment = ProviderAdjustment.objects.get(attempt=attempt, kind="refund")
+        self.assertIsNone(adjustment.amount_minor)
+        self.assertTrue(adjustment.provider_resource_id.startswith("order-state:"))
+        order.refresh_from_db()
+        self.assertEqual(order.status, "issued")
+        self.assertEqual(Ticket.objects.get(order=order).status, "valid")
 
     def test_signed_webhook_and_active_venue_staff_refresh(self):
         reconciliation, order, attempt, fake = self.prepare()
@@ -405,6 +537,27 @@ class ConcurrentPaymentReconciliationTests(TransactionTestCase):
     reserve = PaymentStartTests.reserve
     prepare = PaymentReconciliationTests.prepare
 
+    def second_attempt(self):
+        order = self.reserve()
+
+        class SecondProvider(FakeProvider):
+            def create_checkout_order(self, **kwargs):
+                value = super().create_checkout_order(**kwargs)
+                value["provider_order_id"] = "ORD-456"
+                return value
+
+        services.start_payment(order_id=order.id, access_token=order.access_token,
+                               provider=SecondProvider())
+        attempt = PaymentAttempt.objects.get(order=order)
+        response = {
+            "id": attempt.provider_order_id, "type": "online", "processing_mode": "manual",
+            "external_reference": str(order.id), "user_id": "seller-1", "currency": "ARS",
+            "total_amount": f"{order.total_minor // 100}.{order.total_minor % 100:02d}",
+            "total_paid_amount": f"{order.total_minor // 100}.{order.total_minor % 100:02d}",
+            "status": "processed", "status_detail": "accredited",
+        }
+        return order, attempt, response
+
     def test_two_approvals_issue_one_set_of_tickets_coupon_and_outbox(self):
         if connection.vendor != "postgresql":
             self.skipTest("SELECT FOR UPDATE concurrency requires PostgreSQL")
@@ -444,3 +597,93 @@ class ConcurrentPaymentReconciliationTests(TransactionTestCase):
         self.assertEqual(coupon.reserved_uses, 0)
         self.assertEqual(coupon.redeemed_uses, 1)
         self.assertEqual(NotificationOutbox.objects.filter(order=order).count(), 2)
+
+    def test_two_late_approvals_compete_for_last_capacity(self):
+        if connection.vendor != "postgresql":
+            self.skipTest("SELECT FOR UPDATE concurrency requires PostgreSQL")
+        reconciliation, first_order, first_attempt, first_fake = self.prepare()
+        second_order, second_attempt, second_response = self.second_attempt()
+        first_fake.order_response.update(status="processed", status_detail="accredited",
+                                         total_paid_amount=first_fake.order_response["total_amount"])
+        Order.objects.filter(pk__in=[first_order.pk, second_order.pk]).update(
+            expires_at=timezone.now() - timedelta(seconds=1),
+        )
+        for _ in range(4):
+            self.reserve()
+        responses = {first_attempt.provider_order_id: first_fake.order_response,
+                     second_attempt.provider_order_id: second_response}
+        barrier = Barrier(2)
+
+        class OverlappingProvider:
+            def get_order(self, *, provider_order_id, **kwargs):
+                barrier.wait(timeout=10)
+                return dict(responses[provider_order_id])
+
+        def reconcile(attempt_id):
+            close_old_connections()
+            try:
+                return reconciliation.reconcile_attempt(
+                    attempt_id=attempt_id, provider=OverlappingProvider(),
+                )
+            finally:
+                close_old_connections()
+
+        with ThreadPoolExecutor(max_workers=2) as executor:
+            futures = [executor.submit(reconcile, attempt.id) for attempt in (first_attempt, second_attempt)]
+            outcomes = [future.result(timeout=15) for future in futures]
+        self.assertEqual({result["order_status"] for result in outcomes}, {"issued", "paid_unfulfilled"})
+        self.assertEqual(sum(result["tickets_issued"] for result in outcomes), 1)
+        self.assertEqual(Ticket.objects.filter(order__in=[first_order, second_order]).count(), 1)
+        self.assertEqual(PaymentException.objects.filter(order__in=[first_order, second_order]).count(), 1)
+        stage = SalesStage.objects.get(performance=self.performance)
+        self.assertEqual(stage.claimed_quantity, 5)
+
+    def test_late_approval_competes_with_new_reservation_for_last_capacity(self):
+        if connection.vendor != "postgresql":
+            self.skipTest("SELECT FOR UPDATE concurrency requires PostgreSQL")
+        reconciliation, late_order, attempt, fake = self.prepare()
+        Order.objects.filter(pk=late_order.pk).update(expires_at=timezone.now() - timedelta(seconds=1))
+        for _ in range(4):
+            self.reserve()
+        token = quote(performance_id=self.performance.id, quantity=1)["quote_token"]
+        fake.order_response.update(status="processed", status_detail="accredited",
+                                   total_paid_amount=fake.order_response["total_amount"])
+        barrier = Barrier(2)
+
+        class OverlappingProvider:
+            def get_order(self, **kwargs):
+                barrier.wait(timeout=10)
+                return dict(fake.order_response)
+
+        def reconcile():
+            close_old_connections()
+            try:
+                return reconciliation.reconcile_attempt(attempt_id=attempt.id,
+                                                        provider=OverlappingProvider())
+            finally:
+                close_old_connections()
+
+        def reserve_last():
+            close_old_connections()
+            try:
+                barrier.wait(timeout=10)
+                return reserve_order(performance_id=self.performance.id, data={
+                    "quote_token": token, "buyer_name": "Otra persona",
+                    "buyer_email": "otra@example.com", "idempotency_key": str(uuid.uuid4()),
+                })
+            except Exception as error:
+                return error
+            finally:
+                close_old_connections()
+
+        with ThreadPoolExecutor(max_workers=2) as executor:
+            late_future = executor.submit(reconcile)
+            new_future = executor.submit(reserve_last)
+            late_result = late_future.result(timeout=15)
+            new_result = new_future.result(timeout=15)
+        if isinstance(new_result, Order):
+            self.assertEqual(late_result["order_status"], "paid_unfulfilled")
+        else:
+            self.assertEqual(late_result["order_status"], "issued")
+        self.assertEqual(SalesStage.objects.get(performance=self.performance).claimed_quantity, 5)
+        self.assertEqual(Ticket.objects.filter(order=late_order).count() + int(isinstance(new_result, Order)), 1)
