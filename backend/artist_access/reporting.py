@@ -1,0 +1,171 @@
+"""One ticket ledger for venue administrators and assigned artists."""
+
+from datetime import datetime, timedelta
+
+from django.core.exceptions import ObjectDoesNotExist
+from django.utils import timezone
+
+from catalog.models import Performance
+from catalog.services import get_event
+from checkout.models import Order, Ticket
+from payments.models import PaymentAttempt, PaymentException, ProviderAdjustment
+
+from .services import require_artist_event
+
+
+class ReportValidationError(Exception):
+    def __init__(self, fields):
+        self.fields = fields
+        super().__init__("Revisá los filtros del reporte.")
+
+
+class ReportIntegrityError(Exception):
+    pass
+
+
+def _parts(amount, quantity):
+    quotient, remainder = divmod(amount, quantity)
+    return [quotient + (1 if index < remainder else 0) for index in range(quantity)]
+
+
+def _totals(rows):
+    return {
+        "tickets": len(rows),
+        "original_price_minor": sum(row["original_price_minor"] for row in rows),
+        "discount_minor": sum(row["discount_minor"] for row in rows),
+        "service_fee_minor": sum(row["service_fee_minor"] for row in rows),
+        "total_minor": sum(row["total_minor"] for row in rows),
+    }
+
+
+def _payment(order):
+    if not order.payment_required:
+        return {"outcome": "not_required", "provider_status": None,
+                "checked_at": None}
+    try:
+        attempt = order.payment_attempt
+    except ObjectDoesNotExist:
+        return {"outcome": "unknown", "provider_status": None,
+                "checked_at": None}
+    return {
+        "outcome": attempt.outcome, "provider_status": attempt.provider_status or None,
+        "checked_at": attempt.checked_at.isoformat() if attempt.checked_at else None,
+    }
+
+
+def _ledger(event):
+    tickets = list(Ticket.objects.filter(
+        order__performance__event=event, order__status=Order.Status.ISSUED,
+    ).select_related("order__performance", "order__payment_attempt")
+                   .order_by("order__issued_at", "order_id", "position"))
+    grouped = {}
+    for ticket in tickets:
+        grouped.setdefault(ticket.order_id, []).append(ticket)
+    rows = []
+    payment_by_order = {}
+    for order_tickets in grouped.values():
+        order = order_tickets[0].order
+        if len(order_tickets) != order.quantity:
+            raise ReportIntegrityError("La cantidad de entradas emitidas no coincide con la venta.")
+        original = _parts(order.original_price_minor, order.quantity)
+        discount = _parts(order.discount_minor, order.quantity)
+        fee = _parts(order.service_fee_minor, order.quantity)
+        payment = _payment(order)
+        payment_by_order[str(order.id)] = payment
+        for index, ticket in enumerate(order_tickets):
+            # Total is derived per ticket, so each row reconciles exactly.
+            total = original[index] - discount[index] + fee[index]
+            rows.append({
+                "ticket_id": str(ticket.id), "order_id": str(order.id),
+                "performance_id": str(order.performance_id),
+                "sale_at": (order.issued_at or ticket.issued_at).isoformat(),
+                "channel": "online" if order.payment_required else "invitation",
+                "buyer_name": order.buyer_name, "buyer_email": order.buyer_email,
+                "original_price_minor": original[index], "discount_minor": discount[index],
+                "service_fee_minor": fee[index], "total_minor": total,
+                "payment_outcome": payment["outcome"],
+            })
+        if sum(row["total_minor"] for row in rows if row["order_id"] == str(order.id)) != order.total_minor:
+            raise ReportIntegrityError("Los importes de la venta no concilian.")
+    return rows, payment_by_order
+
+
+def _report(event, *, performance_id=None, channel=None, now=None):
+    now = now or timezone.now()
+    performances = list(Performance.objects.filter(event=event).order_by("starts_at", "id"))
+    allowed_performances = {str(performance.id) for performance in performances}
+    errors = {}
+    if performance_id and performance_id not in allowed_performances:
+        errors["performance_id"] = "Elegí una función de este evento."
+    if channel not in (None, "", "online", "invitation"):
+        errors["channel"] = "Elegí online o invitación."
+    if errors:
+        raise ReportValidationError(errors)
+    rows, payments = _ledger(event)
+    pending_attempts = list(PaymentAttempt.objects.filter(
+        order__performance__event=event,
+        outcome__in=[PaymentAttempt.Outcome.UNKNOWN, PaymentAttempt.Outcome.PENDING],
+    ).values_list("checked_at", flat=True))
+    selected = [row for row in rows
+                if (not performance_id or row["performance_id"] == performance_id)
+                and (not channel or row["channel"] == channel)]
+    exceptions = list(PaymentException.objects.filter(
+        order__performance__event=event,
+    ).select_related("order").order_by("created_at", "id"))
+    selected_exceptions = [case for case in exceptions
+                           if (not performance_id or str(case.order.performance_id) == performance_id)
+                           and channel != "invitation"]
+    unresolved = [payment for payment in payments.values() if payment["outcome"] in {"unknown", "pending"}]
+    stale_before = now - timedelta(minutes=15)
+    stale = any(checked_at is None or checked_at < stale_before for checked_at in pending_attempts)
+    stale = stale or any(payment["checked_at"] is None or
+                datetime.fromisoformat(payment["checked_at"]) < stale_before
+                for payment in unresolved)
+    adjustment_scope = ProviderAdjustment.objects.filter(attempt__order__performance__event=event)
+    if performance_id:
+        adjustment_scope = adjustment_scope.filter(attempt__order__performance_id=performance_id)
+    if channel == "invitation":
+        adjustment_scope = adjustment_scope.none()
+    adjustments = [{
+        "order_id": str(item.attempt.order_id), "kind": item.kind,
+        "amount_minor": item.amount_minor, "currency": item.currency,
+        "provider_status": item.provider_status or None,
+        "observed_at": item.observed_at.isoformat(),
+    } for item in adjustment_scope.select_related("attempt").order_by("observed_at", "id")]
+    return {
+        "event": {"id": str(event.id), "title": event.title,
+                  "venue_id": str(event.venue_id), "venue_name": event.venue.name,
+                  "venue_timezone": event.venue.timezone},
+        "generated_at": now.isoformat(),
+        "freshness": "stale" if stale else "snapshot",
+        "unresolved_payments": len(pending_attempts),
+        "filters": {"performance_id": performance_id or None, "channel": channel or None},
+        "performances": [{"id": str(performance.id), "starts_at": performance.starts_at.isoformat()}
+                         for performance in performances],
+        "event_totals": _totals(rows),
+        "filtered_totals": _totals(selected),
+        "performance_totals": [{"performance_id": str(performance.id),
+                                **_totals([row for row in rows if row["performance_id"] == str(performance.id)])}
+                               for performance in performances],
+        "rows": selected,
+        "payment_adjustments": adjustments,
+        "payment_exceptions": [{
+            "order_id": str(case.order_id), "performance_id": str(case.order.performance_id),
+            "reason": case.reason, "quantity": case.order.quantity,
+            "total_minor": case.order.total_minor,
+            "created_at": case.created_at.isoformat(),
+            "resolved_at": case.resolved_at.isoformat() if case.resolved_at else None,
+        } for case in selected_exceptions],
+        "unavailable_channels": ["cash"],
+    }
+
+
+def artist_report(*, user, event_id, performance_id=None, channel=None):
+    event = require_artist_event(user=user, event_id=event_id)
+    return _report(event, performance_id=performance_id, channel=channel)
+
+
+def venue_report(*, actor, venue_id, event_id, active_venue_id, performance_id=None, channel=None):
+    event = get_event(actor=actor, venue_id=venue_id, event_id=event_id,
+                      active_venue_id=active_venue_id)
+    return _report(event, performance_id=performance_id, channel=channel)
