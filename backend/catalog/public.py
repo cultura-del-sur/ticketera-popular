@@ -1,0 +1,50 @@
+"""Authoritative anonymous reads for the venue grid and performance offers."""
+
+import uuid
+
+from django.utils import timezone
+
+from access.models import Venue
+
+from . import publication, stages
+
+
+def public_venue(*, venue_id):
+    try:
+        identifier = uuid.UUID(str(venue_id))
+    except (TypeError, ValueError, AttributeError):
+        raise publication.PublicNotFound from None
+    venue = Venue.objects.filter(pk=identifier).first()
+    if venue is None:
+        raise publication.PublicNotFound
+    return venue
+
+
+def venue_offers(*, venue_id, now=None):
+    """Return visible events and performances in provisional grid order."""
+    now = now or timezone.now()
+    venue = public_venue(venue_id=venue_id)
+    offers = [
+        (event, publication.public_performances(event=event, now=now))
+        for event in publication.public_events(venue_id=venue.id, now=now)
+    ]
+
+    def order_key(item):
+        event, performances = item
+        upcoming = [performance.starts_at for performance in performances if performance.starts_at >= now]
+        return (0, min(upcoming), event.title.casefold(), str(event.id)) if upcoming else (
+            1, now, event.title.casefold(), str(event.id),
+        )
+
+    return venue, sorted(offers, key=order_key)
+
+
+def offer_availability(*, performance, now=None):
+    """Apply the performance closing time before stage availability."""
+    now = now or timezone.now()
+    if performance.starts_at <= now:
+        return {
+            "state": "closed", "active_stage_id": None, "price_minor": None,
+            "available_quantity": 0, "next_opens_at": None,
+        }
+    return stages.stage_availability(performance=performance, now=now)

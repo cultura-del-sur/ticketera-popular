@@ -23,12 +23,18 @@ def stage_data(stage):
     }
 
 
-def availability_data(result):
-    return {
+def availability_data(result, *, venue_timezone=None):
+    serialized = {
         **result,
         "active_stage_id": str(result["active_stage_id"]) if result["active_stage_id"] else None,
         "next_opens_at": result["next_opens_at"].isoformat() if result["next_opens_at"] else None,
     }
+    if venue_timezone is not None:
+        serialized["next_opens_at_local"] = (
+            result["next_opens_at"].astimezone(ZoneInfo(venue_timezone)).strftime("%Y-%m-%dT%H:%M")
+            if result["next_opens_at"] else None
+        )
+    return serialized
 
 
 class SalesStageView(APIView):
@@ -67,10 +73,14 @@ class PublicAvailabilityView(APIView):
     permission_classes = [AllowAny]
 
     def get(self, request, performance_pk):
+        from .public import offer_availability
         from .publication import PublicNotFound, public_performance
 
         try:
             performance = public_performance(performance_id=performance_pk)
         except PublicNotFound:
             return Response({"code": "not_found", "message": "La oferta no está disponible."}, status=404, headers={"Cache-Control": "no-store"})
-        return Response(availability_data(stages.stage_availability(performance=performance)), headers={"Cache-Control": "no-store"})
+        return Response(availability_data(
+            offer_availability(performance=performance),
+            venue_timezone=performance.event.venue.timezone,
+        ), headers={"Cache-Control": "no-store"})

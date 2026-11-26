@@ -24,6 +24,9 @@ Requires Python 3.14, `uv`, Node.js 24, npm, and Docker with Compose.
    evaluates openings, carry-forward of unsold tickets, and pauses between stages.
 8. Preview the event privately, then publish it and each function independently
    from their detail pages. Scheduled visibility is evaluated by Django time.
+9. Public visitors can browse `/venues/<venue UUID>`; only effectively public
+   events and functions appear there. The provisional event order awaits review
+   with El Taller before public release.
 
 `DJANGO_SECRET_KEY` must be set outside development. The web server forwards
 HttpOnly session cookies to the Django API. Keep the API and web origins on

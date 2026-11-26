@@ -1,13 +1,14 @@
 from django.contrib import admin
 from django.urls import include, path
 from catalog.stages_rest import PublicAvailabilityView
-from catalog.publication_rest import PublicEventListView, PublicEventDetailView
+from catalog.publication_rest import PublicEventListView, PublicEventDetailView, PublicVenueView
 
 urlpatterns = [
     path("admin/", admin.site.urls),
     path("api/v1/", include("access.urls")),
     path("api/v1/venues/<uuid:venue_pk>/", include("catalog.urls")),
     path("api/v1/public/performances/<uuid:performance_pk>/availability/", PublicAvailabilityView.as_view()),
+    path("api/v1/public/venues/<uuid:venue_pk>/", PublicVenueView.as_view()),
     path("api/v1/public/venues/<uuid:venue_pk>/events/", PublicEventListView.as_view()),
     path("api/v1/public/venues/<uuid:venue_pk>/events/<uuid:event_pk>/", PublicEventDetailView.as_view()),
 ]

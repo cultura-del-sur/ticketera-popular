@@ -1,10 +1,11 @@
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
+from django.utils import timezone
 
 from access.services import AccessDenied
 
-from . import publication, stages
+from . import public, publication, stages
 from .performances import list_performances, performance_data
 from .rest import event_data
 from .services import EventValidationError, get_event
@@ -65,8 +66,11 @@ class PerformancePublicationView(APIView):
         )))
 
 
-def _public_performance(performance):
-    availability = availability_data(stages.stage_availability(performance=performance))
+def _public_performance(performance, *, now):
+    availability = availability_data(
+        public.offer_availability(performance=performance, now=now),
+        venue_timezone=performance.event.venue.timezone,
+    )
     return {
         "id": str(performance.id),
         "starts_at": performance.starts_at.isoformat(),
@@ -77,7 +81,7 @@ def _public_performance(performance):
     }
 
 
-def _public_event(event, *, include_performances):
+def _public_event(event, *, include_performances, performances=None, now=None):
     result = {
         "id": str(event.id), "venue_id": str(event.venue_id),
         "title": event.title, "description": event.description,
@@ -86,29 +90,59 @@ def _public_event(event, *, include_performances):
         "status": "public",
     }
     if include_performances:
+        now = now or timezone.now()
         result["performances"] = [
-            _public_performance(item) for item in publication.public_performances(event=event)
+            _public_performance(item, now=now) for item in
+            (performances if performances is not None else publication.public_performances(event=event, now=now))
         ]
     return result
+
+
+def _public_venue(venue):
+    return {"id": str(venue.id), "name": venue.name, "timezone": venue.timezone}
+
+
+def _not_found():
+    return Response({"code": "not_found", "message": "La página no está disponible."},
+                    status=404, headers={"Cache-Control": "no-store"})
+
+
+class PublicVenueView(APIView):
+    permission_classes = [AllowAny]
+
+    def get(self, request, venue_pk):
+        now = timezone.now()
+        try:
+            venue, offers = public.venue_offers(venue_id=venue_pk, now=now)
+        except publication.PublicNotFound:
+            return _not_found()
+        return Response({
+            "venue": _public_venue(venue),
+            "events": [_public_event(event, include_performances=True, performances=performances, now=now)
+                       for event, performances in offers],
+        }, headers={"Cache-Control": "no-store"})
 
 
 class PublicEventListView(APIView):
     permission_classes = [AllowAny]
 
     def get(self, request, venue_pk):
+        now = timezone.now()
         try:
-            events = publication.public_events(venue_id=venue_pk)
+            _, offers = public.venue_offers(venue_id=venue_pk, now=now)
         except publication.PublicNotFound:
-            events = []
-        return Response([_public_event(item, include_performances=False) for item in events], headers={"Cache-Control": "no-store"})
+            return _not_found()
+        return Response([_public_event(event, include_performances=True, performances=performances, now=now)
+                         for event, performances in offers], headers={"Cache-Control": "no-store"})
 
 
 class PublicEventDetailView(APIView):
     permission_classes = [AllowAny]
 
     def get(self, request, venue_pk, event_pk):
+        now = timezone.now()
         try:
-            event = publication.public_event(venue_id=venue_pk, event_id=event_pk)
+            event = publication.public_event(venue_id=venue_pk, event_id=event_pk, now=now)
         except publication.PublicNotFound:
             return Response({"code": "not_found", "message": "El evento no está disponible."}, status=404, headers={"Cache-Control": "no-store"})
-        return Response(_public_event(event, include_performances=True), headers={"Cache-Control": "no-store"})
+        return Response(_public_event(event, include_performances=True, now=now), headers={"Cache-Control": "no-store"})
