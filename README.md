@@ -20,6 +20,8 @@ Requires Python 3.14, `uv`, Node.js 24, npm, and Docker with Compose.
    to create or edit a private draft with artists, artwork URLs, and a service fee.
 6. Open an event's **Administrar funciones** page to set each function's local
    date and time, capacity, and base price. The editor shows the venue timezone.
+7. Configure each function's timed sale stages from its detail page. The server
+   evaluates openings, carry-forward of unsold tickets, and pauses between stages.
 
 `DJANGO_SECRET_KEY` must be set outside development. The web server forwards
 HttpOnly session cookies to the Django API. Keep the API and web origins on

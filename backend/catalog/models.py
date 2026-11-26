@@ -68,3 +68,24 @@ class Performance(models.Model):
 
     def __str__(self):
         return f"{self.event.title} — {self.starts_at}"
+
+
+class SalesStage(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    performance = models.ForeignKey(Performance, on_delete=models.PROTECT, related_name="sales_stages")
+    position = models.PositiveIntegerField()
+    opens_at = models.DateTimeField()
+    price_minor = models.PositiveIntegerField()
+    allocation = models.PositiveIntegerField()
+    # Checkout updates this under the performance lock; rollover can make it
+    # larger than this stage's own allocation.
+    claimed_quantity = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        ordering = ["position", "id"]
+        constraints = [
+            models.UniqueConstraint(fields=["performance", "position"], name="stage_unique_position"),
+            models.UniqueConstraint(fields=["performance", "opens_at"], name="stage_unique_opening"),
+            models.CheckConstraint(condition=models.Q(price_minor__gt=0), name="stage_positive_price"),
+            models.CheckConstraint(condition=models.Q(allocation__gt=0), name="stage_positive_allocation"),
+        ]
