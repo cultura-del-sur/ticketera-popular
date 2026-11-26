@@ -1,6 +1,6 @@
 from django.urls import path
 
-from .rest import AdmitTicketView, DoorAssignmentDetailView, DoorAssignmentsView, DoorPerformanceView, DoorTicketSearchView, DoorWorkspaceView
+from .rest import AdmitTicketView, DoorAssignmentDetailView, DoorAssignmentsView, DoorPerformanceView, DoorTicketSearchView, DoorWorkspaceView, MobileDoorSignInView
 
 
 venue_urlpatterns = [
@@ -9,6 +9,7 @@ venue_urlpatterns = [
 ]
 
 door_urlpatterns = [
+    path("mobile-sign-in/", MobileDoorSignInView.as_view()),
     path("performances/", DoorWorkspaceView.as_view()),
     path("performances/<uuid:performance_pk>/", DoorPerformanceView.as_view()),
     path("performances/<uuid:performance_pk>/admissions/", AdmitTicketView.as_view()),

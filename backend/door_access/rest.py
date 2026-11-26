@@ -1,4 +1,8 @@
-from rest_framework.permissions import IsAuthenticated
+import hashlib
+
+from django.core.cache import cache
+from rest_framework.authentication import SessionAuthentication
+from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
@@ -7,6 +11,7 @@ from access.services import AccessDenied
 from . import services
 from . import admission
 from . import search
+from .mobile_auth import MobileDoorAuthentication, TOKEN_MAX_AGE, authenticate_mobile_user, issue_mobile_token
 
 
 def _denied(error):
@@ -58,6 +63,7 @@ class DoorAssignmentDetailView(APIView):
 
 
 class DoorWorkspaceView(APIView):
+    authentication_classes = [SessionAuthentication, MobileDoorAuthentication]
     permission_classes = [IsAuthenticated]
 
     def get(self, request):
@@ -69,6 +75,7 @@ class DoorWorkspaceView(APIView):
 
 
 class DoorPerformanceView(APIView):
+    authentication_classes = [SessionAuthentication, MobileDoorAuthentication]
     permission_classes = [IsAuthenticated]
 
     def get(self, request, performance_pk):
@@ -80,6 +87,7 @@ class DoorPerformanceView(APIView):
 
 
 class AdmitTicketView(APIView):
+    authentication_classes = [SessionAuthentication, MobileDoorAuthentication]
     permission_classes = [IsAuthenticated]
 
     def post(self, request, performance_pk):
@@ -97,6 +105,7 @@ class AdmitTicketView(APIView):
 
 
 class DoorTicketSearchView(APIView):
+    authentication_classes = [SessionAuthentication, MobileDoorAuthentication]
     permission_classes = [IsAuthenticated]
 
     def get(self, request, performance_pk):
@@ -111,3 +120,32 @@ class DoorTicketSearchView(APIView):
             return Response({"code": error.code, "message": error.message}, status=error.status,
                             headers={"Cache-Control": "no-store"})
         return Response(result, headers={"Cache-Control": "no-store"})
+
+
+class MobileDoorSignInView(APIView):
+    authentication_classes = []
+    permission_classes = [AllowAny]
+
+    def post(self, request):
+        payload = request.data if isinstance(request.data, dict) else {}
+        username = payload.get("username")
+        password = payload.get("password")
+        if not isinstance(username, str) or not isinstance(password, str):
+            return Response({"code": "invalid_credentials", "message": "Usuario o contraseña incorrectos."},
+                            status=400, headers={"Cache-Control": "no-store"})
+        # A shared production cache is required for this per-IP/username limit
+        # to cover every application worker.
+        source = f"{request.META.get('REMOTE_ADDR', '')}:{username.casefold()}".encode()
+        key = "door-login:" + hashlib.sha256(source).hexdigest()
+        cache.add(key, 0, timeout=15 * 60)
+        if cache.get(key, 0) >= 5:
+            return Response({"code": "rate_limited", "message": "Demasiados intentos. Reintentá más tarde."},
+                            status=429, headers={"Cache-Control": "no-store"})
+        user = authenticate_mobile_user(request, username, password)
+        if user is None:
+            cache.incr(key)
+            return Response({"code": "invalid_credentials", "message": "Usuario o contraseña incorrectos."},
+                            status=400, headers={"Cache-Control": "no-store"})
+        cache.delete(key)
+        return Response({"token": issue_mobile_token(user), "expires_in_seconds": TOKEN_MAX_AGE},
+                        headers={"Cache-Control": "no-store"})
