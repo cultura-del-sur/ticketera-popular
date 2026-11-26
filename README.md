@@ -41,6 +41,9 @@ Requires Python 3.14, `uv`, Node.js 24, npm, and Docker with Compose.
 HttpOnly session cookies to the Django API. Keep the API and web origins on
 HTTPS in deployment.
 
+For container builds, deployment preflight, request correlation, and the
+staging rehearsal gates, see [deployment and payment operations](docs/deployment-operations.md).
+
 ## Checks
 
 From `backend/`: `TICKETERA_TEST_SQLITE=1 DJANGO_DEBUG=1 uv run python manage.py test access`.

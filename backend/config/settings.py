@@ -1,14 +1,23 @@
 import os
 from pathlib import Path
+from urllib.parse import parse_qs, unquote, urlsplit
 
 BASE_DIR = Path(__file__).resolve().parent.parent
+DEPLOY_ENV = os.environ.get("TICKETERA_DEPLOY_ENV", "local")
+if DEPLOY_ENV not in {"local", "staging", "production"}:
+    raise RuntimeError("TICKETERA_DEPLOY_ENV must be local, staging, or production")
 DEBUG = os.environ.get("DJANGO_DEBUG") == "1"
 SECRET_KEY = os.environ.get("DJANGO_SECRET_KEY", "development-only-change-me")
 if not DEBUG and SECRET_KEY == "development-only-change-me" and not os.environ.get("TICKETERA_TEST_SQLITE"):
     raise RuntimeError("DJANGO_SECRET_KEY is required outside development")
+if DEPLOY_ENV != "local" and DEBUG:
+    raise RuntimeError("DJANGO_DEBUG must be disabled in deployed environments")
+if DEPLOY_ENV != "local" and (SECRET_KEY == "REPLACE_OUTSIDE_SOURCE" or len(SECRET_KEY) < 32):
+    raise RuntimeError("A separate strong DJANGO_SECRET_KEY is required")
 
 ALLOWED_HOSTS = os.environ.get("DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1,testserver").split(",")
 INSTALLED_APPS = [
+    "config",
     "django.contrib.admin",
     "django.contrib.auth",
     "django.contrib.contenttypes",
@@ -27,6 +36,7 @@ INSTALLED_APPS = [
 ]
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
+    "config.observability.RequestCorrelationMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
@@ -34,6 +44,8 @@ MIDDLEWARE = [
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
 ]
+if DEPLOY_ENV != "local":
+    MIDDLEWARE.insert(1, "whitenoise.middleware.WhiteNoiseMiddleware")
 ROOT_URLCONF = "config.urls"
 TEMPLATES = [{
     "BACKEND": "django.template.backends.django.DjangoTemplates",
@@ -50,7 +62,24 @@ WSGI_APPLICATION = "config.wsgi.application"
 
 if os.environ.get("TICKETERA_TEST_SQLITE") == "1":
     DATABASES = {"default": {"ENGINE": "django.db.backends.sqlite3", "NAME": BASE_DIR / "test.sqlite3"}}
+elif os.environ.get("DATABASE_URL"):
+    database_url = urlsplit(os.environ["DATABASE_URL"])
+    if database_url.scheme not in {"postgres", "postgresql"} or not database_url.hostname or not database_url.path.strip("/"):
+        raise RuntimeError("DATABASE_URL must identify a PostgreSQL database")
+    database_options = {key: values[-1] for key, values in parse_qs(database_url.query).items()
+                        if key in {"sslmode", "sslrootcert"}}
+    DATABASES = {"default": {
+        "ENGINE": "django.db.backends.postgresql",
+        "NAME": unquote(database_url.path.lstrip("/")),
+        "USER": unquote(database_url.username or ""),
+        "PASSWORD": unquote(database_url.password or ""),
+        "HOST": database_url.hostname,
+        "PORT": database_url.port or 5432,
+        "OPTIONS": database_options,
+    }}
 else:
+    if DEPLOY_ENV != "local":
+        raise RuntimeError("DATABASE_URL is required in deployed environments")
     DATABASES = {"default": {
         "ENGINE": "django.db.backends.postgresql",
         "NAME": os.environ.get("POSTGRES_DB", "ticketera"),
@@ -70,15 +99,49 @@ LANGUAGE_CODE = "es-ar"
 TIME_ZONE = "UTC"
 USE_TZ = True
 STATIC_URL = "static/"
+STATIC_ROOT = BASE_DIR / "staticfiles"
+STORAGES = {"staticfiles": {"BACKEND": "whitenoise.storage.CompressedManifestStaticFilesStorage"}}
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 SESSION_COOKIE_HTTPONLY = True
 SESSION_COOKIE_SAMESITE = "Lax"
 SESSION_COOKIE_SECURE = not DEBUG
 CSRF_COOKIE_SECURE = not DEBUG
+CSRF_TRUSTED_ORIGINS = [origin.strip() for origin in os.environ.get("DJANGO_CSRF_TRUSTED_ORIGINS", "").split(",") if origin.strip()]
+SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https") if DEPLOY_ENV != "local" else None
+# The deployment template binds services to loopback; its HTTPS ingress owns
+# redirect behavior. Without that explicit acknowledgement, Django redirects.
+SECURE_SSL_REDIRECT = DEPLOY_ENV != "local" and os.environ.get("DJANGO_HTTPS_AT_INGRESS") != "1"
+SECURE_HSTS_SECONDS = 31536000 if DEPLOY_ENV == "production" else 0
+SECURE_HSTS_INCLUDE_SUBDOMAINS = DEPLOY_ENV == "production"
+SECURE_HSTS_PRELOAD = DEPLOY_ENV == "production"
 CSRF_FAILURE_VIEW = "config.errors.csrf_failure"
 PAYMENT_ENV = os.environ.get("PAYMENT_ENV", "test")
 PAYMENT_RETURN_BASE_URL = os.environ.get("PAYMENT_RETURN_BASE_URL", "http://localhost:3000")
 PAYMENTS_LIVE_ENABLED = os.environ.get("PAYMENTS_LIVE_ENABLED") == "1"
+if DEPLOY_ENV != "local":
+    if not os.environ.get("DATABASE_URL") or DATABASES["default"].get("OPTIONS", {}).get("sslmode") != "verify-full":
+        raise RuntimeError("Deployed PostgreSQL must use sslmode=verify-full")
+    if not CSRF_TRUSTED_ORIGINS or any(not origin.startswith("https://") for origin in CSRF_TRUSTED_ORIGINS):
+        raise RuntimeError("HTTPS DJANGO_CSRF_TRUSTED_ORIGINS are required")
+    if not ALLOWED_HOSTS or "*" in ALLOWED_HOSTS or ALLOWED_HOSTS == ["localhost", "127.0.0.1", "testserver"]:
+        raise RuntimeError("Explicit DJANGO_ALLOWED_HOSTS are required")
+    if DEPLOY_ENV == "staging" and (PAYMENT_ENV != "test" or PAYMENTS_LIVE_ENABLED):
+        raise RuntimeError("Staging must use test payments")
+    if DEPLOY_ENV == "production" and PAYMENT_ENV != "production":
+        raise RuntimeError("Production must use the production payment environment")
+    if PAYMENTS_LIVE_ENABLED and os.environ.get("LIVE_PAYMENT_DECISIONS_APPROVED") != "1":
+        raise RuntimeError("Live payment decisions must be approved before enabling payments")
+
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "formatters": {"plain": {"format": "%(message)s"}},
+    "handlers": {"console": {"class": "logging.StreamHandler", "formatter": "plain"}},
+    "loggers": {
+        "ticketera.requests": {"handlers": ["console"], "level": "INFO", "propagate": False},
+        "ticketera.mail": {"handlers": ["console"], "level": "INFO", "propagate": False},
+    },
+}
 TICKETERA_MAIL_ENABLED = os.environ.get("TICKETERA_MAIL_ENABLED") == "1"
 EMAIL_BACKEND = "django.core.mail.backends.smtp.EmailBackend"
 EMAIL_HOST = os.environ.get("EMAIL_HOST", "")

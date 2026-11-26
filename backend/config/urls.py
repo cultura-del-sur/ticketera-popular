@@ -5,8 +5,11 @@ from catalog.publication_rest import PublicEventListView, PublicEventDetailView,
 from payments.urls import public_urlpatterns as payment_public_urls, venue_urlpatterns as payment_venue_urls
 from artist_access.urls import managed_urlpatterns as artist_managed_urls, artist_urlpatterns
 from door_access.urls import venue_urlpatterns as door_venue_urls, door_urlpatterns
+from .health import live, ready
 
 urlpatterns = [
+    path("health/live/", live),
+    path("health/ready/", ready),
     path("admin/", admin.site.urls),
     path("api/v1/", include("access.urls")),
     path("api/v1/public/", include("pricing.urls")),

@@ -9,3 +9,4 @@ backend/test.sqlite3
 web/node_modules/
 web/.next/
 web/*.tsbuildinfo
+deploy/*.env
