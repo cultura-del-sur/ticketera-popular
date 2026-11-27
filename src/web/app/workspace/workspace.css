@@ -333,12 +333,7 @@
 .workspace-editor-section-title h2 { margin: 0; font-size: clamp(30px, 3.4vw, 42px); }
 .workspace-editor-section-title > span { color: var(--text-soft); font-size: 12px; }
 .workspace-editor-section-title > a { border-bottom: 1px solid var(--accent); font-size: 12px; font-weight: 900; text-decoration: none; }
-.workspace-event-performances, .workspace-event-edit-section { margin-bottom: 48px; }
-.workspace-event-performances ul { margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--border); }
-.workspace-event-performances li { display: grid; grid-template-columns: 1fr 1fr auto; gap: 16px; align-items: center; border-bottom: 1px solid var(--border); padding: 18px 3px; }
-.workspace-event-performances li strong { font-family: Georgia, serif; font-size: 22px; }
-.workspace-event-performances li span, .workspace-event-performances li small, .workspace-editor-empty { color: var(--text-soft); font-size: 12px; }
-.workspace-editor-empty { border: 1px solid var(--border); padding: 22px; background: var(--surface-raised); }
+.workspace-event-edit-section { margin-bottom: 48px; }
 .workspace-publication-aside { padding: 0; }
 .workspace-publication-aside > section { border: 0; padding: 25px; background: transparent; }
 .workspace-publication-aside h2 { font-size: 28px; }
@@ -362,7 +357,6 @@
   .workspace-editor-submit { align-items: stretch; flex-direction: column; }
   .workspace-editor-submit button { width: 100%; }
   .workspace-editor-header-actions { justify-content: start; }
-  .workspace-event-performances li { grid-template-columns: 1fr; gap: 5px; }
   .workspace-editor-section-title { align-items: start; flex-direction: column; }
   .workspace-surface .workspace-home > header { align-items: start; padding-top: 22px; }
   .workspace-surface .workspace-home h1 { font-size: clamp(41px, 11vw, 65px); }
@@ -378,7 +372,6 @@
   .workspace-action-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .workspace-editor-layout { grid-template-columns: 1fr; }
   .workspace-editor-aside { position: static; }
-  .workspace-event-action-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
 @media print {
