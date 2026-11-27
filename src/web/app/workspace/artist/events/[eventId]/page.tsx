@@ -19,7 +19,7 @@ export default async function ArtistEventPage({ params }: { params: Promise<{ ev
   if (!response || response.status === 403) return <main className="mx-auto max-w-3xl space-y-4 p-6"><Alert>No tenés acceso a este evento o la asignación ya no está activa.</Alert><Link className="underline" href="/workspace/artist">Volver a mis eventos</Link></main>;
   if (!response.ok) return <main className="mx-auto max-w-3xl p-6"><Alert>No pudimos cargar este evento. Actualizá la página para reintentar.</Alert></main>;
   const event = await response.json() as ArtistEventDetail;
-  return <main className="mx-auto max-w-3xl space-y-6 p-6"><Link className="underline" href="/workspace/artist">Volver a mis eventos</Link>
+  return <main className="workspace-ops-page mx-auto space-y-6"><Link className="underline" href="/workspace/artist">Volver a mis eventos</Link>
     <header><p className="text-sm font-medium">Vista de solo lectura · {event.venue.name}</p><h1 className="text-2xl font-semibold">{event.title}</h1><p>Estado: {event.status}</p></header>
     <Link className="inline-block font-medium underline" href={`/workspace/artist/events/${eventId}/sales`}>Ver ventas de entradas</Link>
     <Card className="space-y-3 p-5"><h2 className="text-lg font-semibold">Configuración del evento</h2><p className="whitespace-pre-wrap">{event.description}</p><p>Artistas: {event.artists.map((artist) => artist.name).join(", ") || "Sin artistas cargados"}</p><p>Precio predeterminado: {event.default_price_minor === null ? "Sin definir" : money(event.default_price_minor)}</p><p>Máximo por compra: {event.max_tickets_per_order}</p><p>Tarifa: {event.fee_kind} · {event.fee_value}</p></Card>

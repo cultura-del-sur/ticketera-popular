@@ -1,7 +1,6 @@
 import Link from "next/link";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
 import { apiGet } from "@/lib/api";
 import { retryDelivery } from "./actions";
 
@@ -37,21 +36,18 @@ export default async function DeliveriesPage({ params, searchParams }: {
     else if (response.ok) status = await response.json() as DeliveryStatus;
     else loadError = true;
   }
-  return <main className="mx-auto max-w-4xl space-y-6 p-6">
-    <Link className="underline" href={`/workspace/venues/${id}`}>Volver al espacio</Link>
-    <Card className="space-y-4 p-6"><h1 className="text-2xl font-semibold">Entregas de entradas</h1>
-      <p>Buscá por la referencia del pedido para revisar el envío o ayudar a recuperar entradas ya emitidas.</p>
-      <form method="get" className="flex flex-wrap gap-2"><label className="min-w-64 flex-1">Referencia del pedido<input required name="order_id" defaultValue={orderId} className="mt-1 w-full rounded-md border px-3 py-2" /></label><Button type="submit" className="self-end">Buscar pedido</Button></form>
+  return <main className="mgmt-page mx-auto">
+    <Link className="mgmt-back" href={`/workspace/venues/${id}`}>← Volver al espacio</Link>
+    <header className="mgmt-header"><div><p className="mgmt-eyebrow">ENTRADAS · ASISTENCIA AL COMPRADOR</p><h1>Entregas de entradas<span>.</span></h1><p>Encontrá un pedido para revisar las entradas emitidas y el estado de sus avisos.</p></div></header>
+    <section className="mgmt-panel mgmt-search-panel"><div className="mgmt-panel-heading"><p className="mgmt-eyebrow">BUSCAR PEDIDO</p><h2>Referencia del pedido</h2><p>Ingresá el identificador que recibió la persona compradora.</p></div>
+      <form method="get" className="mgmt-search-form"><label>Referencia<input required name="order_id" defaultValue={orderId} /></label><Button type="submit">Buscar pedido</Button></form>
       {query.retried && <Alert>El aviso se reencoló. El worker volverá a intentar el envío.</Alert>}
       {query.error && <Alert>No pudimos reencolar el aviso. Revisá el estado y reintentá.</Alert>}
       {accessDenied && <Alert>No tenés acceso a este pedido del espacio activo.</Alert>}
       {notFound && <Alert>No encontramos un pedido con esa referencia en este espacio.</Alert>}
       {loadError && <Alert>No pudimos consultar la entrega. Actualizá la página para reintentar.</Alert>}
-    </Card>
-    {status && <Card className="space-y-5 p-6"><h2 className="text-xl font-semibold">Pedido {status.order_id}</h2><p>Comprador: {status.buyer_email}</p><p>Estado del pedido: {status.order_status === "issued" ? "Entradas emitidas" : status.order_status}</p>
-      {status.tickets.length > 0 && <section className="space-y-2"><h3 className="font-semibold">Entradas existentes</h3><ul>{status.tickets.map((ticket) => <li key={ticket.id}>Código {ticket.human_code} · {ticket.status === "valid" ? "Válida" : ticket.status}</li>)}</ul></section>}
-      <section className="space-y-3"><h3 className="font-semibold">Avisos</h3>{status.notifications.length === 0 && <p>No hay avisos registrados.</p>}{status.notifications.map((item) => <div key={item.id} className="space-y-1 rounded-md border p-3"><p className="font-medium">{kindLabel[item.kind] ?? item.kind} · {stateLabel[item.state] ?? item.state}</p><p>Destinatario: {item.recipient}</p><p>Intentos: {item.attempts}</p>{item.sent_at && <p>Enviado: {new Date(item.sent_at).toLocaleString("es-AR")}</p>}{item.next_attempt_at && <p>Próximo intento: {new Date(item.next_attempt_at).toLocaleString("es-AR")}</p>}{item.last_error_class && <p>Último error: {item.last_error_class}</p>}{item.kind === "buyer_confirmation" && item.state === "failed" && <form action={retryDelivery.bind(null, id, status.order_id, item.id)}><Button type="submit" variant="outline">Reintentar este aviso</Button></form>}</div>)}</section>
-      <p className="text-sm text-muted-foreground">Los avisos a espacios y artistas siguen retenidos hasta que se apruebe su política de destinatarios. El reintento no crea nuevas entradas.</p>
-    </Card>}
+    </section>
+    {status && <div className="mgmt-delivery-layout"><section className="mgmt-panel"><div className="mgmt-panel-heading"><p className="mgmt-eyebrow">RESULTADO</p><h2>Pedido encontrado</h2><p className="mgmt-break">{status.order_id}</p></div><dl className="mgmt-facts"><div><dt>Comprador</dt><dd className="mgmt-break">{status.buyer_email}</dd></div><div><dt>Estado del pedido</dt><dd>{status.order_status === "issued" ? "Entradas emitidas" : status.order_status}</dd></div></dl>{status.tickets.length > 0 && <section className="mgmt-ticket-section"><h3>Entradas existentes</h3><ul>{status.tickets.map((ticket) => <li key={ticket.id}><strong className="mgmt-code">{ticket.human_code}</strong><span>{ticket.status === "valid" ? "Válida" : ticket.status}</span></li>)}</ul></section>}</section>
+      <section className="mgmt-panel"><div className="mgmt-panel-heading"><p className="mgmt-eyebrow">COMUNICACIONES</p><h2>Avisos del pedido</h2><p>Consultá los intentos de envío asociados a este pedido.</p></div>{status.notifications.length === 0 && <p>No hay avisos registrados.</p>}<ul className="mgmt-notice-list">{status.notifications.map((item) => <li key={item.id}><div className="mgmt-notice-heading"><strong>{kindLabel[item.kind] ?? item.kind}</strong><span>{stateLabel[item.state] ?? item.state}</span></div><p className="mgmt-break">{item.recipient}</p><p>Intentos: {item.attempts}{item.sent_at ? ` · Enviado: ${new Date(item.sent_at).toLocaleString("es-AR")}` : ""}{item.next_attempt_at ? ` · Próximo intento: ${new Date(item.next_attempt_at).toLocaleString("es-AR")}` : ""}</p>{item.last_error_class && <p>Último error: {item.last_error_class}</p>}{item.kind === "buyer_confirmation" && item.state === "failed" && <form action={retryDelivery.bind(null, id, status.order_id, item.id)}><Button type="submit" variant="outline">Reintentar este aviso</Button></form>}</li>)}</ul><p className="mgmt-note">Los avisos a espacios y artistas siguen retenidos hasta que se apruebe su política de destinatarios. El reintento no crea nuevas entradas.</p></section></div>}
   </main>;
 }

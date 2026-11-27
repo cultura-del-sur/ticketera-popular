@@ -1,6 +1,5 @@
 import Link from "next/link";
 import { Alert } from "@/components/ui/alert";
-import { Card } from "@/components/ui/card";
 import { apiGet } from "@/lib/api";
 import { GrantArtistForm, RevokeArtistButton } from "./assignment-controls";
 
@@ -12,11 +11,11 @@ export default async function ArtistAssignmentsPage({ params }: { params: Promis
   if (!response || response.status === 403) return <main className="mx-auto max-w-3xl p-6"><Alert>No tenés acceso a estas asignaciones.</Alert></main>;
   if (!response.ok) return <main className="mx-auto max-w-3xl p-6"><Alert>No pudimos cargar las asignaciones. Actualizá la página para reintentar.</Alert></main>;
   const assignments = await response.json() as Assignment[];
-  return <main className="mx-auto max-w-3xl space-y-6 p-6"><Link className="underline" href={`/workspace/venues/${id}/events/${eventId}`}>Volver al evento</Link>
-    <header><h1 className="text-2xl font-semibold">Acceso de artistas</h1><p className="text-muted-foreground">Cada artista asignado puede consultar este evento. No puede modificarlo.</p></header>
-    <Card className="p-6"><GrantArtistForm venueId={id} eventId={eventId} /></Card>
-    <section className="space-y-3"><h2 className="text-lg font-semibold">Artistas con acceso</h2>
-      {assignments.length === 0 ? <Alert>Todavía no hay artistas asignados a este evento.</Alert> : <ul className="space-y-3">{assignments.map((assignment) => <li key={assignment.id}><Card className="flex flex-wrap items-center justify-between gap-4 p-4"><div><p className="font-medium">{assignment.username}</p><p className="text-sm text-muted-foreground">Asignado el {new Date(assignment.granted_at).toLocaleDateString("es-AR")}</p></div><RevokeArtistButton venueId={id} eventId={eventId} assignmentId={assignment.id} /></Card></li>)}</ul>}
-    </section>
+  return <main className="mgmt-page mx-auto"><Link className="mgmt-back" href={`/workspace/venues/${id}/events/${eventId}`}>← Volver al evento</Link>
+    <header className="mgmt-header"><div><p className="mgmt-eyebrow">EQUIPO · EVENTO</p><h1>Acceso de artistas<span>.</span></h1><p>Las personas asignadas pueden consultar este evento y sus ventas. No pueden modificarlo.</p></div></header>
+    <div className="mgmt-two-column mgmt-artists-layout"><section className="mgmt-panel"><div className="mgmt-panel-heading"><p className="mgmt-eyebrow">NUEVO ACCESO</p><h2>Asignar una cuenta</h2><p>Buscá a la persona por su usuario de Ticketera Popular.</p></div><GrantArtistForm venueId={id} eventId={eventId} /></section>
+      <section className="mgmt-panel"><div className="mgmt-panel-heading"><p className="mgmt-eyebrow">ACCESOS ACTIVOS</p><h2>Artistas con acceso</h2><p>{assignments.length} {assignments.length === 1 ? "persona asignada" : "personas asignadas"}</p></div>
+      {assignments.length === 0 ? <Alert>Todavía no hay artistas asignados a este evento.</Alert> : <ul className="mgmt-assignment-list">{assignments.map((assignment) => <li key={assignment.id}><div><strong>{assignment.username}</strong><span>Asignado el {new Date(assignment.granted_at).toLocaleDateString("es-AR")}</span></div><RevokeArtistButton venueId={id} eventId={eventId} assignmentId={assignment.id} /></li>)}</ul>}</section>
+    </div>
   </main>;
 }
