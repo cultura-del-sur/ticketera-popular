@@ -3,6 +3,15 @@ from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlsplit
 
 BASE_DIR = Path(__file__).resolve().parent.parent
+
+try:
+    # Development-only: python-dotenv is a dev dependency and is not installed in deployed images.
+    from dotenv import load_dotenv
+except ImportError:
+    pass
+else:
+    load_dotenv(BASE_DIR / ".env")
+
 DEPLOY_ENV = os.environ.get("TICKETERA_DEPLOY_ENV", "local")
 if DEPLOY_ENV not in {"local", "staging", "production"}:
     raise RuntimeError("TICKETERA_DEPLOY_ENV must be local, staging, or production")

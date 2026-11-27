@@ -12,3 +12,4 @@ src/web/.next/
 src/web/*.tsbuildinfo
 src/web/AGENTS.md
 deploy/*.env
+src/backend/.env
