@@ -22,15 +22,6 @@ export default async function EventPage({ params }: { params: Promise<{ id: stri
       <div><p className="workspace-eyebrow">PROGRAMACIÓN · DETALLE DEL EVENTO</p><h1>{event.title}<span className="workspace-title-accent">.</span></h1><p>Gestioná la ficha, las funciones y la publicación desde este espacio.</p></div>
       <div className="workspace-editor-header-actions"><span className="workspace-editor-state">{publicationLabel}</span><Link className="workspace-preview-link" href={`/venues/${id}/events/${eventId}/preview`}>Abrir vista previa ↗</Link></div>
     </header>
-    <section className="workspace-event-actions" aria-labelledby="event-tools-title">
-      <div className="workspace-editor-section-title"><div><p className="workspace-eyebrow">SIGUIENTES PASOS</p><h2 id="event-tools-title">Gestionar evento</h2></div><span>Funciones, acceso y resultados</span></div>
-      <div className="workspace-event-action-grid">
-        <Link href={`${base}/performances`}><span>01 · PROGRAMACIÓN</span><strong>Funciones</strong><small>Fechas, cupos y etapas de venta</small><b aria-hidden="true">↗</b></Link>
-        <Link href={`${base}/coupons`}><span>02 · PROMOCIÓN</span><strong>Cupones e invitaciones</strong><small>Descuentos y entradas de cortesía</small><b aria-hidden="true">↗</b></Link>
-        <Link href={`${base}/artists`}><span>03 · EQUIPO</span><strong>Acceso de artistas</strong><small>Permisos de consulta de ventas</small><b aria-hidden="true">↗</b></Link>
-        <Link href={`${base}/sales`}><span>04 · RESULTADOS</span><strong>Ventas de entradas</strong><small>Pedidos, recaudación y exportación</small><b aria-hidden="true">↗</b></Link>
-      </div>
-    </section>
     <section className="workspace-event-performances" aria-labelledby="event-performances-title">
       <div className="workspace-editor-section-title"><div><p className="workspace-eyebrow">CALENDARIO</p><h2 id="event-performances-title">Funciones</h2></div><Link href={`${base}/performances`}>Administrar funciones ↗</Link></div>
       {event.performances.length === 0 ? <p className="workspace-editor-empty">Todavía no hay funciones. Agregá una fecha para preparar la venta de entradas.</p> : <ul>{event.performances.map((performance) => <li key={performance.id}><strong>{performance.starts_at_local.replace("T", " · ")}</strong><span>{performance.venue_timezone}</span><small>{performance.publication_status.state} · Venta: {performance.availability.state}</small></li>)}</ul>}

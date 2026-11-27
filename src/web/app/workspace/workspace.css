@@ -333,14 +333,7 @@
 .workspace-editor-section-title h2 { margin: 0; font-size: clamp(30px, 3.4vw, 42px); }
 .workspace-editor-section-title > span { color: var(--text-soft); font-size: 12px; }
 .workspace-editor-section-title > a { border-bottom: 1px solid var(--accent); font-size: 12px; font-weight: 900; text-decoration: none; }
-.workspace-event-actions, .workspace-event-performances, .workspace-event-edit-section { margin-bottom: 48px; }
-.workspace-event-action-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 13px; }
-.workspace-event-action-grid a { display: flex; min-height: 170px; flex-direction: column; gap: 8px; border: 1px solid var(--border); padding: 18px; background: var(--surface-raised); text-decoration: none; }
-.workspace-event-action-grid a:hover { border-color: var(--accent); }
-.workspace-event-action-grid span { color: var(--accent-ink); font-size: 9px; font-weight: 900; letter-spacing: .1em; }
-.workspace-event-action-grid strong { font-family: Georgia, serif; font-size: 24px; line-height: 1.1; }
-.workspace-event-action-grid small { color: var(--text-soft); font-size: 11px; line-height: 1.4; }
-.workspace-event-action-grid b { align-self: end; margin-top: auto; font-size: 19px; }
+.workspace-event-performances, .workspace-event-edit-section { margin-bottom: 48px; }
 .workspace-event-performances ul { margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--border); }
 .workspace-event-performances li { display: grid; grid-template-columns: 1fr 1fr auto; gap: 16px; align-items: center; border-bottom: 1px solid var(--border); padding: 18px 3px; }
 .workspace-event-performances li strong { font-family: Georgia, serif; font-size: 22px; }
@@ -369,9 +362,6 @@
   .workspace-editor-submit { align-items: stretch; flex-direction: column; }
   .workspace-editor-submit button { width: 100%; }
   .workspace-editor-header-actions { justify-content: start; }
-  .workspace-event-action-grid { grid-template-columns: 1fr 1fr; }
-  .workspace-event-action-grid a { min-height: 160px; padding: 14px; }
-  .workspace-event-action-grid strong { font-size: 20px; }
   .workspace-event-performances li { grid-template-columns: 1fr; gap: 5px; }
   .workspace-editor-section-title { align-items: start; flex-direction: column; }
   .workspace-surface .workspace-home > header { align-items: start; padding-top: 22px; }
