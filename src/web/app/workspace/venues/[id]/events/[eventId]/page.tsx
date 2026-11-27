@@ -2,7 +2,6 @@ import Link from "next/link";
 import { Alert } from "@/components/ui/alert";
 import { apiGet } from "@/lib/api";
 import { EventForm, type VenueEvent } from "../event-form";
-import { EventImage } from "../event-image";
 import { PublicationControls } from "../publication-controls";
 import type { Performance } from "./performances/actions";
 
@@ -21,12 +20,8 @@ export default async function EventPage({ params }: { params: Promise<{ id: stri
     <Link href={`/workspace/venues/${id}/events`} className="workspace-editor-back">← Volver a eventos</Link>
     <header className="workspace-editor-header">
       <div><p className="workspace-eyebrow">PROGRAMACIÓN · DETALLE DEL EVENTO</p><h1>{event.title}<span className="workspace-title-accent">.</span></h1><p>Gestioná la ficha, las funciones y la publicación desde este espacio.</p></div>
-      <span className="workspace-editor-state">{publicationLabel}</span>
+      <div className="workspace-editor-header-actions"><span className="workspace-editor-state">{publicationLabel}</span><Link className="workspace-preview-link" href={`/venues/${id}/events/${eventId}/preview`}>Abrir vista previa ↗</Link></div>
     </header>
-    <section className="workspace-event-overview" aria-labelledby="event-overview-title">
-      <div className="workspace-event-overview-copy"><p className="workspace-eyebrow">VISTA PRIVADA</p><h2 id="event-overview-title">Así se presenta tu evento</h2><p className="workspace-event-description">{event.description}</p><p className="workspace-event-artists"><strong>Artistas</strong> {event.artists.map((artist) => artist.name).join(", ")}</p><p className="workspace-event-visibility">{event.is_active ? "Evento activo" : "Evento desactivado"} · {publicationLabel}</p></div>
-      {event.images.length > 0 && <div className="workspace-event-overview-image"><EventImage url={event.images[0].url} alt={event.images[0].alt || event.title} /></div>}
-    </section>
     <section className="workspace-event-actions" aria-labelledby="event-tools-title">
       <div className="workspace-editor-section-title"><div><p className="workspace-eyebrow">SIGUIENTES PASOS</p><h2 id="event-tools-title">Gestionar evento</h2></div><span>Funciones, acceso y resultados</span></div>
       <div className="workspace-event-action-grid">
