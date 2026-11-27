@@ -1,6 +1,5 @@
 import Link from "next/link";
 import { Alert } from "@/components/ui/alert";
-import { Card } from "@/components/ui/card";
 import { apiGet } from "@/lib/api";
 import type { Performance } from "../../actions";
 import type { StageResponse } from "./actions";
@@ -16,5 +15,9 @@ export default async function StagesPage({ params }: { params: Promise<{ id: str
   if (!stageResponse?.ok) return <main className="mx-auto max-w-3xl p-6"><Alert>No pudimos cargar las etapas. Reintentá actualizando la página.</Alert></main>;
   const performance = await performanceResponse.json() as Performance;
   const stages = await stageResponse.json() as StageResponse;
-  return <main className="mx-auto max-w-3xl space-y-6 p-6"><Link className="underline" href={`/workspace/venues/${id}/events/${eventId}/performances/${performanceId}`}>Volver a la función</Link><Card className="space-y-5 p-6"><h1 className="text-2xl font-semibold">Etapas de venta</h1><StageForm venueId={id} eventId={eventId} performanceId={performanceId} timezone={performance.venue_timezone} capacity={performance.capacity} initial={stages} /></Card></main>;
+  return <main className="performance-page mx-auto"><Link className="performance-back" href={`/workspace/venues/${id}/events/${eventId}/performances/${performanceId}`}>← Volver a la función</Link>
+    <header className="performance-hero"><div><p className="performance-eyebrow">PROGRAMACIÓN · VENTA</p><h1>Etapas de venta<em>.</em></h1><p>Asigná cupos y precios para cada momento de la venta.</p></div><span className="performance-state">Capacidad: {performance.capacity}</span></header>
+    <div className="performance-layout"><section className="performance-panel" aria-labelledby="stages-form-title"><div className="performance-panel-heading"><span className="performance-panel-number">01</span><div><p className="performance-eyebrow">CONFIGURACIÓN</p><h2 id="stages-form-title">Aperturas y cupos</h2><p>Ordená las etapas según la fecha en que se habilita cada precio.</p></div></div><StageForm venueId={id} eventId={eventId} performanceId={performanceId} timezone={performance.venue_timezone} capacity={performance.capacity} initial={stages} /></section>
+      <aside className="performance-aside"><p className="performance-eyebrow">CÓMO FUNCIONA</p><h2>Venta por etapas.</h2><ol><li>Cada etapa tiene una fecha de apertura, un precio y entradas asignadas.</li><li>La suma de entradas asignadas no puede superar la capacidad.</li><li>Las entradas sin vender de etapas anteriores pasan a la etapa activa.</li></ol><p>La fecha y hora se ingresan en la zona {performance.venue_timezone}.</p></aside></div>
+  </main>;
 }

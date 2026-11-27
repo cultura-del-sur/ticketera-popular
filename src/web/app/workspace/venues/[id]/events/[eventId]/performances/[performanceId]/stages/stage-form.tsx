@@ -32,18 +32,18 @@ export function StageForm({ venueId, eventId, performanceId, timezone, capacity,
   }
 
   return <div className="space-y-6">
-    <p role="status" className="rounded-md border p-4">Estado actual: {labels[availability.state] ?? availability.state}{availability.next_opens_at ? ` · Próxima apertura: ${new Date(availability.next_opens_at).toLocaleString("es-AR", { timeZone: timezone })} (${timezone})` : ""}</p>
-    <form onSubmit={submit} className="space-y-5">
-      <p>Capacidad de la función: {capacity}. Las aperturas se ingresan en la zona <strong>{timezone}</strong>. La suma de asignaciones no puede superar la capacidad.</p>
+    <p role="status" className="performance-context">Estado actual: <strong>{labels[availability.state] ?? availability.state}</strong>{availability.next_opens_at ? ` · Próxima apertura: ${new Date(availability.next_opens_at).toLocaleString("es-AR", { timeZone: timezone })} (${timezone})` : ""}</p>
+    <form onSubmit={submit} className="stage-form">
+      <p className="performance-stage-intro">Capacidad de la función: <strong>{capacity}</strong>. Las aperturas se ingresan en la zona <strong>{timezone}</strong>. La suma de asignaciones no puede superar la capacidad.</p>
       {message && <Alert>{message}</Alert>}
       {fields.stages && <p className="text-sm text-destructive">{fields.stages}</p>}
-      {stages.map((stage, index) => <fieldset key={index} className="space-y-3 rounded-md border p-4"><legend className="font-semibold">Etapa {index + 1}</legend>
-        <label className="block">Apertura local<input type="datetime-local" required value={stage.opens_at_local} onChange={(e) => update(index, "opens_at_local", e.target.value)} className="mt-1 block w-full rounded-md border px-3 py-2" aria-invalid={Boolean(fields[`stages.${index}.opens_at_local`])} />{fields[`stages.${index}.opens_at_local`] && <span className="block text-sm text-destructive">{fields[`stages.${index}.opens_at_local`]}</span>}</label>
-        <label className="block">Precio por entrada (centavos ARS)<input type="number" min="1" step="1" required value={stage.price_minor} onChange={(e) => update(index, "price_minor", Number(e.target.value))} className="mt-1 block w-full rounded-md border px-3 py-2" />{fields[`stages.${index}.price_minor`] && <span className="block text-sm text-destructive">{fields[`stages.${index}.price_minor`]}</span>}</label>
-        <label className="block">Entradas asignadas<input type="number" min="1" step="1" required value={stage.allocation} onChange={(e) => update(index, "allocation", Number(e.target.value))} className="mt-1 block w-full rounded-md border px-3 py-2" />{fields[`stages.${index}.allocation`] && <span className="block text-sm text-destructive">{fields[`stages.${index}.allocation`]}</span>}</label>
-        <Button type="button" variant="outline" onClick={() => setStages(stages.filter((_, i) => i !== index))}>Quitar etapa {index + 1}</Button>
+      {stages.map((stage, index) => <fieldset key={index}><legend>Etapa {index + 1}</legend><div className="stage-field-grid">
+        <label>Apertura local<input type="datetime-local" required value={stage.opens_at_local} onChange={(e) => update(index, "opens_at_local", e.target.value)} aria-invalid={Boolean(fields[`stages.${index}.opens_at_local`])} />{fields[`stages.${index}.opens_at_local`] && <span className="block text-sm text-destructive">{fields[`stages.${index}.opens_at_local`]}</span>}</label>
+        <label>Precio por entrada<input type="number" min="1" step="1" required value={stage.price_minor} onChange={(e) => update(index, "price_minor", Number(e.target.value))} /><span className="performance-field-hint">Centavos de ARS</span>{fields[`stages.${index}.price_minor`] && <span className="block text-sm text-destructive">{fields[`stages.${index}.price_minor`]}</span>}</label>
+        <label>Entradas asignadas<input type="number" min="1" step="1" required value={stage.allocation} onChange={(e) => update(index, "allocation", Number(e.target.value))} />{fields[`stages.${index}.allocation`] && <span className="block text-sm text-destructive">{fields[`stages.${index}.allocation`]}</span>}</label>
+        </div><Button type="button" variant="outline" onClick={() => setStages(stages.filter((_, i) => i !== index))}>Quitar etapa {index + 1}</Button>
       </fieldset>)}
-      <div className="flex flex-wrap gap-3"><Button type="button" variant="outline" onClick={() => setStages([...stages, { ...empty }])}>Agregar etapa</Button><Button type="submit" disabled={saving}>{saving ? "Guardando…" : "Guardar etapas"}</Button></div>
+      <div className="stage-actions"><Button type="button" variant="outline" onClick={() => setStages([...stages, { ...empty }])}>Agregar etapa</Button><Button type="submit" disabled={saving}>{saving ? "Guardando…" : "Guardar etapas"}</Button></div>
     </form>
   </div>;
 }

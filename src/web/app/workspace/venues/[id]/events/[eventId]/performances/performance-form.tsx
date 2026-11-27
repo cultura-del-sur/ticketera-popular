@@ -6,9 +6,9 @@ import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { savePerformance, type Performance, type PerformanceInput } from "./actions";
 
-export function PerformanceForm({ venueId, eventId, timezone, defaultPrice, initial }: { venueId: string; eventId: string; timezone: string; defaultPrice: number | null; initial?: Performance }) {
+export function PerformanceForm({ venueId, eventId, timezone, defaultPrice, minimumCapacity = 1, initial }: { venueId: string; eventId: string; timezone: string; defaultPrice: number | null; minimumCapacity?: number; initial?: Performance }) {
   const router = useRouter();
-  const [value, setValue] = useState<PerformanceInput>(initial ?? { starts_at_local: "", capacity: 1, base_price_minor: defaultPrice ?? 0 });
+  const [value, setValue] = useState<PerformanceInput>(initial ?? { starts_at_local: "", capacity: Math.max(50, minimumCapacity), base_price_minor: defaultPrice ?? 0 });
   const [fields, setFields] = useState<Record<string, string>>({});
   const [message, setMessage] = useState("");
   const [saving, setSaving] = useState(false);
@@ -23,13 +23,14 @@ export function PerformanceForm({ venueId, eventId, timezone, defaultPrice, init
     router.refresh();
   }
 
-  return <form onSubmit={submit} className="space-y-5">
+  return <form onSubmit={submit} className="performance-form">
     {message && <Alert>{message}</Alert>}
-    <p>Zona horaria del espacio: <strong>{timezone}</strong>. Ingresá la fecha y hora en esa zona.</p>
-    <label className="block font-medium">Fecha y hora local<input type="datetime-local" required value={value.starts_at_local} onChange={(e) => setValue({ ...value, starts_at_local: e.target.value })} className="mt-1 block w-full rounded-md border px-3 py-2" aria-invalid={Boolean(fields.starts_at_local)} />{fields.starts_at_local && <span className="block text-sm text-destructive">{fields.starts_at_local}</span>}</label>
-    <label className="block font-medium">Capacidad<input type="number" min="1" step="1" required value={value.capacity} onChange={(e) => setValue({ ...value, capacity: Number(e.target.value) })} className="mt-1 block w-full rounded-md border px-3 py-2" aria-invalid={Boolean(fields.capacity)} />{fields.capacity && <span className="block text-sm text-destructive">{fields.capacity}</span>}</label>
-    <label className="block font-medium">Precio base por entrada (centavos ARS)<input type="number" min="1" step="1" required value={value.base_price_minor} onChange={(e) => setValue({ ...value, base_price_minor: Number(e.target.value) })} className="mt-1 block w-full rounded-md border px-3 py-2" aria-invalid={Boolean(fields.base_price_minor)} />{fields.base_price_minor && <span className="block text-sm text-destructive">{fields.base_price_minor}</span>}</label>
-    {!initial && <p className="text-sm text-muted-foreground">Esta función se guarda como borrador y se publicará por separado.</p>}
-    <Button type="submit" disabled={saving}>{saving ? "Guardando…" : "Guardar función"}</Button>
+    <p className="performance-context">Ingresá la fecha y hora en la zona del espacio: <strong>{timezone}</strong>.</p>
+    <label>Fecha y hora de la función<input type="datetime-local" required value={value.starts_at_local} onChange={(e) => setValue({ ...value, starts_at_local: e.target.value })} aria-invalid={Boolean(fields.starts_at_local)} />{fields.starts_at_local && <span className="block text-sm text-destructive">{fields.starts_at_local}</span>}</label>
+    <div className="performance-field-grid">
+      <label>Capacidad<input type="number" min={minimumCapacity} step="1" required value={value.capacity} onChange={(e) => setValue({ ...value, capacity: Number(e.target.value) })} aria-invalid={Boolean(fields.capacity)} /><span className="performance-field-hint">Cantidad máxima de entradas para esta función.</span>{fields.capacity && <span className="block text-sm text-destructive">{fields.capacity}</span>}</label>
+      <label>Precio base por entrada<input type="number" min="1" step="1" required value={value.base_price_minor} onChange={(e) => setValue({ ...value, base_price_minor: Number(e.target.value) })} aria-invalid={Boolean(fields.base_price_minor)} /><span className="performance-field-hint">En centavos de ARS. Ejemplo: 500000 = ARS 5.000.</span>{fields.base_price_minor && <span className="block text-sm text-destructive">{fields.base_price_minor}</span>}</label>
+    </div>
+    <div className="performance-form-footer"><p>{initial ? "Estos cambios no modifican las etapas de venta ni la publicación." : "Se guardará como borrador privado. Después podés configurar etapas y publicarla."}</p><Button type="submit" disabled={saving}>{saving ? "Guardando…" : initial ? "Guardar cambios" : "Crear función"}</Button></div>
   </form>;
 }

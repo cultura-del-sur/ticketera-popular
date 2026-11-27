@@ -1,0 +1,74 @@
+.workspace-surface main.performance-page { width: min(100%, 1200px); }
+.performance-page .performance-back { display: inline-block; width: fit-content; margin-bottom: 26px; border-bottom: 1px solid var(--accent); color: var(--foreground); font-size: 12px; font-weight: 800; text-decoration: none; }
+.performance-page .performance-hero { display: flex; align-items: end; justify-content: space-between; gap: 25px; margin-bottom: 33px; border-bottom: 1px solid var(--border); padding-bottom: 30px; }
+.performance-page .performance-eyebrow { margin: 0 0 8px; color: var(--accent-ink); font-size: 10px; font-weight: 900; letter-spacing: .17em; text-transform: uppercase; }
+.performance-page .performance-hero h1 { max-width: 900px; margin: 0 0 12px; font-size: clamp(43px, 5.5vw, 74px); line-height: 1; overflow-wrap: anywhere; }
+.performance-page .performance-hero h1 em { color: var(--accent-ink); font-weight: 400; }
+.performance-page .performance-hero p:last-child { max-width: 650px; margin: 0; color: var(--text-soft); font-size: 15px; line-height: 1.55; }
+.performance-page .performance-state { flex: 0 0 auto; border: 1px solid var(--accent); border-radius: 30px; padding: 9px 15px; font-size: 11px; font-weight: 900; white-space: nowrap; }
+.performance-page .performance-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(260px, 320px); align-items: start; gap: clamp(20px, 3vw, 38px); }
+.performance-page .performance-panel { min-width: 0; border: 1px solid var(--border); border-radius: 5px; padding: clamp(24px, 3vw, 36px); background: var(--surface-raised); }
+.performance-page .performance-panel-heading { display: flex; gap: 17px; margin-bottom: 27px; border-bottom: 1px solid var(--border); padding-bottom: 22px; }
+.performance-page .performance-panel-number { flex: 0 0 auto; color: var(--accent-ink); font-family: Georgia, serif; font-size: 32px; line-height: 1; }
+.performance-page .performance-panel-heading h2, .performance-page .performance-section-heading h2 { margin: 0 0 6px; font-size: clamp(28px, 3vw, 38px); line-height: 1.1; }
+.performance-page .performance-panel-heading p:last-child, .performance-page .performance-section-heading p:last-child { margin: 0; color: var(--text-soft); font-size: 13px; line-height: 1.5; }
+.performance-page .performance-form { display: grid; gap: 23px; }
+.performance-page .performance-field-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
+.performance-page .performance-form label, .performance-page .stage-form label, .performance-page .door-assignment-form label { display: block; min-width: 0; color: var(--foreground); font-size: 13px; font-weight: 800; }
+.performance-page .performance-form input, .performance-page .stage-form input, .performance-page .door-assignment-form input { display: block; width: 100%; min-width: 0; min-height: 48px; margin-top: 9px; border: 1px solid var(--border); border-radius: 3px; padding: 10px 13px; background: var(--background); color: var(--foreground); font-size: 15px; font-weight: 400; }
+.performance-page .performance-field-hint { display: block; margin-top: 7px; color: var(--text-soft); font-size: 11px; font-weight: 400; line-height: 1.4; }
+.performance-page .performance-context { border-left: 3px solid var(--accent); padding: 6px 0 6px 15px; color: var(--text-soft); font-size: 13px; line-height: 1.5; }
+.performance-page .performance-form-footer { display: flex; align-items: center; justify-content: space-between; gap: 20px; border-top: 1px solid var(--border); padding-top: 21px; }
+.performance-page .performance-form-footer p { margin: 0; color: var(--text-soft); font-size: 12px; line-height: 1.5; }
+.performance-page .performance-form-footer button, .performance-page .performance-primary-link { display: inline-flex; align-items: center; justify-content: center; min-height: 47px; border: 1px solid var(--accent); border-radius: 3px; padding: 10px 18px; background: var(--accent); color: var(--accent-foreground); font-size: 12px; font-weight: 900; text-decoration: none; white-space: nowrap; }
+.performance-page .performance-aside { position: sticky; top: 24px; border: 1px solid var(--border); border-radius: 5px; padding: 25px; background: var(--surface-raised); }
+.performance-page .performance-aside h2 { margin: 8px 0 17px; font-size: 29px; line-height: 1.12; }
+.performance-page .performance-aside p, .performance-page .performance-aside li { color: var(--text-soft); font-size: 12px; line-height: 1.55; }
+.performance-page .performance-aside .performance-eyebrow { color: var(--accent-ink); font-size: 10px; }
+.performance-page .performance-aside ol { display: grid; gap: 12px; margin: 0; padding-left: 19px; list-style: decimal; }
+.performance-page .performance-aside li::marker { color: var(--accent-ink); font-weight: 900; }
+.performance-page .performance-aside .rounded-md.border { border: 0; padding: 0; background: transparent; }
+.performance-page .performance-aside input { width: 100%; max-width: none; }
+.performance-page .performance-actions, .performance-page .performance-door, .performance-page .performance-stage-section { margin-bottom: 38px; }
+.performance-page .performance-section-heading { margin-bottom: 18px; }
+.performance-page .performance-action-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 13px; }
+.performance-page .performance-action-grid a { display: flex; min-height: 163px; flex-direction: column; gap: 10px; border: 1px solid var(--border); padding: 19px; background: var(--surface-raised); text-decoration: none; }
+.performance-page .performance-action-grid a:hover { border-color: var(--accent); }
+.performance-page .performance-action-grid span { color: var(--accent-ink); font-size: 10px; font-weight: 900; letter-spacing: .1em; }
+.performance-page .performance-action-grid strong { font-family: Georgia, serif; font-size: clamp(23px, 2.5vw, 30px); font-weight: 500; line-height: 1.12; }
+.performance-page .performance-action-grid small { color: var(--text-soft); font-size: 11px; }
+.performance-page .performance-action-grid b { align-self: end; margin-top: auto; }
+.performance-page .performance-door { border: 1px solid var(--border); padding: clamp(23px, 3vw, 34px); background: var(--surface-raised); }
+.performance-page .door-assignment-form { display: flex; flex-wrap: wrap; align-items: end; gap: 15px; margin: 18px 0; }
+.performance-page .door-assignment-form label { flex: 1 1 250px; }
+.performance-page .door-assignment-form button { min-height: 48px; border-radius: 3px; padding: 10px 17px; font-size: 12px; font-weight: 900; }
+.performance-page .performance-assignment-list { display: grid; gap: 9px; margin: 18px 0 0; padding: 0; list-style: none; }
+.performance-page .performance-assignment-list li { display: flex; align-items: center; justify-content: space-between; gap: 15px; border: 1px solid var(--border); padding: 13px 16px; background: var(--background); }
+.performance-page .performance-assignment-list button { min-height: 38px; color: var(--accent-ink); font-size: 12px; font-weight: 800; }
+.performance-page .performance-list { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; }
+.performance-page .performance-list-item { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 22px; border: 1px solid var(--border); padding: 22px; background: var(--surface-raised); }
+.performance-page .performance-list-item h2 { margin: 7px 0; font-size: clamp(25px, 3vw, 35px); }
+.performance-page .performance-list-item p { color: var(--text-soft); font-size: 12px; }
+.performance-page .performance-list-item a { border-bottom: 1px solid var(--accent); font-size: 12px; font-weight: 900; text-decoration: none; white-space: nowrap; }
+.performance-page .performance-stage-intro { margin: 0 0 20px; color: var(--text-soft); font-size: 13px; line-height: 1.5; }
+.performance-page .stage-form { display: grid; gap: 20px; }
+.performance-page .stage-form fieldset { min-width: 0; border: 1px solid var(--border); border-radius: 3px; padding: 22px; background: var(--background); }
+.performance-page .stage-form legend { margin-left: 2px; padding: 0 8px; color: var(--accent-ink); font-family: Georgia, serif; font-size: 23px; }
+.performance-page .stage-field-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 17px; }
+.performance-page .stage-form fieldset button { margin-top: 15px; }
+.performance-page .stage-actions { display: flex; flex-wrap: wrap; gap: 11px; }
+.performance-page .stage-actions button:last-child { background: var(--accent); color: var(--accent-foreground); }
+@media (max-width: 850px) {
+  .performance-page .performance-layout { grid-template-columns: 1fr; }
+  .performance-page .performance-aside { position: static; }
+  .performance-page .performance-action-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .performance-page .stage-field-grid { grid-template-columns: 1fr 1fr; }
+}
+@media (max-width: 600px) {
+  .performance-page .performance-hero { align-items: start; flex-direction: column; }
+  .performance-page .performance-field-grid, .performance-page .performance-action-grid, .performance-page .stage-field-grid { grid-template-columns: 1fr; }
+  .performance-page .performance-form-footer { align-items: stretch; flex-direction: column; }
+  .performance-page .performance-form-footer button { width: 100%; }
+  .performance-page .performance-list-item { grid-template-columns: 1fr; }
+  .performance-page .performance-list-item a { justify-self: start; }
+}
