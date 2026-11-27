@@ -15,8 +15,7 @@ export default async function ArtistSalesPage({ params, searchParams }: { params
   if (!response || response.status === 403) return <main className="mx-auto max-w-5xl space-y-4 p-6"><Alert>No tenés acceso a este reporte o la asignación ya no está activa.</Alert><Link className="underline" href="/workspace/artist">Volver a mis eventos</Link></main>;
   if (!response.ok) return <main className="mx-auto max-w-5xl space-y-4 p-6"><Alert>No pudimos cargar el reporte. Revisá los filtros y actualizá la página para reintentar.</Alert><Link className="underline" href={`/workspace/artist/events/${eventId}/sales`}>Reintentar sin filtros</Link></main>;
   const report = await response.json() as SalesReport;
-  return <main className="mx-auto max-w-5xl space-y-6 p-6"><Link className="underline" href={`/workspace/artist/events/${eventId}`}>Volver al evento</Link>
+  return <main className="workspace-sales-page mx-auto space-y-6"><div className="workspace-sales-toolbar"><Link href={`/workspace/artist/events/${eventId}`}>← Volver al evento</Link><Link className="workspace-sales-export" href={`/workspace/artist/events/${eventId}/sales/export${query.size ? `?${query}` : ""}`}>Descargar CSV con estos filtros ↧</Link></div>
     {filters.export_error && <Alert>No pudimos descargar el archivo. Revisá tu acceso y reintentá.</Alert>}
-    <Link className="inline-block rounded-md bg-primary px-4 py-3 font-medium text-primary-foreground" href={`/workspace/artist/events/${eventId}/sales/export${query.size ? `?${query}` : ""}`}>Descargar CSV con estos filtros</Link>
     <SalesReportView report={report} /></main>;
 }
