@@ -26,7 +26,7 @@ export default async function EventPage({ params }: { params: Promise<{ id: stri
     </header>
     <section className="workspace-event-edit-section" aria-labelledby="event-edit-title">
       <div className="workspace-editor-section-title"><div><p className="workspace-eyebrow">FICHA DEL EVENTO</p><h2 id="event-edit-title">Editar información</h2></div><span>Los cambios se guardan en esta ficha</span></div>
-      <div className="workspace-editor-layout"><EventForm venueId={id} initial={event} /><div className="workspace-event-side-column"><EventCalendar performances={event.performances.map((performance) => ({ id: performance.id, starts_at_local: performance.starts_at_local, publication_state: performance.publication_status.state, availability_state: performance.availability.state }))} today={today} manageHref={`${base}/performances`} /><aside className="workspace-editor-aside workspace-publication-aside"><PublicationControls venueId={id} eventId={eventId} timezone={venue.timezone} status={event.publication_status} /></aside></div></div>
+      <div className="workspace-editor-layout"><EventForm venueId={id} initial={event} /><div className="workspace-event-side-column"><EventCalendar performances={event.performances.map((performance) => ({ id: performance.id, starts_at_local: performance.starts_at_local, publication_state: performance.publication_status.state, availability_state: performance.availability.state }))} today={today} manageHref={`${base}/performances`} /><aside className="workspace-editor-aside workspace-publication-aside"><PublicationControls venueId={id} eventId={eventId} timezone={venue.timezone} status={event.publication_status} isActive={event.is_active ?? true} /></aside></div></div>
     </section>
   </main>;
 }

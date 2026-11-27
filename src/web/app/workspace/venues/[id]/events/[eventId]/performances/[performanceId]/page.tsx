@@ -21,7 +21,7 @@ export default async function PerformancePage({ params, searchParams }: { params
   const publicationLabel = { draft: "Borrador privado", scheduled: "Programada", public: "Pública", hidden: "Oculta" }[performance.publication_status.state];
   return <main className="performance-page mx-auto">
     <Link className="performance-back" href={`/workspace/venues/${id}/events/${eventId}/performances`}>← Volver a funciones</Link>
-    <header className="performance-hero"><div><p className="performance-eyebrow">PROGRAMACIÓN · DETALLE DE FUNCIÓN</p><h1>Editar función<em>.</em></h1><p>{performance.starts_at_local.replace("T", " · ")} · {performance.venue_timezone}</p></div><span className="performance-state">{publicationLabel}</span></header>
+    <header className="performance-hero"><div><p className="performance-eyebrow">PROGRAMACIÓN · DETALLE DE FUNCIÓN</p><h1>Editar función<em>.</em></h1><p>{performance.starts_at_local.replace("T", " · ")} · horario local del espacio</p></div><span className="performance-state">{publicationLabel}</span></header>
     <section className="performance-actions" aria-labelledby="performance-actions-title"><div className="performance-section-heading"><p className="performance-eyebrow">HERRAMIENTAS</p><h2 id="performance-actions-title">Gestionar función</h2><p>Prepará la venta y las tareas de puerta.</p></div><div className="performance-action-grid">
       <Link href={`${base}/stages`}><span>01 · VENTA</span><strong>Etapas de venta</strong><small>Precios, aperturas y cupos</small><b aria-hidden="true">↗</b></Link>
       <Link href={`${base}/paper`}><span>02 · PUERTA</span><strong>Lista en papel</strong><small>Cierre online y preparación de la lista</small><b aria-hidden="true">↗</b></Link>
