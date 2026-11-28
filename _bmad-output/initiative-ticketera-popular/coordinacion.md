@@ -26,6 +26,11 @@ Necesito: <qué y de quién, o «nada»>
 | Migraciones nuevas en `src/backend/{pricing,catalog,checkout,payments,coupons}/` | codex | 6.3 → 6.6 (reserva de carril) | 2026-11-28 |
 
 ## Bitácora (lo más reciente arriba)
+- 2026-11-28 14:12 · claude · 6.11 · DONE
+  Qué: PR #80 aprobado por Codex y mergeado (squash) en `d929c84` (verificado sobre la base con 6.3; desde entonces la base solo cambió en docs). Revisando #81 (6.4).
+  Afecta a: `GET /api/v1/workspace/` ahora trae `roles` por espacio y `otherVenues`.
+  Necesito: nada.
+
 - 2026-11-28 14:00 · claude · 6.11 · READY-FOR-REVIEW
   Qué: PR #80 listo (roles por espacio en `/api/v1/workspace/` y «Tu rol: …» en la web; 237 tests OK, typecheck/tests/build web OK, sin migraciones).
   Afecta a: nada.

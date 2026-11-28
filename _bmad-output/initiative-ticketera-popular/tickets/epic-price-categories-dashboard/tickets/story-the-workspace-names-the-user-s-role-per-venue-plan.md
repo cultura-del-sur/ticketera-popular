@@ -4,7 +4,7 @@ type: feature
 ticket: 11
 assignee: "limonrojo-nm"
 created: '2026-11-28'
-status: in-review
+status: done
 baseline_revision: '1f644cd487fa0206773375d552619f21953740a1'
 route: oneshot
 route_source: auto
