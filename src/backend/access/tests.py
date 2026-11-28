@@ -266,3 +266,30 @@ class SuperuserReachTests(TestCase):
             # The in-memory user still says superuser; the locked row decides.
             self.assertFalse(services.venue_access_locked(user=self.platform, venue_id=self.other_venue.id))
             self.assertFalse(services.venue_access_locked(user=self.manager, venue_id=self.venue.id))
+
+    def test_locked_recheck_denies_a_deactivated_account_despite_a_live_membership(self):
+        from django.db import transaction
+
+        user_model = get_user_model()
+        # Superuser with a live membership: losing is_superuser falls back to the membership,
+        # but deactivation must deny even though the membership is still live.
+        services.grant_venue_admin(actor=self.platform, user=self.platform, venue=self.other_venue)
+        user_model.objects.filter(pk=self.platform.pk).update(is_superuser=False)
+        self.assertTrue(self.platform.is_active and self.platform.is_superuser)
+        with transaction.atomic():
+            self.assertTrue(services.venue_access_locked(user=self.platform, venue_id=self.other_venue.id))
+            self.assertFalse(services.venue_access_locked(user=self.platform, venue_id=self.venue.id))
+        user_model.objects.filter(pk=self.platform.pk).update(is_superuser=True, is_active=False)
+        with transaction.atomic():
+            self.assertFalse(services.venue_access_locked(user=self.platform, venue_id=self.other_venue.id))
+        user_model.objects.filter(pk=self.platform.pk).update(is_superuser=False, is_active=False)
+        with transaction.atomic():
+            self.assertFalse(services.venue_access_locked(user=self.platform, venue_id=self.other_venue.id))
+        # Venue admin deactivated after the first check: the in-memory instance still says active.
+        user_model.objects.filter(pk=self.manager.pk).update(is_active=False)
+        self.assertTrue(self.manager.is_active)
+        self.assertTrue(VenueMembership.objects.filter(
+            user=self.manager, venue=self.venue, revoked_at__isnull=True,
+        ).exists())
+        with transaction.atomic():
+            self.assertFalse(services.venue_access_locked(user=self.manager, venue_id=self.venue.id))

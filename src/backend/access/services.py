@@ -110,13 +110,20 @@ def selected_venue(*, user, venue_id, active_venue_id):
 def venue_access_locked(*, user, venue_id):
     """Re-check venue-admin reach inside a transaction, locking the row that grants it.
 
-    Serializes a concurrent revocation with the caller's write: the membership row
-    for a venue administrator, the user row for a superuser.
+    Always locks the user row and decides from its persisted state, so a
+    deactivation or demotion that lands after the caller's first check is seen
+    here; a venue administrator's membership row is locked too, serializing a
+    concurrent revocation with the caller's write.
     """
-    # FOR NO KEY UPDATE conflicts with a demotion's UPDATE but not with FK inserts that reference the user.
-    if is_platform_admin(user) and get_user_model().objects.select_for_update(no_key=True).filter(
-        pk=user.pk, is_active=True, is_superuser=True,
-    ).exists():
+    if not getattr(user, "is_authenticated", False) or user.pk is None:
+        return False
+    # FOR NO KEY UPDATE conflicts with a deactivation or demotion UPDATE but not with FK inserts that reference the user.
+    state = get_user_model().objects.select_for_update(no_key=True).filter(
+        pk=user.pk,
+    ).values("is_active", "is_superuser").first()
+    if state is None or not state["is_active"]:
+        return False
+    if state["is_superuser"]:
         return True
     return VenueMembership.objects.select_for_update().filter(
         user=user, venue_id=venue_id, revoked_at__isnull=True,
