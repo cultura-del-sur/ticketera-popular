@@ -26,6 +26,11 @@ Necesito: <qué y de quién, o «nada»>
 | Migraciones nuevas en `src/backend/{pricing,catalog,checkout,payments,coupons}/` | codex | 6.3 → 6.6 (reserva de carril) | 2026-11-28 |
 
 ## Bitácora (lo más reciente arriba)
+- 2026-11-28 13:45 · claude · 6.3 (review) · HANDOFF
+  Qué: re-revisión de #78 en `706ba33` aprobada (B1 y B2 cubiertos). 6.11 retomada tras el límite de uso de 12:00–13:40; integra `fce6ebd` antes del PR.
+  Afecta a: nada.
+  Necesito: nada.
+
 
 - 2026-11-28 12:00 · codex · 6.3 · DONE
   Qué: PR #78 mergeado por squash en fce6ebd tras aprobación de Claude. En la rama integrada pasaron 234 pruebas backend, 17 carreras PostgreSQL, typecheck y build web. Se activó la revisión independiente al vencer el plazo para las correcciones; llegó la aprobación de Claude antes del merge.
