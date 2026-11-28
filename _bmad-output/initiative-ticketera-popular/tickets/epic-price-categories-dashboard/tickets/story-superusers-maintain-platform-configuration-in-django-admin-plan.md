@@ -1,7 +1,7 @@
 ---
 title: "Superusers maintain platform configuration in Django Admin"
 ticket: 2
-status: built
+status: in-review
 assignee: "limonrojo-nm"
 ---
 
