@@ -1,3 +1,4 @@
+import sys
 from decimal import Decimal
 from importlib import import_module
 
@@ -64,6 +65,10 @@ class ValidationTests(TestCase):
             with self.subTest(value_type=value_type, value=value):
                 self.assertIn("value", self.errors(self.entry(value_type=value_type, value=value)))
 
+    def test_integer_beyond_python_conversion_limit_is_a_field_error(self):
+        huge = "9" * (sys.get_int_max_str_digits() + 1)
+        self.assertIn("value", self.errors(self.entry(value_type=registry.POSITIVE_INTEGER, value=huge)))
+
     def test_valid_values_are_normalized(self):
         entry = self.entry(value_type=registry.DECIMAL, value=" 1500.5 ")
         entry.full_clean()
@@ -88,6 +93,13 @@ class AccessorFallbackTests(TestCase):
         with self.assertLogs("ticketera.config", level="WARNING") as logs:
             self.assertEqual(services.get_default_service_charge(), Decimal("1000.00"))
         self.assertIn("config_value_unreadable", logs.output[0])
+
+    def test_stored_integer_beyond_conversion_limit_returns_default_and_warns(self):
+        huge = "9" * (sys.get_int_max_str_digits() + 1)
+        ConfigEntry.objects.filter(key=registry.MAX_TICKETS_PER_ORDER).update(value=huge)
+        with self.assertLogs("ticketera.config", level="WARNING") as logs:
+            self.assertEqual(services.get_max_tickets_per_order(), 6)
+        self.assertIn("config_value_unreadable key=MAX_TICKETS_PER_ORDER", logs.output[0])
 
     def test_value_is_read_at_use_time(self):
         ConfigEntry.objects.filter(key=registry.DEFAULT_SERVICE_CHARGE).update(value="250.00")
@@ -118,6 +130,12 @@ class AdminAccessTests(TestCase):
         self.client.force_login(self.superuser)
         response = self.client.post(self.change, {
             "key": registry.MAX_TICKETS_PER_ORDER, "value_type": registry.POSITIVE_INTEGER, "value": "0", "description": "",
+        })
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("value", response.context["adminform"].form.errors)
+        response = self.client.post(self.change, {
+            "key": registry.MAX_TICKETS_PER_ORDER, "value_type": registry.POSITIVE_INTEGER,
+            "value": "9" * (sys.get_int_max_str_digits() + 1), "description": "",
         })
         self.assertEqual(response.status_code, 200)
         self.assertIn("value", response.context["adminform"].form.errors)

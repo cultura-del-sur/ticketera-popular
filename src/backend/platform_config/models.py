@@ -33,9 +33,16 @@ def parse_value(value_type, raw):
             raise ValidationError("Usá como máximo dos decimales.")
         return amount.quantize(CENT, rounding=ROUND_HALF_UP)
     if value_type == registry.POSITIVE_INTEGER:
-        if not re.fullmatch(r"[0-9]+", text) or int(text) <= 0:
-            raise ValidationError("Ingresá un número entero mayor que cero.")
-        return int(text)
+        message = "Ingresá un número entero mayor que cero."
+        if not re.fullmatch(r"[0-9]+", text):
+            raise ValidationError(message)
+        try:
+            number = int(text)
+        except ValueError:  # more digits than Python's int conversion limit
+            raise ValidationError(message) from None
+        if number <= 0:
+            raise ValidationError(message)
+        return number
     if value_type == registry.STRING:
         if not text:
             raise ValidationError("Ingresá un valor.")
