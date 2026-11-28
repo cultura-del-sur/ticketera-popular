@@ -1,6 +1,6 @@
 // Pure helpers for the performance save action. No Next.js imports, so `npm test` can load them.
 
-export type PerformanceInput = { starts_at_local: string; capacity: number; base_price: number };
+export type PerformanceInput = { starts_at_local: string; capacity: number; base_price: string };
 
 export const PERFORMANCE_FIELDS = ["starts_at_local", "capacity", "base_price"] as const;
 

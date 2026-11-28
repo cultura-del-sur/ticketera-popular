@@ -1,10 +1,11 @@
+import { money } from "@/lib/money";
 import Link from "next/link";
 import "@/app/venues/public.css";
 import { cookies } from "next/headers";
 import { Alert } from "@/components/ui/alert";
 import { Card } from "@/components/ui/card";
 import { apiBase } from "@/lib/api";
-import { money } from "@/lib/public-offers";
+
 import { OrderActions } from "./order-actions";
 
 type Ticket = { id: string; human_code: string; status: string; qr_png_data_uri: string };
@@ -12,7 +13,7 @@ type OrderStatus = {
   id: string; venue_id: string; venue_slug: string; event_id: string; performance_id: string;
   status: "held" | "expired" | "issued" | "paid_unfulfilled";
   expires_at: string; quantity: number;
-  price: { original_price: number; discount: number; service_fee: number; total: number; payment_required: boolean };
+  price: { original_price: string; discount: string; service_fee: string; total: string; payment_required: boolean };
   payment: { status: "not_required" | "not_started" | "creating" | "pending" | "retry" | "failed" | "approved" };
   tickets: Ticket[];
 };

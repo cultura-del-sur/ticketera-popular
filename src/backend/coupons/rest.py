@@ -2,6 +2,7 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from pricing.money import rate_or_money
 from access.services import AccessDenied
 
 from . import services
@@ -10,7 +11,7 @@ from . import services
 def coupon_data(coupon):
     return {
         "id": str(coupon.id), "event_id": str(coupon.event_id),
-        "code": coupon.code, "kind": coupon.kind, "value": coupon.value,
+        "code": coupon.code, "kind": coupon.kind, "value": rate_or_money(coupon.kind, coupon.value),
         "max_ticket_uses": coupon.max_ticket_uses,
         "reserved_uses": coupon.reserved_uses,
         "redeemed_uses": coupon.redeemed_uses,

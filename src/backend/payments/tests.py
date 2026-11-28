@@ -1,3 +1,4 @@
+from decimal import Decimal
 import json
 import hashlib
 import hmac
@@ -70,11 +71,11 @@ class PaymentStartTests(TestCase):
         self.event.save(update_fields=["status", "publication_at"])
         self.performance = Performance.objects.create(
             event=self.event, starts_at=now + timedelta(days=3), capacity=5,
-            base_price=10000, status="public", publication_at=now - timedelta(days=1),
+            base_price="100.00", status="public", publication_at=now - timedelta(days=1),
         )
         SalesStage.objects.create(
             performance=self.performance, position=0, opens_at=now - timedelta(days=1),
-            price=10000, allocation=5,
+            price="100.00", allocation=5,
         )
 
     def login(self, user, venue):
@@ -177,6 +178,28 @@ class PaymentStartTests(TestCase):
         self.assertEqual(expired_status.json()["payment"]["status"], "pending")
         self.assertEqual(expired_status.json()["tickets"], [])
 
+    def test_provider_receives_exact_stored_total_for_33_percent_coupon(self):
+        self.ready()
+        SalesStage.objects.filter(performance=self.performance).update(price=Decimal("100.02"))
+        Coupon.objects.create(
+            event=self.event, code="PROMO33", kind="percent", value=3300, max_ticket_uses=1,
+        )
+        order = self.reserve(coupon_code="PROMO33")
+        order.refresh_from_db()
+        self.assertEqual(order.discount, Decimal("33.01"))
+        self.assertEqual(order.total, Decimal("67.01"))
+
+        response = {"id": "ORD-123", "checkout_url": "https://www.mercadopago.com.ar/checkout/test",
+                    "user_id": "seller-1"}
+        with patch("payments.provider._request", return_value=response) as request:
+            services.start_payment(
+                order_id=order.id, access_token=order.access_token, provider=MercadoPagoOrdersProvider(),
+            )
+        payload = request.call_args.kwargs["body"]
+        self.assertEqual(payload["total_amount"], str(order.total))
+        self.assertEqual(payload["items"][0]["unit_price"], str(order.total))
+        self.assertEqual(PaymentAttempt.objects.get(order=order).amount, order.total)
+
     def test_expired_or_invitation_order_cannot_start_payment(self):
         self.ready()
         order = self.reserve()
@@ -257,7 +280,7 @@ class ProviderAdapterTests(TestCase):
         with patch("payments.provider._request", side_effect=fake_request):
             result = MercadoPagoOrdersProvider().create_checkout_order(
                 access_token="secret", idempotency_key=uuid.uuid4(), order_id=uuid.uuid4(),
-                amount=12345, buyer_email="javi@example.com", title="Evento",
+                amount="123.45", buyer_email="javi@example.com", title="Evento",
                 return_base_url="https://ticketera.example",
             )
         self.assertEqual(captured["path"], "/v1/orders")
@@ -283,7 +306,7 @@ class PaymentReconciliationTests(PaymentStartTests):
         fake.order_response = {
             "id": attempt.provider_order_id, "type": "online", "processing_mode": "manual",
             "external_reference": str(order.id), "user_id": "seller-1", "currency": "ARS",
-            "total_amount": f"{order.total // 100}.{order.total % 100:02d}",
+            "total_amount": f"{order.total:.2f}",
             "total_paid_amount": "0.00", "status": "created", "status_detail": "created",
             "marketplace_fee": "1.23",
         }
@@ -336,7 +359,7 @@ class PaymentReconciliationTests(PaymentStartTests):
         self.assertEqual(NotificationOutbox.objects.get(order=order, kind="buyer_confirmation").state, "pending")
         self.assertEqual(NotificationOutbox.objects.get(order=order, kind="venue_sale").state, "held_for_policy")
         attempt.refresh_from_db()
-        self.assertEqual(attempt.provider_marketplace_fee, 123)
+        self.assertEqual(attempt.provider_marketplace_fee, Decimal("1.23"))
         self.assertIsNone(attempt.processor_deduction)
         order.refresh_from_db()
         self.assertEqual(order.total, attempt.amount)
@@ -375,7 +398,7 @@ class PaymentReconciliationTests(PaymentStartTests):
         self.performance.save(update_fields=["capacity"])
         SalesStage.objects.create(performance=self.performance, position=1,
                                   opens_at=timezone.now() - timedelta(seconds=1),
-                                  price=25000, allocation=1)
+                                  price="250.00", allocation=1)
         Order.objects.filter(pk=order.pk).update(expires_at=timezone.now() - timedelta(seconds=1))
         fake.order_response.update(status="processed", status_detail="accredited",
                                    total_paid_amount=fake.order_response["total_amount"])
@@ -452,7 +475,7 @@ class PaymentReconciliationTests(PaymentStartTests):
         self.performance.save(update_fields=["capacity"])
         SalesStage.objects.create(performance=self.performance, position=1,
                                   opens_at=timezone.now() + timedelta(days=1),
-                                  price=25000, allocation=5)
+                                  price="250.00", allocation=5)
         Order.objects.filter(pk=order.pk).update(expires_at=timezone.now() - timedelta(seconds=1))
         self.reserve()
         fake.order_response.update(status="processed", status_detail="accredited",
@@ -489,7 +512,7 @@ class PaymentReconciliationTests(PaymentStartTests):
         fake.order_response.update(status="canceled", status_detail="canceled")
         reconciliation.reconcile_attempt(attempt_id=attempt.id, provider=fake)
         self.assertEqual(ProviderAdjustment.objects.filter(attempt=attempt).count(), 3)
-        self.assertEqual(ProviderAdjustment.objects.get(attempt=attempt, kind="refund").amount, 1234)
+        self.assertEqual(ProviderAdjustment.objects.get(attempt=attempt, kind="refund").amount, Decimal("12.34"))
         self.assertIsNone(ProviderAdjustment.objects.get(attempt=attempt, kind="chargeback").amount)
         self.assertIsNone(ProviderAdjustment.objects.get(attempt=attempt, kind="cancellation").amount)
         attempt.refresh_from_db()
@@ -582,8 +605,8 @@ class ConcurrentPaymentReconciliationTests(TransactionTestCase):
         response = {
             "id": attempt.provider_order_id, "type": "online", "processing_mode": "manual",
             "external_reference": str(order.id), "user_id": "seller-1", "currency": "ARS",
-            "total_amount": f"{order.total // 100}.{order.total % 100:02d}",
-            "total_paid_amount": f"{order.total // 100}.{order.total % 100:02d}",
+            "total_amount": f"{order.total:.2f}",
+            "total_paid_amount": f"{order.total:.2f}",
             "status": "processed", "status_detail": "accredited",
         }
         return order, attempt, response

@@ -1,5 +1,6 @@
 """One transaction owns online inventory and coupon-use reservations."""
 
+from decimal import Decimal
 import hashlib
 import json
 import uuid
@@ -11,6 +12,7 @@ from django.core.validators import validate_email
 from django.db import transaction
 from django.utils import timezone
 
+from pricing.money import money_string, rate_or_money
 from catalog.models import Event, Performance, SalesStage
 from coupons.models import Coupon
 from pricing import services as pricing_services
@@ -93,16 +95,16 @@ def order_data(order):
         "price": {
             "currency": order.currency,
             "stage_id": str(order.stage_id_snapshot),
-            "unit_original_price": order.unit_original_price,
-            "original_price": order.original_price,
-            "discount": order.discount,
-            "service_fee": order.service_fee,
-            "total": order.total,
+            "unit_original_price": money_string(order.unit_original_price),
+            "original_price": money_string(order.original_price),
+            "discount": money_string(order.discount),
+            "service_fee": money_string(order.service_fee),
+            "total": money_string(order.total),
             "fee_kind": order.fee_kind,
-            "fee_value": order.fee_value,
+            "fee_value": rate_or_money(order.fee_kind, order.fee_value),
             "coupon_code": order.coupon_code or None,
             "coupon_kind": order.coupon_kind or None,
-            "coupon_value": order.coupon_value,
+            "coupon_value": rate_or_money(order.coupon_kind, order.coupon_value),
             "payment_required": order.payment_required,
         },
     }
@@ -214,15 +216,15 @@ def reserve_order(*, performance_id, data):
             coupon=coupon, idempotency_key=key, request_fingerprint=fingerprint,
             buyer_name=buyer_name, buyer_email=buyer_email,
             quantity=quantity, currency=validated["currency"],
-            unit_original_price=validated["unit_original_price"],
-            original_price=validated["original_price"],
-            discount=validated["discount"],
-            service_fee=validated["service_fee"],
-            total=validated["total"],
-            fee_kind=validated["fee_kind"], fee_value=validated["fee_value"],
+            unit_original_price=Decimal(validated["unit_original_price"]),
+            original_price=Decimal(validated["original_price"]),
+            discount=Decimal(validated["discount"]),
+            service_fee=Decimal(validated["service_fee"]),
+            total=Decimal(validated["total"]),
+            fee_kind=validated["fee_kind"], fee_value=Decimal(validated["fee_value"]),
             coupon_code=validated["coupon_code"] or "",
             coupon_kind=validated["coupon_kind"] or "",
-            coupon_value=validated["coupon_value"],
+            coupon_value=Decimal(validated["coupon_value"]) if coupon else None,
             payment_required=validated["payment_required"],
             expires_at=now + timedelta(minutes=HOLD_MINUTES),
         )

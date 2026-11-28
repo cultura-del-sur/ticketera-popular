@@ -48,11 +48,11 @@ class PostgreSQLCashSaleRaces(TransactionTestCase):
                                      max_tickets_per_order=1)
         self.performance = Performance.objects.create(
             event=event, starts_at=now + timedelta(hours=2), capacity=1,
-            base_price=10000, status="public", publication_at=now - timedelta(days=1),
+            base_price="100.00", status="public", publication_at=now - timedelta(days=1),
         )
         self.stage = SalesStage.objects.create(
             performance=self.performance, position=0, opens_at=now - timedelta(days=1),
-            price=10000, allocation=1,
+            price="100.00", allocation=1,
         )
         DoorAssignment.objects.create(user=self.worker, performance=self.performance,
                                       granted_at=now, granted_by=self.manager)
@@ -64,7 +64,7 @@ class PostgreSQLCashSaleRaces(TransactionTestCase):
             try:
                 record_connected_sale(actor=self.worker, performance_id=self.performance.id,
                                       data={"idempotency_key": str(key), "quantity": 1,
-                                            "collected": 10000},
+                                            "collected": "100.00"},
                                       now=self.performance.starts_at)
                 return "cash"
             except CashSaleError as error:

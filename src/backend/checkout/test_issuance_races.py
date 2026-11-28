@@ -30,11 +30,11 @@ class PostgreSQLInvitationRace(TransactionTestCase):
         )
         performance = Performance.objects.create(
             event=event, starts_at=now + timedelta(days=3), capacity=2,
-            base_price=10000, status="public", publication_at=now - timedelta(days=1),
+            base_price="100.00", status="public", publication_at=now - timedelta(days=1),
         )
         SalesStage.objects.create(
             performance=performance, position=0, opens_at=now - timedelta(days=1),
-            allocation=2, price=10000,
+            allocation=2, price="100.00",
         )
         coupon = Coupon.objects.create(
             event=event, code="RACEFREE", kind="percent", value=10000, max_ticket_uses=2,

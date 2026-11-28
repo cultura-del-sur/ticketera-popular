@@ -1,3 +1,4 @@
+import { money } from "@/lib/money";
 import { Alert } from "@/components/ui/alert";
 import "./sales-report.css";
 
@@ -12,23 +13,22 @@ export type SalesReport = {
     ticket_id: string; order_id: string; performance_id: string; sale_at: string | null;
     sale_on: string | null; recorded_at: string | null;
     channel: string; provenance: string | null; buyer_name: string; buyer_email: string;
-    original_price: number; discount: number; service_fee: number;
-    total: number; payment_outcome: string;
+    original_price: string; discount: string; service_fee: string;
+    total: string; payment_outcome: string;
   }[];
-  payment_adjustments: { order_id: string; kind: string; amount: number | null;
+  payment_adjustments: { order_id: string; kind: string; amount: string | null;
     currency: string; provider_status: string | null; observed_at: string }[];
   payment_exceptions: { order_id: string; performance_id: string; reason: string;
-    quantity: number; total: number; created_at: string; resolved_at: string | null }[];
+    quantity: number; total: string; created_at: string; resolved_at: string | null }[];
   attendance: { kind: "paper" | "pending_buyer"; performance_id: string;
     ticket_id: string | null; order_id: string; quantity: number;
     admitted_at: string; recorded_at: string }[];
   unavailable_channels: string[];
 };
 
-type Totals = { tickets: number; original_price: number; discount: number;
-  service_fee: number; total: number };
+type Totals = { tickets: number; original_price: string; discount: string;
+  service_fee: string; total: string };
 
-function money(minor: number) { return `ARS ${new Intl.NumberFormat("es-AR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(minor / 100)}`; }
 function date(value: string, zone: string) { return new Date(value).toLocaleString("es-AR", { dateStyle: "short", timeStyle: "short", timeZone: zone }); }
 function channel(value: string) { return value === "invitation" ? "Invitación" : value === "cash" ? "Efectivo" : "Online"; }
 function outcome(value: string) {

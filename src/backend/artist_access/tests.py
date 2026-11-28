@@ -27,13 +27,13 @@ class ArtistAccessTests(TestCase):
         self.other_venue = Venue.objects.create(name="Otra sala")
         access_services.grant_venue_admin(actor=self.platform, user=self.manager, venue=self.venue)
         access_services.grant_venue_admin(actor=self.platform, user=self.other_manager, venue=self.other_venue)
-        self.event = Event.objects.create(venue=self.venue, title="Obra", description="Descripción privada", fee_value=1000)
+        self.event = Event.objects.create(venue=self.venue, title="Obra", description="Descripción privada", fee_value="10.00")
         self.secret = Event.objects.create(venue=self.other_venue, title="Evento secreto", description="No revelar")
         self.performance = Performance.objects.create(
-            event=self.event, starts_at=timezone.now() + timedelta(days=5), capacity=20, base_price=100000,
+            event=self.event, starts_at=timezone.now() + timedelta(days=5), capacity=20, base_price="1000.00",
         )
         SalesStage.objects.create(performance=self.performance, position=0,
-                                  opens_at=timezone.now() + timedelta(days=1), price=100000, allocation=20)
+                                  opens_at=timezone.now() + timedelta(days=1), price="1000.00", allocation=20)
         Coupon.objects.create(event=self.event, code="ARTISTA", kind="percent", value=1000, max_ticket_uses=5)
         self.manage_url = f"/api/v1/venues/{self.venue.id}/events/{self.event.id}/artist-access/"
         self.artist_list = "/api/v1/artists/events/"
@@ -115,7 +115,7 @@ class ArtistAccessTests(TestCase):
         base = f"/api/v1/venues/{self.venue.id}/events/{self.event.id}/"
         attempts = [
             self.client.patch(base, data=json.dumps({"title": "Cambiada"}), content_type="application/json"),
-            self.post(f"{base}performances/", {"starts_at_local": "2026-12-20T20:00", "capacity": 1, "base_price": 1}),
+            self.post(f"{base}performances/", {"starts_at_local": "2026-12-20T20:00", "capacity": 1, "base_price": "0.01"}),
             self.client.put(f"{base}performances/{self.performance.id}/sales-stages/", data="{}", content_type="application/json"),
             self.post(f"{base}coupons/", {"code": "NO", "kind": "percent", "value": 1000, "max_ticket_uses": 1}),
             self.post(self.manage_url, {"username": self.unassigned.username}),

@@ -2,6 +2,8 @@
 
 from datetime import datetime, timezone as datetime_timezone
 
+from pricing.money import parse_ars
+
 from django.db import transaction
 from django.utils import timezone
 
@@ -62,15 +64,15 @@ def _validated_stages(items, performance):
             errors[f"{prefix}.{time_field}"] = "La etapa debe abrir antes de la función."
         if opening is not None:
             previous_opening = opening
-        price = item.get("price")
-        if type(price) is not int or price <= 0:
-            errors[f"{prefix}.price"] = "Ingresá un precio positivo en centavos de ARS."
+        price = parse_ars(item.get("price"))
+        if price is None or price <= 0:
+            errors[f"{prefix}.price"] = "Ingresá un precio positivo en ARS."
         allocation = item.get("allocation")
         if type(allocation) is not int or allocation <= 0:
             errors[f"{prefix}.allocation"] = "Ingresá una cantidad positiva."
         else:
             allocation_total += allocation
-        if opening is not None and type(price) is int and price > 0 and type(allocation) is int and allocation > 0:
+        if opening is not None and price is not None and price > 0 and type(allocation) is int and allocation > 0:
             normalized.append((opening, price, allocation))
     if allocation_total > performance.capacity:
         errors["stages"] = f"La suma de asignaciones no puede superar la capacidad de {performance.capacity}."

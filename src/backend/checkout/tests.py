@@ -42,7 +42,7 @@ class ReserveOrderTests(TestCase):
             actor=manager, venue_id=venue.id, active_venue_id=venue.id,
             data={
                 "title": "Música", "description": "En vivo", "artists": [{"name": "Lula"}],
-                "images": [], "fee_kind": "fixed", "fee_value": 1000,
+                "images": [], "fee_kind": "fixed", "fee_value": "10.00",
                 "max_tickets_per_order": 3,
             },
         )
@@ -51,12 +51,12 @@ class ReserveOrderTests(TestCase):
         self.event.save(update_fields=["status", "publication_at"])
         self.performance = Performance.objects.create(
             event=self.event, starts_at=now + timedelta(days=10), capacity=5,
-            base_price=10000, status="public",
+            base_price="100.00", status="public",
             publication_at=now - timedelta(days=1),
         )
         self.stage = SalesStage.objects.create(
             performance=self.performance, position=0,
-            opens_at=now - timedelta(days=1), price=10000, allocation=5,
+            opens_at=now - timedelta(days=1), price="100.00", allocation=5,
         )
         self.coupon = Coupon.objects.create(
             event=self.event, code="LULA50", kind="percent", value=5000,
@@ -86,10 +86,10 @@ class ReserveOrderTests(TestCase):
         self.assertEqual(data["status"], "held")
         self.assertEqual(data["quantity"], 2)
         self.assertEqual(data["price"]["stage_id"], str(self.stage.id))
-        self.assertEqual(data["price"]["original_price"], 20000)
-        self.assertEqual(data["price"]["discount"], 10000)
-        self.assertEqual(data["price"]["service_fee"], 2000)
-        self.assertEqual(data["price"]["total"], 12000)
+        self.assertEqual(data["price"]["original_price"], "200.00")
+        self.assertEqual(data["price"]["discount"], "100.00")
+        self.assertEqual(data["price"]["service_fee"], "20.00")
+        self.assertEqual(data["price"]["total"], "120.00")
         self.assertEqual(response["Cache-Control"], "no-store")
         order = Order.objects.get(pk=data["id"])
         self.assertEqual(order.buyer_email, "javi@example.com")

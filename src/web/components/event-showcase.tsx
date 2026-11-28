@@ -1,7 +1,8 @@
+import { money } from "@/lib/money";
 import Link from "next/link";
 import { Alert } from "@/components/ui/alert";
 import { PublicArtwork } from "@/components/public-artwork";
-import { money, offerLabel, type PublicEvent } from "@/lib/public-offers";
+import { offerLabel, type PublicEvent } from "@/lib/public-offers";
 import { performanceDate } from "@/app/venues/public-format";
 
 type Preview = { backHref: string; manageBase: string; eventStatus: string; performanceStatuses: Record<string, string> };

@@ -31,15 +31,15 @@ class PostgreSQLPaperAttendanceRace(TransactionTestCase):
         event = Event.objects.create(venue=venue, title="Concierto", description="En vivo")
         now = timezone.now()
         performance = Performance.objects.create(event=event, starts_at=now + timedelta(days=1),
-                                                 capacity=10, base_price=10000)
+                                                 capacity=10, base_price="100.00")
         DoorControl.objects.create(performance=performance, mode=DoorControl.Mode.PAPER,
                                    online_sales_closed_at=now, closed_by=manager, locked_at=now)
         order = Order.objects.create(
             performance=performance, stage_id_snapshot=uuid.uuid4(), idempotency_key=uuid.uuid4(),
             request_fingerprint="x" * 64, buyer_name="Ana", buyer_email="ana@example.com",
-            status=Order.Status.ISSUED, quantity=1, currency="ARS", unit_original_price=10000,
-            original_price=10000, service_fee=0, total=10000,
-            fee_kind="fixed", fee_value=0, payment_required=True,
+            status=Order.Status.ISSUED, quantity=1, currency="ARS", unit_original_price="100.00",
+            original_price="100.00", service_fee="0.00", total="100.00",
+            fee_kind="fixed", fee_value="0.00", payment_required=True,
             expires_at=now + timedelta(minutes=15), issued_at=now,
         )
         ticket = Ticket.objects.create(order=order, position=0, human_code="RACE1234",

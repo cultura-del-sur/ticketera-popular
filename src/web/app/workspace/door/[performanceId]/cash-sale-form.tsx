@@ -1,19 +1,10 @@
 "use client";
 
+import { money, parseMoneyInput } from "@/lib/money";
 import { useEffect, useState, useTransition } from "react";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { recordCashSale, type SavedCashSale } from "./cash-sale-action";
-
-function amountMinor(raw: string): number | null {
-  const normalized = raw.trim().replace(",", ".");
-  if (!/^\d+(?:\.\d{1,2})?$/.test(normalized)) return null;
-  const [whole, fraction = ""] = normalized.split(".");
-  const minor = Number(whole) * 100 + Number(fraction.padEnd(2, "0"));
-  return Number.isSafeInteger(minor) && minor > 0 ? minor : null;
-}
-
-function money(minor: number) { return `ARS ${(minor / 100).toFixed(2)}`; }
 
 export function CashSaleForm({ performanceId, venueTimezone, recent }: { performanceId: string; venueTimezone: string; recent: SavedCashSale[] }) {
   const storageKey = `cash-sale-draft:${performanceId}`;
@@ -40,14 +31,14 @@ export function CashSaleForm({ performanceId, venueTimezone, recent }: { perform
   function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const parsedQuantity = Number(quantity);
-    const minor = amountMinor(amount);
-    if (!Number.isSafeInteger(parsedQuantity) || parsedQuantity <= 0 || minor === null) {
+    const collected = parseMoneyInput(amount);
+    if (!Number.isSafeInteger(parsedQuantity) || parsedQuantity <= 0 || collected === null || collected === "0.00") {
       setMessage("Ingresá una cantidad positiva y un importe válido en pesos y centavos."); return;
     }
     setMessage("");
     startTransition(async () => {
       const result = await recordCashSale(performanceId, {
-        idempotency_key: key, quantity: parsedQuantity, collected: minor,
+        idempotency_key: key, quantity: parsedQuantity, collected,
       });
       if (!result.ok) {
         setUncertain(result.retryable);

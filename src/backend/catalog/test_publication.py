@@ -33,7 +33,7 @@ class PublicationTests(TestCase):
         self.performance = performances.save_performance(
             actor=self.manager, venue_id=self.venue.id, event_id=self.event.id,
             active_venue_id=self.venue.id,
-            data={"starts_at_local": "2027-01-01T21:00", "capacity": 20, "base_price": 100000},
+            data={"starts_at_local": "2027-01-01T21:00", "capacity": 20, "base_price": "1000.00"},
         )
         self.event_url = f"/api/v1/venues/{self.venue.id}/events/{self.event.id}/"
         self.preview_url = f"{self.event_url}preview/"
@@ -55,7 +55,7 @@ class PublicationTests(TestCase):
         stages.replace_sales_stages(
             actor=self.manager, venue_id=self.venue.id, event_id=self.event.id,
             performance_id=self.performance.id, active_venue_id=self.venue.id,
-            data={"stages": [{"opens_at_local": "2026-12-15T18:00", "price": 100000, "allocation": 20}]},
+            data={"stages": [{"opens_at_local": "2026-12-15T18:00", "price": "1000.00", "allocation": 20}]},
         )
 
     def test_preview_is_private_and_public_direct_link_hides_draft(self):

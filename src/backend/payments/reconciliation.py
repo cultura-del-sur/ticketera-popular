@@ -5,13 +5,13 @@ import hmac
 import os
 import re
 import uuid
-from decimal import Decimal, InvalidOperation
 
 from django.db import transaction
 from django.utils import timezone
 
 from access import services as access_services
 from catalog import publication, stages
+from pricing.money import ZERO, money_string, parse_ars
 from catalog.models import Performance, SalesStage
 from checkout.issuance import issue_tickets_locked
 from checkout.models import Order
@@ -23,14 +23,11 @@ from .provider import ProviderError
 from .services import PaymentError, _fingerprint, get_provider
 
 
-def _minor(value):
-    try:
-        amount = Decimal(str(value))
-    except (InvalidOperation, TypeError, ValueError):
-        raise PaymentError("provider_mismatch", "La orden del proveedor no coincide con el pedido.") from None
-    if not amount.is_finite() or amount < 0 or amount.as_tuple().exponent < -2:
+def _provider_amount(value):
+    amount = parse_ars(value)
+    if amount is None:
         raise PaymentError("provider_mismatch", "La orden del proveedor no coincide con el pedido.")
-    return int(amount * 100)
+    return amount
 
 
 def _validated_observation(attempt, result):
@@ -42,7 +39,7 @@ def _validated_observation(attempt, result):
         result.get("currency") != order.currency,
         result.get("type") != "online",
         result.get("processing_mode") != "manual",
-    ]) or _minor(result.get("total_amount")) != order.total:
+    ]) or _provider_amount(result.get("total_amount")) != order.total:
         raise PaymentError("provider_mismatch", "La orden del proveedor no coincide con el pedido.")
     status, detail = result.get("status"), result.get("status_detail")
     if not isinstance(status, str) or not isinstance(detail, str) or len(status) > 40 or len(detail) > 80:
@@ -56,7 +53,7 @@ def _validated_observation(attempt, result):
     else:
         raise PaymentError("provider_unknown_status", "El estado del proveedor requiere revisión.")
     paid_value = result.get("total_paid_amount")
-    paid = _minor(paid_value) if paid_value is not None else 0
+    paid = _provider_amount(paid_value) if paid_value is not None else ZERO
     if outcome == PaymentAttempt.Outcome.APPROVED and paid_value is None:
         raise PaymentError("provider_mismatch", "Falta el importe acreditado del proveedor.")
     if outcome == PaymentAttempt.Outcome.APPROVED and paid != order.total:
@@ -68,7 +65,7 @@ def _validated_observation(attempt, result):
         candidate = payments[0].get("id")
         if candidate is not None:
             payment_id = str(candidate)[:128]
-    return outcome, status, detail, paid, _minor(deduction) if deduction is not None else None, payment_id
+    return outcome, status, detail, paid, _provider_amount(deduction) if deduction is not None else None, payment_id
 
 
 def reconcile_attempt(*, attempt_id, provider=None):
@@ -181,7 +178,7 @@ def _import_adjustments(*, attempt, result, status, now):
             amount = resource.get("amount")
             ProviderAdjustment.objects.get_or_create(
                 attempt=attempt, kind=kind, provider_resource_id=resource_id,
-                defaults={"amount": _minor(amount) if amount is not None else None,
+                defaults={"amount": _provider_amount(amount) if amount is not None else None,
                           "currency": attempt.currency,
                           "provider_status": str(resource.get("status") or "")[:40]},
             )
@@ -233,7 +230,7 @@ def list_payment_exceptions(*, actor, venue_id, active_venue_id, order_id=None):
         {"id": str(case.id), "order_id": str(case.order_id), "reason": case.reason,
          "status": "unresolved", "created_at": case.created_at.isoformat(),
          "quantity": case.order.quantity, "performance_id": str(case.order.performance_id),
-         "buyer_email": case.order.buyer_email, "total": case.order.total,
+         "buyer_email": case.order.buyer_email, "total": money_string(case.order.total),
          "currency": case.order.currency}
         for case in cases
     ]}

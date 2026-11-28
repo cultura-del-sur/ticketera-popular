@@ -3,7 +3,7 @@
 import { cookies } from "next/headers";
 import { apiBase } from "@/lib/api";
 
-export type CouponInput = { code: string; kind: "percent" | "fixed"; value: number; max_ticket_uses: number; is_active: boolean };
+export type CouponInput = { code: string; kind: "percent" | "fixed"; value: string | number; max_ticket_uses: number; is_active: boolean };
 export type Coupon = CouponInput & { id: string; event_id: string; reserved_uses: number; redeemed_uses: number; remaining_uses: number };
 export type CouponResult = { ok: true; id: string } | { ok: false; message: string; fields?: Record<string, string> };
 

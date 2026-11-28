@@ -4,14 +4,14 @@ import { cookies } from "next/headers";
 import { apiBase } from "@/lib/api";
 
 export type OfflineSale = { id: string; performance_id: string; provenance: "offline"; quantity: number;
-  collected: number; occurred_on: string; recorded_at: string; over_capacity_by: number;
+  collected: string; occurred_on: string; recorded_at: string; over_capacity_by: number;
   capacity_at_recording: number; occupied_before_recording: number;
   warning: { code: "historical_over_capacity"; over_capacity_by: number } | null;
   admissions: { id: string; position: number; admitted_at: null; admitted_on: string }[] };
 export type OfflineResult = { ok: true; sale: OfflineSale } | { ok: false; message: string; retryable: boolean };
 
 export async function recordOfflineSale(venueId: string, eventId: string, performanceId: string, input: {
-  idempotency_key: string; quantity: number; collected: number; occurred_on: string;
+  idempotency_key: string; quantity: number; collected: string; occurred_on: string;
 }): Promise<OfflineResult> {
   const jar = await cookies();
   const session = jar.get("sessionid")?.value;

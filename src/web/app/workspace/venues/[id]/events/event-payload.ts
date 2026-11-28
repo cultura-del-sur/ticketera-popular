@@ -4,8 +4,8 @@ export type EventInput = {
   title: string;
   description: string;
   fee_kind: "fixed" | "percent";
-  fee_value: number;
-  default_price: number | null;
+  fee_value: string | number;
+  default_price: string | null;
   max_tickets_per_order: number;
   artists: { name: string; email: string }[];
   images: { url: string; alt: string }[];

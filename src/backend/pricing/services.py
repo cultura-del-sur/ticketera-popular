@@ -1,5 +1,6 @@
 """Authoritative public quote calculation; quotes never reserve inventory."""
 
+from pricing.money import MAX_ARS, ZERO, money_string, quantize_ars, rate_or_money
 from django.core import signing
 from django.utils import timezone
 
@@ -72,12 +73,12 @@ def _current(*, performance_id, quantity, coupon_code=None, now=None, expire_hol
     if event.fee_kind == "fixed":
         fee_per_ticket = event.fee_value
     elif event.fee_kind == "percent":
-        fee_per_ticket = (unit_price * event.fee_value + 5000) // 10000
+        fee_per_ticket = quantize_ars(unit_price * event.fee_value / 10000)
     else:
         raise QuoteError("offer_unavailable", "La tarifa de esta oferta no está configurada.", status=409)
     original = unit_price * quantity
     coupon = None
-    discount_per_ticket = 0
+    discount_per_ticket = ZERO
     if coupon_code is not None and coupon_code != "":
         try:
             coupon = coupon_services.coupon_for_quote(
@@ -90,26 +91,29 @@ def _current(*, performance_id, quantity, coupon_code=None, now=None, expire_hol
         if coupon.kind == Coupon.Kind.FIXED:
             discount_per_ticket = min(unit_price, coupon.value)
         else:
-            discount_per_ticket = min(unit_price, (unit_price * coupon.value + 5000) // 10000)
+            discount_per_ticket = min(unit_price, quantize_ars(unit_price * coupon.value / 10000))
     discount = discount_per_ticket * quantity
-    fee = 0 if coupon is not None and coupon.is_invitation else fee_per_ticket * quantity
+    fee = ZERO if coupon is not None and coupon.is_invitation else fee_per_ticket * quantity
     total = original - discount + fee
+    if max(original, total) > MAX_ARS:
+        raise QuoteError("invalid_quantity", "Reducí la cantidad para cotizar este pedido.",
+                         fields={"quantity": "El importe supera el máximo por pedido."})
     return {
         "currency": "ARS",
         "performance_id": str(performance.id),
         "stage_id": str(availability["active_stage_id"]),
         "quantity": quantity,
-        "unit_original_price": unit_price,
-        "original_price": original,
-        "discount": discount,
-        "service_fee": fee,
-        "total": total,
+        "unit_original_price": money_string(unit_price),
+        "original_price": money_string(original),
+        "discount": money_string(discount),
+        "service_fee": money_string(fee),
+        "total": money_string(total),
         "fee_kind": event.fee_kind,
-        "fee_value": event.fee_value,
+        "fee_value": rate_or_money(event.fee_kind, event.fee_value),
         "coupon_id": str(coupon.id) if coupon else None,
         "coupon_code": coupon.code if coupon else None,
         "coupon_kind": coupon.kind if coupon else None,
-        "coupon_value": coupon.value if coupon else None,
+        "coupon_value": rate_or_money(coupon.kind, coupon.value) if coupon else None,
         "payment_required": total > 0,
     }
 

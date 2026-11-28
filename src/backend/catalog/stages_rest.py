@@ -6,6 +6,7 @@ from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from pricing.money import money_string
 from access.services import AccessDenied
 
 from . import stages
@@ -18,7 +19,7 @@ def stage_data(stage):
         "id": str(stage.id), "position": stage.position,
         "opens_at": stage.opens_at.isoformat(),
         "opens_at_local": stage.opens_at.astimezone(zone).strftime("%Y-%m-%dT%H:%M"),
-        "price": stage.price, "allocation": stage.allocation,
+        "price": money_string(stage.price), "allocation": stage.allocation,
         "claimed_quantity": stage.claimed_quantity,
     }
 
@@ -26,6 +27,7 @@ def stage_data(stage):
 def availability_data(result, *, venue_timezone=None):
     serialized = {
         **result,
+        "price": money_string(result["price"]),
         "active_stage_id": str(result["active_stage_id"]) if result["active_stage_id"] else None,
         "next_opens_at": result["next_opens_at"].isoformat() if result["next_opens_at"] else None,
     }

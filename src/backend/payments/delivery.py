@@ -8,6 +8,7 @@ from datetime import timedelta
 from email.mime.image import MIMEImage
 
 import segno
+from pricing.money import money_string
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.core.mail import EmailMultiAlternatives
@@ -41,9 +42,9 @@ def mail_ready():
     return True
 
 
-def _money(minor):
-    major, cents = divmod(minor, 100)
-    return f"ARS {major:,}".replace(",", ".") + f",{cents:02d}"
+def _money(amount):
+    major, cents = money_string(amount).split(".")
+    return f"ARS {int(major):,}".replace(",", ".") + f",{cents}"
 
 
 def _qr_png(token):

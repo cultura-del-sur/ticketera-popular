@@ -24,7 +24,7 @@ def _safe(value):
 
 
 def serialize_report(report):
-    """Keep row and summary amounts exactly equal to report JSON minor units."""
+    """Keep row and summary amounts exactly equal to report JSON decimal amounts."""
     output = StringIO(newline="")
     writer = csv.DictWriter(output, fieldnames=HEADERS, extrasaction="ignore")
     writer.writeheader()

@@ -22,7 +22,7 @@ class MobileDoorAuthTests(TestCase):
         event = Event.objects.create(venue=venue, title="Concierto", description="En vivo")
         self.performance = Performance.objects.create(
             event=event, starts_at=timezone.now() + timedelta(days=1),
-            capacity=20, base_price=10000,
+            capacity=20, base_price="100.00",
         )
         DoorAssignment.objects.create(user=self.worker, performance=self.performance,
                                       granted_by=self.manager, granted_at=timezone.now())

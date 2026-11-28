@@ -1,8 +1,9 @@
+import { money } from "@/lib/money";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Alert } from "@/components/ui/alert";
 import { publicApiGet } from "@/lib/api";
-import { money, offerLabel, type PublicEvent } from "@/lib/public-offers";
+import { offerLabel, type PublicEvent } from "@/lib/public-offers";
 import { performanceDate } from "../../../../../public-format";
 
 export default async function PublicPerformancePage({ params }: { params: Promise<{ id: string; eventId: string; performanceId: string }> }) {

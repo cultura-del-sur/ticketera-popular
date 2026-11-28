@@ -26,7 +26,7 @@ class PaperAttendanceTests(TestCase):
         access_services.grant_venue_admin(actor=self.platform, user=self.manager, venue=self.venue)
         self.event = Event.objects.create(venue=self.venue, title="Concierto", description="En vivo")
         self.performance = Performance.objects.create(
-            event=self.event, starts_at=timezone.now() + timedelta(days=1), capacity=20, base_price=10000,
+            event=self.event, starts_at=timezone.now() + timedelta(days=1), capacity=20, base_price="100.00",
         )
         self.now = timezone.now()
         DoorControl.objects.create(performance=self.performance, mode=DoorControl.Mode.PAPER,
@@ -36,9 +36,9 @@ class PaperAttendanceTests(TestCase):
         self.order = Order.objects.create(
             performance=self.performance, stage_id_snapshot=uuid.uuid4(), idempotency_key=uuid.uuid4(),
             request_fingerprint="x" * 64, buyer_name="Ana", buyer_email="ana@example.com",
-            status=Order.Status.ISSUED, quantity=2, currency="ARS", unit_original_price=10000,
-            original_price=20000, service_fee=0, total=20000,
-            fee_kind="fixed", fee_value=0, payment_required=True,
+            status=Order.Status.ISSUED, quantity=2, currency="ARS", unit_original_price="100.00",
+            original_price="200.00", service_fee="0.00", total="200.00",
+            fee_kind="fixed", fee_value="0.00", payment_required=True,
             expires_at=self.now + timedelta(minutes=15), issued_at=self.now,
         )
         self.tickets = [Ticket.objects.create(order=self.order, position=index,

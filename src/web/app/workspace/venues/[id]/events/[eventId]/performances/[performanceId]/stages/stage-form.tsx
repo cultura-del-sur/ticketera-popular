@@ -1,16 +1,17 @@
 "use client";
 
+import { moneyInput, parseMoneyInput } from "@/lib/money";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { saveStages, type StageInput, type StageResponse } from "./actions";
 
-const empty: StageInput = { opens_at_local: "", price: 0, allocation: 1 };
+const empty: StageInput = { opens_at_local: "", price: "", allocation: 1 };
 
 export function StageForm({ venueId, eventId, performanceId, timezone, capacity, initial }: { venueId: string; eventId: string; performanceId: string; timezone: string; capacity: number; initial: StageResponse }) {
   const router = useRouter();
-  const [stages, setStages] = useState<StageInput[]>(initial.stages.map(({ opens_at_local, price, allocation }) => ({ opens_at_local, price, allocation })));
+  const [stages, setStages] = useState<StageInput[]>(initial.stages.map(({ opens_at_local, price, allocation }) => ({ opens_at_local, price: moneyInput(price), allocation })));
   const [fields, setFields] = useState<Record<string, string>>({});
   const [message, setMessage] = useState("");
   const [saving, setSaving] = useState(false);
@@ -23,7 +24,7 @@ export function StageForm({ venueId, eventId, performanceId, timezone, capacity,
 
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault(); setSaving(true); setMessage(""); setFields({});
-    const result = await saveStages(venueId, eventId, performanceId, stages);
+    const result = await saveStages(venueId, eventId, performanceId, stages.map((stage) => ({ ...stage, price: parseMoneyInput(stage.price) ?? "" })));
     setSaving(false);
     if (!result.ok) { setMessage(result.message); setFields(result.fields ?? {}); return; }
     setAvailability(result.data.availability);
@@ -40,7 +41,7 @@ export function StageForm({ venueId, eventId, performanceId, timezone, capacity,
       {fields.stages && <p className="text-sm text-destructive">{fields.stages}</p>}
       {stages.map((stage, index) => <fieldset key={index}><legend>Etapa {index + 1}</legend><div className="stage-field-grid">
         <label>Fecha y hora de apertura<input type="datetime-local" required value={stage.opens_at_local} onChange={(e) => update(index, "opens_at_local", e.target.value)} aria-invalid={Boolean(fields[`stages.${index}.opens_at_local`])} />{fields[`stages.${index}.opens_at_local`] && <span className="block text-sm text-destructive">{fields[`stages.${index}.opens_at_local`]}</span>}</label>
-        <label>Precio por entrada<input type="number" min="1" step="1" required value={stage.price} onChange={(e) => update(index, "price", Number(e.target.value))} /><span className="performance-field-hint">Centavos de ARS</span>{fields[`stages.${index}.price`] && <span className="block text-sm text-destructive">{fields[`stages.${index}.price`]}</span>}</label>
+        <label>Precio por entrada<input inputMode="decimal" required value={stage.price} onChange={(e) => update(index, "price", e.target.value)} /><span className="performance-field-hint">ARS</span>{fields[`stages.${index}.price`] && <span className="block text-sm text-destructive">{fields[`stages.${index}.price`]}</span>}</label>
         <label>Entradas asignadas<input type="number" min="1" step="1" required value={stage.allocation} onChange={(e) => update(index, "allocation", Number(e.target.value))} />{fields[`stages.${index}.allocation`] && <span className="block text-sm text-destructive">{fields[`stages.${index}.allocation`]}</span>}</label>
         </div><Button type="button" variant="outline" onClick={() => setStages(stages.filter((_, i) => i !== index))}>Quitar etapa {index + 1}</Button>
       </fieldset>)}

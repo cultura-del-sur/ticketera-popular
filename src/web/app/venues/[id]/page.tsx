@@ -1,9 +1,10 @@
+import { money } from "@/lib/money";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Alert } from "@/components/ui/alert";
 import { PublicArtwork } from "@/components/public-artwork";
 import { publicApiGet } from "@/lib/api";
-import { money, offerLabel, type PublicEvent } from "@/lib/public-offers";
+import { offerLabel, type PublicEvent } from "@/lib/public-offers";
 import { performanceDate } from "../public-format";
 
 type PublicVenue = { venue: { id: string; slug: string; name: string; timezone: string }; events: PublicEvent[] };

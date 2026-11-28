@@ -5,6 +5,9 @@ from access import services as access_services
 
 from . import services
 
+from pricing.money import money_string, rate_or_money
+
+
 
 def event_data(event):
     from .publication import event_publication
@@ -19,8 +22,8 @@ def event_data(event):
         "status": publication_status["state"],
         "publication_status": publication_status,
         "fee_kind": event.fee_kind,
-        "fee_value": event.fee_value,
-        "default_price": event.default_price,
+        "fee_value": rate_or_money(event.fee_kind, event.fee_value),
+        "default_price": money_string(event.default_price),
         "max_tickets_per_order": event.max_tickets_per_order,
         "artists": [{"name": artist.name, "email": artist.email} for artist in event.artists.all()],
         "images": [{"url": image.url, "alt": image.alt} for image in event.images.all()],

@@ -5,6 +5,7 @@ from datetime import datetime, timedelta
 from django.core.exceptions import ObjectDoesNotExist
 from django.utils import timezone
 
+from pricing.money import CENT, ZERO, money_string
 from catalog.models import Performance
 from catalog.services import get_event
 from checkout.models import Order, Ticket
@@ -26,17 +27,18 @@ class ReportIntegrityError(Exception):
 
 
 def _parts(amount, quantity):
-    quotient, remainder = divmod(amount, quantity)
-    return [quotient + (1 if index < remainder else 0) for index in range(quantity)]
+    cents_per_ticket, remainder = divmod(amount, quantity * CENT)
+    base = cents_per_ticket * CENT
+    return [base + CENT if index * CENT < remainder else base for index in range(quantity)]
 
 
 def _totals(rows):
     return {
         "tickets": len(rows),
-        "original_price": sum(row["original_price"] for row in rows),
-        "discount": sum(row["discount"] for row in rows),
-        "service_fee": sum(row["service_fee"] for row in rows),
-        "total": sum(row["total"] for row in rows),
+        "original_price": money_string(sum((row["original_price"] for row in rows), ZERO)),
+        "discount": money_string(sum((row["discount"] for row in rows), ZERO)),
+        "service_fee": money_string(sum((row["service_fee"] for row in rows), ZERO)),
+        "total": money_string(sum((row["total"] for row in rows), ZERO)),
     }
 
 
@@ -171,7 +173,7 @@ def _report(event, *, performance_id=None, channel=None, now=None):
         adjustment_scope = adjustment_scope.none()
     adjustments = [{
         "order_id": str(item.attempt.order_id), "kind": item.kind,
-        "amount": item.amount, "currency": item.currency,
+        "amount": money_string(item.amount), "currency": item.currency,
         "provider_status": item.provider_status or None,
         "observed_at": item.observed_at.isoformat(),
     } for item in adjustment_scope.select_related("attempt").order_by("observed_at", "id")]
@@ -191,13 +193,17 @@ def _report(event, *, performance_id=None, channel=None, now=None):
         "performance_totals": [{"performance_id": str(performance.id),
                                 **_totals([row for row in rows if row["performance_id"] == str(performance.id)])}
                                for performance in performances],
-        "rows": selected,
+        "rows": [
+            {**row, **{field: money_string(row[field])
+                       for field in ("original_price", "discount", "service_fee", "total")}}
+            for row in selected
+        ],
         "attendance": attendance,
         "payment_adjustments": adjustments,
         "payment_exceptions": [{
             "order_id": str(case.order_id), "performance_id": str(case.order.performance_id),
             "reason": case.reason, "quantity": case.order.quantity,
-            "total": case.order.total,
+            "total": money_string(case.order.total),
             "created_at": case.created_at.isoformat(),
             "resolved_at": case.resolved_at.isoformat() if case.resolved_at else None,
         } for case in selected_exceptions],

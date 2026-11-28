@@ -7,6 +7,7 @@ import uuid
 from django.db import IntegrityError, transaction
 
 from access import services as access_services
+from pricing.money import parse_ars
 from catalog.services import get_event
 
 from .models import Coupon
@@ -81,8 +82,15 @@ def _validated(data, *, current):
     if kind not in Coupon.Kind.values:
         errors["kind"] = "Elegí porcentaje o importe fijo."
     value = data.get("value", current.value if current else None)
-    if type(value) is not int or value <= 0 or (kind == Coupon.Kind.PERCENT and value > 10000):
-        errors["value"] = "Ingresá un entero positivo; el porcentaje máximo es 100%."
+    if kind == Coupon.Kind.PERCENT:
+        if "value" not in data and current and current.kind == kind:
+            value = int(value)
+        if type(value) is not int or not 0 < value <= 10000:
+            errors["value"] = "Ingresá un entero entre 1 y 10000."
+    else:
+        value = parse_ars(value)
+        if value is None or value <= 0:
+            errors["value"] = "Ingresá un importe positivo en ARS."
     maximum = data.get("max_ticket_uses", current.max_ticket_uses if current else None)
     used = current.reserved_uses + current.redeemed_uses if current else 0
     if type(maximum) is not int or maximum <= 0 or maximum < used:
@@ -91,8 +99,8 @@ def _validated(data, *, current):
     if type(active) is not bool:
         errors["is_active"] = "Elegí un estado válido."
     if current and used:
-        for field in ("kind", "value"):
-            if field in data and data[field] != getattr(current, field):
+        for field, proposed in (("kind", kind), ("value", value)):
+            if field in data and proposed != getattr(current, field):
                 errors[field] = "Los términos de un cupón con usos comprometidos no se pueden cambiar."
     if current and used and "code" in data and code != current.code:
         errors["code"] = "El código de un cupón con usos comprometidos no se puede cambiar."

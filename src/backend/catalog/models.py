@@ -96,6 +96,6 @@ class SalesStage(models.Model):
         constraints = [
             models.UniqueConstraint(fields=["performance", "position"], name="stage_unique_position"),
             models.UniqueConstraint(fields=["performance", "opens_at"], name="stage_unique_opening"),
-            models.CheckConstraint(condition=models.Q(price_minor__gt=0), name="stage_positive_price"),
+            models.CheckConstraint(condition=models.Q(price__gt=0), name="stage_positive_price"),
             models.CheckConstraint(condition=models.Q(allocation__gt=0), name="stage_positive_allocation"),
         ]

@@ -31,7 +31,7 @@ class CashSale(models.Model):
             models.UniqueConstraint(fields=["performance", "idempotency_key"],
                                     name="unique_cash_performance_idempotency"),
             models.CheckConstraint(condition=models.Q(quantity__gt=0), name="cash_sale_positive_quantity"),
-            models.CheckConstraint(condition=models.Q(collected_minor__gt=0), name="cash_sale_positive_collected"),
+            models.CheckConstraint(condition=models.Q(collected__gt=0), name="cash_sale_positive_collected"),
         ]
 
 
