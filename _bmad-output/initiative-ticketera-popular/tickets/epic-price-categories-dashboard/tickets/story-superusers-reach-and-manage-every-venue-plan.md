@@ -60,6 +60,13 @@ Oneshot: about 100 lines in four files; every venue-admin path already funnels t
   - `[medium]` `[patch]` No superuser test exercised a changed paper-door path — added `test_superuser_without_membership_records_attendance` in `door_access/test_paper_attendance.py` (REST, no membership, 201).
   - `[low]` `[patch]` The inactive-superuser case was checked only at service level on an unsaved object — the test now deactivates the superuser in the database and checks `/workspace/`, `/venues/<id>/` and `active-venue` return 403.
 
+### 2026-11-28 — PR #79 review (Codex, «Solicito cambios» on `edcddd5`)
+- verdicts: 1 finding — P2 1, all valid
+- findings:
+  - `[P2]` `[patch]` `venue_access_locked` returned the same result for a deactivated superuser and for an active one that lost `is_superuser`, so both fell through to the membership query; a deactivated account (superuser or venue admin) with a live membership could still finish a paper backfill or a pending-payment decision — fixed in `7fa55c5`: the user row is always locked by PK (`FOR NO KEY UPDATE`) and its persisted state decides: inactive → denied, superuser → allowed, otherwise a live membership is required. Regression tests: `SuperuserReachTests.test_locked_recheck_denies_a_deactivated_account_despite_a_live_membership` (stale in-memory user, deactivation and loss of `is_superuser`) and three PostgreSQL race tests in `door_access/test_postgres_paper_attendance.py` that hold the account `UPDATE` open while a backfill runs (venue admin deactivated, superuser with membership deactivated, superuser demoted). The two deactivation race tests and the service test fail without the fix.
+- also merged `origin/feat/ticketera-popular-mvp` (merge commit, no rebase).
+- verification (PostgreSQL 18.6): full backend suite 211 tests OK (207 plus 4 new, race suites included, none skipped); `makemigrations --check --dry-run` no changes; `npm run typecheck` OK; `npm run build` OK.
+
 ## Auto Run Result
 
 - **Summary:** an active superuser reaches every venue as its administrator without a membership: workspace and venue lists show all venues, any venue can be selected, and every venue-scoped read and write (events, publication, performances, payments, deliveries, reports, paper door) works through the existing `selected_venue` scope. Artists, door staff, plain staff accounts and venue admins keep their scope.
