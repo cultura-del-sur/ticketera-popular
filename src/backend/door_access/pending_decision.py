@@ -8,8 +8,7 @@ from django.db import transaction
 from django.db.models import Sum
 from django.utils import timezone
 
-from access.models import VenueMembership
-from access.services import AccessDenied
+from access.services import AccessDenied, venue_access_locked
 from catalog.models import Performance
 from checkout.models import Order
 from payments.models import PaymentAttempt
@@ -132,9 +131,7 @@ def record_decision(*, actor, venue_id, event_id, performance_id, active_venue_i
     with transaction.atomic():
         performance = Performance.objects.select_for_update().get(pk=scoped.pk)
         # Serialize a concurrent venue-access revocation with this decision.
-        if not VenueMembership.objects.select_for_update().filter(
-            user=actor, venue_id=venue_id, revoked_at__isnull=True,
-        ).exists():
+        if not venue_access_locked(user=actor, venue_id=venue_id):
             raise AccessDenied("No tenés acceso a esta función.")
         control = DoorControl.objects.select_for_update().get(performance=performance)
         if control.mode != DoorControl.Mode.PAPER or control.locked_at is None:
