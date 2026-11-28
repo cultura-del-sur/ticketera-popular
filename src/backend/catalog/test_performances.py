@@ -10,7 +10,7 @@ from . import performances, services
 from .models import Performance
 
 
-class PerformanceManagementTests(TestCase):
+class PerformanceTestBase(TestCase):
     def setUp(self):
         users = get_user_model()
         self.platform = users.objects.create_superuser("platform2", "platform2@example.com", "safe-pass-123")
@@ -43,6 +43,8 @@ class PerformanceManagementTests(TestCase):
     def patch(self, url, body):
         return self.client.patch(url, data=json.dumps(body), content_type="application/json")
 
+
+class PerformanceManagementTests(PerformanceTestBase):
     def test_prefill_is_snapshotted_and_venue_local_time_is_explicit(self):
         response = self.post(self.list_url, {"starts_at_local": "2026-12-05T21:30", "capacity": 100})
         self.assertEqual(response.status_code, 201)
@@ -124,3 +126,78 @@ class PerformanceManagementTests(TestCase):
             self.assertEqual(response.status_code, 400)
             self.assertIn("starts_at_local", response.json()["fields"])
         self.assertFalse(Performance.objects.exists())
+
+
+class PerformanceEditTests(PerformanceTestBase):
+    """Story 6.1: editing a performance saves, or names the failing field."""
+
+    def setUp(self):
+        super().setUp()
+        self.performance = performances.save_performance(
+            actor=self.manager, venue_id=self.venue.id, active_venue_id=self.venue.id, event_id=self.event.id,
+            data={"starts_at_local": "2026-12-20T21:00", "capacity": 80, "base_price_minor": 500000},
+        )
+        self.sibling = performances.save_performance(
+            actor=self.manager, venue_id=self.venue.id, active_venue_id=self.venue.id, event_id=self.event.id,
+            data={"starts_at_local": "2026-12-21T21:00", "capacity": 40, "base_price_minor": 300000},
+        )
+        self.url = f"{self.list_url}{self.performance.id}/"
+
+    def editable(self, **changes):
+        body = {key: self.client.get(self.url).json()[key] for key in ("starts_at_local", "capacity", "base_price_minor")}
+        body.update(changes)
+        return body
+
+    def test_echoing_the_read_body_names_every_read_only_key(self):
+        read = self.client.get(self.url).json()
+        response = self.patch(self.url, {**read, "capacity": 90})
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(
+            set(response.json()["fields"]),
+            {"id", "event_id", "starts_at", "status", "venue_timezone", "publication_status"},
+        )
+        self.performance.refresh_from_db()
+        self.assertEqual(self.performance.capacity, 80)
+
+    def test_the_editable_body_saves_each_change_alone_and_together(self):
+        before = self.client.get(self.url).json()["publication_status"]
+        sibling = (self.sibling.starts_at, self.sibling.capacity, self.sibling.base_price_minor)
+        for changes, expected in (
+            ({"capacity": 90}, {"capacity": 90}),
+            ({"base_price_minor": 650000}, {"base_price_minor": 650000}),
+            ({"starts_at_local": "2026-12-22T20:30"}, {"starts_at_local": "2026-12-22T20:30"}),
+            (
+                {"starts_at_local": "2026-12-23T22:00", "capacity": 120, "base_price_minor": 700000},
+                {"starts_at_local": "2026-12-23T22:00", "capacity": 120, "base_price_minor": 700000},
+            ),
+        ):
+            with self.subTest(changes=changes):
+                response = self.patch(self.url, self.editable(**changes))
+                self.assertEqual(response.status_code, 200, response.content)
+                reloaded = self.client.get(self.url).json()
+                for key, value in expected.items():
+                    self.assertEqual(reloaded[key], value)
+                self.assertEqual(reloaded["publication_status"], before)
+        self.sibling.refresh_from_db()
+        self.assertEqual((self.sibling.starts_at, self.sibling.capacity, self.sibling.base_price_minor), sibling)
+
+    def test_each_invalid_edit_is_a_field_error_and_saves_nothing(self):
+        saved = self.client.get(self.url).json()
+        for field, value in (
+            ("capacity", 0),
+            ("capacity", 3),  # below the event's per-order maximum of 4
+            ("capacity", "90"),
+            ("base_price_minor", 0),
+            ("base_price_minor", -100),
+            ("starts_at_local", ""),
+            ("starts_at_local", "2026-12-20 21:00"),
+            ("starts_at_local", "2026-02-30T21:00"),
+        ):
+            with self.subTest(field=field, value=value):
+                response = self.patch(self.url, self.editable(**{field: value}))
+                self.assertEqual(response.status_code, 400)
+                self.assertEqual(set(response.json()["fields"]), {field})
+                self.assertTrue(response.json()["fields"][field])
+                reloaded = self.client.get(self.url).json()
+                for key in ("starts_at_local", "capacity", "base_price_minor"):
+                    self.assertEqual(reloaded[key], saved[key])

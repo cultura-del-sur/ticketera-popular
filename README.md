@@ -23,7 +23,7 @@ La cuenta de Mercado Pago, el servicio de correo y el staging real todavía no e
 ## Comprobaciones
 
 - Backend: desde `src/backend/`, `DJANGO_DEBUG=1 uv run python manage.py test` con PostgreSQL local configurado.
-- Web: desde `src/web/`, `npm run typecheck` y `npm run build`.
+- Web: desde `src/web/`, `npm test`, `npm run typecheck` y `npm run build`.
 - Móvil: desde `src/mobile/`, `npm run typecheck` y `npm test`.
 
 Para configuración de despliegue, consultar [operaciones](docs/deployment-operations.md). Para el ensayo previo al primer evento, consultar [preparación del evento](docs/first-event-readiness.md). La implementación anterior está conservada en la rama `archive/development-pre-rebuild-2026-11-09`; ver [guía del legado](docs/legacy-reference.md).

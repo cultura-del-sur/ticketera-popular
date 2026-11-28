@@ -4,11 +4,12 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { savePerformance, type Performance, type PerformanceInput } from "./actions";
+import { savePerformance, type Performance } from "./actions";
+import { performanceInput, type PerformanceInput } from "./performance-payload";
 
 export function PerformanceForm({ venueId, eventId, timezone, defaultPrice, minimumCapacity = 1, initial }: { venueId: string; eventId: string; timezone: string; defaultPrice: number | null; minimumCapacity?: number; initial?: Performance }) {
   const router = useRouter();
-  const [value, setValue] = useState<PerformanceInput>(initial ?? { starts_at_local: "", capacity: Math.max(50, minimumCapacity), base_price_minor: defaultPrice ?? 0 });
+  const [value, setValue] = useState<PerformanceInput>(initial ? performanceInput(initial) : { starts_at_local: "", capacity: Math.max(50, minimumCapacity), base_price_minor: defaultPrice ?? 0 });
   const [fields, setFields] = useState<Record<string, string>>({});
   const [message, setMessage] = useState("");
   const [saving, setSaving] = useState(false);
