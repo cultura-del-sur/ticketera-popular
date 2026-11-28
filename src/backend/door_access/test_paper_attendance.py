@@ -117,6 +117,15 @@ class PaperAttendanceTests(TestCase):
         self.assertEqual(self.client.get(wrong).status_code, 403)
         self.assertEqual(PaperAdmission.objects.count(), 0)
 
+    def test_superuser_without_membership_records_attendance(self):
+        self.client.force_login(self.platform)
+        session = self.client.session
+        session["active_venue_id"] = str(self.venue.id)
+        session.save()
+        self.assertEqual(self.client.get(self.base).status_code, 200)
+        self.assertEqual(self.post(self.body()).status_code, 201)
+        self.assertEqual(PaperAdmission.objects.count(), 1)
+
     def test_paper_mode_required_and_failure_rolls_back_for_retry(self):
         body = self.body()
         control = DoorControl.objects.get(performance=self.performance)

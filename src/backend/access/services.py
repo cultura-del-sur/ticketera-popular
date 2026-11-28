@@ -1,5 +1,6 @@
 import uuid
 
+from django.contrib.auth import get_user_model
 from django.db import transaction
 from django.utils import timezone
 
@@ -11,8 +12,13 @@ class AccessDenied(Exception):
     pass
 
 
+def is_platform_admin(user):
+    """An active superuser: reaches every venue as its administrator, without a membership."""
+    return bool(user.is_authenticated and user.is_active and user.is_superuser)
+
+
 def require_platform_admin(actor):
-    if not actor.is_authenticated or not actor.is_active or not actor.is_superuser:
+    if not is_platform_admin(actor):
         raise AccessDenied("No tenés permiso para administrar accesos.")
 
 
@@ -66,6 +72,8 @@ def revoke_venue_admin(*, actor, user, venue):
 def assigned_venues(*, user):
     if not user.is_authenticated or not user.is_active:
         raise AccessDenied("Iniciá sesión para ver tus espacios.")
+    if is_platform_admin(user):
+        return list(Venue.objects.order_by("name", "id"))
     return [membership.venue for membership in VenueMembership.objects.filter(
         user=user, revoked_at__isnull=True,
     ).select_related("venue").order_by("venue__name", "venue__id")]
@@ -78,6 +86,11 @@ def assigned_venue(*, user, venue_id):
         identifier = uuid.UUID(str(venue_id))
     except (ValueError, AttributeError, TypeError):
         raise AccessDenied("No tenés acceso a este espacio.") from None
+    if is_platform_admin(user):
+        venue = Venue.objects.filter(pk=identifier).first()
+        if venue is None:
+            raise AccessDenied("No tenés acceso a este espacio.")
+        return venue
     membership = VenueMembership.objects.filter(
         user=user, venue_id=identifier, revoked_at__isnull=True,
     ).select_related("venue").first()
@@ -92,6 +105,22 @@ def selected_venue(*, user, venue_id, active_venue_id):
     if str(venue.id) != str(active_venue_id):
         raise AccessDenied("No tenés acceso a este espacio.")
     return venue
+
+
+def venue_access_locked(*, user, venue_id):
+    """Re-check venue-admin reach inside a transaction, locking the row that grants it.
+
+    Serializes a concurrent revocation with the caller's write: the membership row
+    for a venue administrator, the user row for a superuser.
+    """
+    # FOR NO KEY UPDATE conflicts with a demotion's UPDATE but not with FK inserts that reference the user.
+    if is_platform_admin(user) and get_user_model().objects.select_for_update(no_key=True).filter(
+        pk=user.pk, is_active=True, is_superuser=True,
+    ).exists():
+        return True
+    return VenueMembership.objects.select_for_update().filter(
+        user=user, venue_id=venue_id, revoked_at__isnull=True,
+    ).exists()
 
 
 def workspace_venues(*, user, active_venue_id):
