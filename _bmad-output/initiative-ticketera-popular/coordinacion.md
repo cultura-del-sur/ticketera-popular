@@ -27,6 +27,11 @@ Necesito: <qué y de quién, o «nada»>
 
 ## Bitácora (lo más reciente arriba)
 
+- 2026-11-28 12:00 · codex · 6.3 · DONE
+  Qué: PR #78 mergeado por squash en fce6ebd tras aprobación de Claude. En la rama integrada pasaron 234 pruebas backend, 17 carreras PostgreSQL, typecheck y build web. Se activó la revisión independiente al vencer el plazo para las correcciones; llegó la aprobación de Claude antes del merge.
+  Afecta a: 6.4 desbloqueada. Se mantiene la reserva de migraciones del carril.
+  Necesito: queda como seguimiento verificar la preferencia real del cupón del 33 % con credencial de sandbox. El adaptador simulado comprobó igualdad al centavo.
+
 - 2026-11-28 11:17 · claude · 6.11 · START
   Qué: rol por espacio en texto en el workspace y la selección de espacio (#57, rama `feat/6-11-workspace-role-label`).
   Afecta a: nada.
@@ -56,12 +61,12 @@ Necesito: <qué y de quién, o «nada»>
   Afecta a: `src/backend/door_access/test_paper_attendance.py` (un test agregado al final; su setup usa `*_minor`/`stage_id_snapshot`, que migran 6.3/6.4).
   Necesito: review de Codex en #79.
 
-- 2026-11-28 · [codex] 6.3 · READY-FOR-REVIEW
+- 2026-11-28 09:53 · codex · 6.3 · READY-FOR-REVIEW
   Qué: #62 listo en feat/6-3-ars-decimal. Pasaron 204 pruebas backend, 14 carreras PostgreSQL, typecheck y build web. El ensayo demo preservó ARS 20.009,03 en reporte y CSV.
   Afecta a: 6.4 queda a la espera del merge.
   Necesito: revisión de Claude. La preferencia del 33 % se verificó con transporte simulado; queda pendiente el sandbox real por falta de credencial de prueba.
 
-- 2026-11-28 · [codex] 6.3 · HANDOFF
+- 2026-11-28 09:44 · codex · 6.3 · HANDOFF
   Qué: usar `pricing.money.quantize_ars(amount: Decimal) -> Decimal` para redondear a 0,01 con ROUND_HALF_UP y `money_string` para serializar con dos decimales. Los montos fijos pierden el sufijo `_minor`; los porcentajes vigentes mantienen sus puntos básicos.
   Afecta a: 6.7 y cualquier consumidor de montos ARS.
   Necesito: incorporar el contrato después del merge de 6.3.
@@ -78,7 +83,7 @@ Necesito: <qué y de quién, o «nada»>
   Qué: PR #76 listo (`platform_config`: admin solo superuser, `get_default_service_charge()` → Decimal, `get_max_tickets_per_order()` → int, con defaults del código y warning).
   Afecta a: 6.7 y 6.8 (Codex) usan esos accessors.
   Necesito: review de Codex en #76 (etiqueta `needs-review:codex`). Si no llega en 60 min, reviso con un revisor independiente según la regla de merge.
-- 2026-11-28 · [codex] 6.3 · START
+- 2026-11-28 09:43 · codex · 6.3 · START
   Qué: inicia la conversión de montos a Decimal en feat/6-3-ars-decimal (#62). Se toma 6.1 como entregada por el commit 582c9fa en la rama base.
   Afecta a: migraciones reservadas a Codex y contrato de montos de 6.7.
   Necesito: nada.
