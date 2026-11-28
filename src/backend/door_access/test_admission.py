@@ -21,9 +21,9 @@ def issued_order(performance, *, buyer_name="Javi", status=Order.Status.ISSUED,
         performance=performance, stage_id_snapshot=uuid.uuid4(),
         idempotency_key=uuid.uuid4(), request_fingerprint="x" * 64,
         buyer_name=buyer_name, buyer_email="javi@example.com", status=status,
-        quantity=2, currency="ARS", unit_original_price_minor=10000,
-        original_price_minor=20000, service_fee_minor=0, total_minor=20000,
-        fee_kind="fixed", fee_value=0, payment_required=True,
+        quantity=2, currency="ARS", unit_original_price="100.00",
+        original_price="200.00", service_fee="0.00", total="200.00",
+        fee_kind="fixed", fee_value="0.00", payment_required=True,
         expires_at=now + timedelta(minutes=15), issued_at=now if status == Order.Status.ISSUED else None,
     )
     ticket = Ticket.objects.create(
@@ -43,11 +43,11 @@ class AdmissionTests(TestCase):
         event = Event.objects.create(venue=venue, title="Concierto", description="En vivo")
         self.performance = Performance.objects.create(
             event=event, starts_at=timezone.now() + timedelta(days=1), capacity=20,
-            base_price_minor=10000,
+            base_price="100.00",
         )
         self.other = Performance.objects.create(
             event=event, starts_at=timezone.now() + timedelta(days=2), capacity=20,
-            base_price_minor=10000,
+            base_price="100.00",
         )
         DoorAssignment.objects.create(
             user=self.worker, performance=self.performance,

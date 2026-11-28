@@ -7,9 +7,9 @@ from io import StringIO
 HEADERS = [
     "tipo_fila", "evento_id", "funcion_id", "fecha_funcion", "fecha_venta", "fecha_carga",
     "canal", "procedencia", "entrada_id", "pedido_id", "nombre_comprador", "email_comprador",
-    "cantidad_entradas", "precio_original_centavos", "descuento_centavos",
-    "tarifa_servicio_centavos", "total_centavos", "estado_pago", "tipo_ajuste",
-    "importe_ajuste_centavos", "moneda_ajuste", "estado_ajuste", "fecha_ajuste",
+    "cantidad_entradas", "precio_original_ars", "descuento_ars",
+    "tarifa_servicio_ars", "total_ars", "estado_pago", "tipo_ajuste",
+    "importe_ajuste_ars", "moneda_ajuste", "estado_ajuste", "fecha_ajuste",
     "motivo_excepcion", "estado_excepcion", "generado_en", "estado_actualizacion",
     "tipo_asistencia", "fecha_ingreso", "fecha_registro_asistencia",
 ]
@@ -24,7 +24,7 @@ def _safe(value):
 
 
 def serialize_report(report):
-    """Keep row and summary amounts exactly equal to report JSON minor units."""
+    """Keep row and summary amounts exactly equal to report JSON decimal amounts."""
     output = StringIO(newline="")
     writer = csv.DictWriter(output, fieldnames=HEADERS, extrasaction="ignore")
     writer.writeheader()
@@ -46,10 +46,10 @@ def serialize_report(report):
               entrada_id=row["ticket_id"], pedido_id=row["order_id"],
               nombre_comprador=row["buyer_name"], email_comprador=row["buyer_email"],
               cantidad_entradas=1,
-              precio_original_centavos=row["original_price_minor"],
-              descuento_centavos=row["discount_minor"],
-              tarifa_servicio_centavos=row["service_fee_minor"],
-              total_centavos=row["total_minor"], estado_pago=row["payment_outcome"])
+              precio_original_ars=row["original_price"],
+              descuento_ars=row["discount"],
+              tarifa_servicio_ars=row["service_fee"],
+              total_ars=row["total"], estado_pago=row["payment_outcome"])
 
     for item in report.get("attendance", []):
         write("asistencia", funcion_id=item["performance_id"],
@@ -61,10 +61,10 @@ def serialize_report(report):
     def total(kind, values, performance_id=None):
         write(kind, funcion_id=performance_id, fecha_funcion=dates.get(performance_id),
               cantidad_entradas=values["tickets"],
-              precio_original_centavos=values["original_price_minor"],
-              descuento_centavos=values["discount_minor"],
-              tarifa_servicio_centavos=values["service_fee_minor"],
-              total_centavos=values["total_minor"])
+              precio_original_ars=values["original_price"],
+              descuento_ars=values["discount"],
+              tarifa_servicio_ars=values["service_fee"],
+              total_ars=values["total"])
 
     total("total_filtrado", report["filtered_totals"])
     total("total_evento", report["event_totals"])
@@ -73,14 +73,14 @@ def serialize_report(report):
 
     for adjustment in report["payment_adjustments"]:
         write("ajuste", pedido_id=adjustment["order_id"], tipo_ajuste=adjustment["kind"],
-              importe_ajuste_centavos=adjustment["amount_minor"],
+              importe_ajuste_ars=adjustment["amount"],
               moneda_ajuste=adjustment["currency"], estado_ajuste=adjustment["provider_status"],
               fecha_ajuste=adjustment["observed_at"])
     for exception in report["payment_exceptions"]:
         write("pago_sin_entrada", pedido_id=exception["order_id"],
               funcion_id=exception["performance_id"],
               fecha_funcion=dates.get(exception["performance_id"]),
-              cantidad_entradas=exception["quantity"], total_centavos=exception["total_minor"],
+              cantidad_entradas=exception["quantity"], total_ars=exception["total"],
               motivo_excepcion=exception["reason"],
               estado_excepcion="resuelto" if exception["resolved_at"] else "pendiente")
     for unavailable in report["unavailable_channels"]:

@@ -5,13 +5,13 @@ import hmac
 import os
 import re
 import uuid
-from decimal import Decimal, InvalidOperation
 
 from django.db import transaction
 from django.utils import timezone
 
 from access import services as access_services
 from catalog import publication, stages
+from pricing.money import ZERO, money_string, parse_ars
 from catalog.models import Performance, SalesStage
 from checkout.issuance import issue_tickets_locked
 from checkout.models import Order
@@ -23,14 +23,11 @@ from .provider import ProviderError
 from .services import PaymentError, _fingerprint, get_provider
 
 
-def _minor(value):
-    try:
-        amount = Decimal(str(value))
-    except (InvalidOperation, TypeError, ValueError):
-        raise PaymentError("provider_mismatch", "La orden del proveedor no coincide con el pedido.") from None
-    if not amount.is_finite() or amount < 0 or amount.as_tuple().exponent < -2:
+def _provider_amount(value):
+    amount = parse_ars(value)
+    if amount is None:
         raise PaymentError("provider_mismatch", "La orden del proveedor no coincide con el pedido.")
-    return int(amount * 100)
+    return amount
 
 
 def _validated_observation(attempt, result):
@@ -42,7 +39,7 @@ def _validated_observation(attempt, result):
         result.get("currency") != order.currency,
         result.get("type") != "online",
         result.get("processing_mode") != "manual",
-    ]) or _minor(result.get("total_amount")) != order.total_minor:
+    ]) or _provider_amount(result.get("total_amount")) != order.total:
         raise PaymentError("provider_mismatch", "La orden del proveedor no coincide con el pedido.")
     status, detail = result.get("status"), result.get("status_detail")
     if not isinstance(status, str) or not isinstance(detail, str) or len(status) > 40 or len(detail) > 80:
@@ -56,10 +53,10 @@ def _validated_observation(attempt, result):
     else:
         raise PaymentError("provider_unknown_status", "El estado del proveedor requiere revisión.")
     paid_value = result.get("total_paid_amount")
-    paid = _minor(paid_value) if paid_value is not None else 0
+    paid = _provider_amount(paid_value) if paid_value is not None else ZERO
     if outcome == PaymentAttempt.Outcome.APPROVED and paid_value is None:
         raise PaymentError("provider_mismatch", "Falta el importe acreditado del proveedor.")
-    if outcome == PaymentAttempt.Outcome.APPROVED and paid != order.total_minor:
+    if outcome == PaymentAttempt.Outcome.APPROVED and paid != order.total:
         raise PaymentError("provider_mismatch", "El importe acreditado no coincide con el pedido.")
     deduction = result.get("marketplace_fee")
     payments = result.get("transactions", {}).get("payments", []) if isinstance(result.get("transactions", {}), dict) else []
@@ -68,7 +65,7 @@ def _validated_observation(attempt, result):
         candidate = payments[0].get("id")
         if candidate is not None:
             payment_id = str(candidate)[:128]
-    return outcome, status, detail, paid, _minor(deduction) if deduction is not None else None, payment_id
+    return outcome, status, detail, paid, _provider_amount(deduction) if deduction is not None else None, payment_id
 
 
 def reconcile_attempt(*, attempt_id, provider=None):
@@ -102,12 +99,12 @@ def reconcile_attempt(*, attempt_id, provider=None):
         attempt.provider_status = status
         attempt.provider_status_detail = detail
         if outcome == PaymentAttempt.Outcome.APPROVED:
-            attempt.confirmed_amount_minor = paid
-        attempt.provider_marketplace_fee_minor = marketplace_fee
+            attempt.confirmed_amount = paid
+        attempt.provider_marketplace_fee = marketplace_fee
         if payment_id:
             attempt.provider_payment_id = payment_id
         attempt.checked_at = now
-        attempt.save(update_fields=["outcome", "provider_status", "provider_status_detail", "confirmed_amount_minor", "provider_marketplace_fee_minor", "provider_payment_id", "checked_at", "updated_at"])
+        attempt.save(update_fields=["outcome", "provider_status", "provider_status_detail", "confirmed_amount", "provider_marketplace_fee", "provider_payment_id", "checked_at", "updated_at"])
         if outcome == PaymentAttempt.Outcome.APPROVED and order.status == Order.Status.HELD and order.expires_at > now:
             issue_tickets_locked(order=order, now=now)
         elif outcome == PaymentAttempt.Outcome.APPROVED and order.status == Order.Status.EXPIRED:
@@ -181,7 +178,7 @@ def _import_adjustments(*, attempt, result, status, now):
             amount = resource.get("amount")
             ProviderAdjustment.objects.get_or_create(
                 attempt=attempt, kind=kind, provider_resource_id=resource_id,
-                defaults={"amount_minor": _minor(amount) if amount is not None else None,
+                defaults={"amount": _provider_amount(amount) if amount is not None else None,
                           "currency": attempt.currency,
                           "provider_status": str(resource.get("status") or "")[:40]},
             )
@@ -193,14 +190,14 @@ def _import_adjustments(*, attempt, result, status, now):
         ProviderAdjustment.objects.get_or_create(
             attempt=attempt, kind=ProviderAdjustment.Kind.REFUND,
             provider_resource_id=stable_id,
-            defaults={"amount_minor": None, "currency": attempt.currency,
+            defaults={"amount": None, "currency": attempt.currency,
                       "provider_status": status},
         )
     if status == "canceled":
         ProviderAdjustment.objects.get_or_create(
             attempt=attempt, kind=ProviderAdjustment.Kind.CANCELLATION,
             provider_resource_id=attempt.provider_order_id,
-            defaults={"amount_minor": None, "currency": attempt.currency,
+            defaults={"amount": None, "currency": attempt.currency,
                       "provider_status": status},
         )
 
@@ -233,7 +230,7 @@ def list_payment_exceptions(*, actor, venue_id, active_venue_id, order_id=None):
         {"id": str(case.id), "order_id": str(case.order_id), "reason": case.reason,
          "status": "unresolved", "created_at": case.created_at.isoformat(),
          "quantity": case.order.quantity, "performance_id": str(case.order.performance_id),
-         "buyer_email": case.order.buyer_email, "total_minor": case.order.total_minor,
+         "buyer_email": case.order.buyer_email, "total": money_string(case.order.total),
          "currency": case.order.currency}
         for case in cases
     ]}

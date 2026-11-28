@@ -3,9 +3,9 @@
 import { cookies } from "next/headers";
 import { apiBase } from "@/lib/api";
 
-export type StageInput = { opens_at_local: string; price_minor: number; allocation: number };
+export type StageInput = { opens_at_local: string; price: string; allocation: number };
 export type Stage = StageInput & { id: string; position: number; claimed_quantity: number; opens_at: string };
-export type Availability = { state: string; active_stage_id: string | null; price_minor: number | null; available_quantity: number; next_opens_at: string | null };
+export type Availability = { state: string; active_stage_id: string | null; price: string | null; available_quantity: number; next_opens_at: string | null };
 export type StageResponse = { stages: Stage[]; availability: Availability };
 export type StageResult = { ok: true; data: StageResponse } | { ok: false; message: string; fields?: Record<string, string> };
 

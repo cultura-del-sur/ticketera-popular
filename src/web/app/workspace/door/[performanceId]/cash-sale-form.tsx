@@ -1,19 +1,10 @@
 "use client";
 
+import { money, parseMoneyInput } from "@/lib/money";
 import { useEffect, useState, useTransition } from "react";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { recordCashSale, type SavedCashSale } from "./cash-sale-action";
-
-function amountMinor(raw: string): number | null {
-  const normalized = raw.trim().replace(",", ".");
-  if (!/^\d+(?:\.\d{1,2})?$/.test(normalized)) return null;
-  const [whole, fraction = ""] = normalized.split(".");
-  const minor = Number(whole) * 100 + Number(fraction.padEnd(2, "0"));
-  return Number.isSafeInteger(minor) && minor > 0 ? minor : null;
-}
-
-function money(minor: number) { return `ARS ${(minor / 100).toFixed(2)}`; }
 
 export function CashSaleForm({ performanceId, venueTimezone, recent }: { performanceId: string; venueTimezone: string; recent: SavedCashSale[] }) {
   const storageKey = `cash-sale-draft:${performanceId}`;
@@ -40,14 +31,14 @@ export function CashSaleForm({ performanceId, venueTimezone, recent }: { perform
   function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const parsedQuantity = Number(quantity);
-    const minor = amountMinor(amount);
-    if (!Number.isSafeInteger(parsedQuantity) || parsedQuantity <= 0 || minor === null) {
+    const collected = parseMoneyInput(amount);
+    if (!Number.isSafeInteger(parsedQuantity) || parsedQuantity <= 0 || collected === null || collected === "0.00") {
       setMessage("Ingresá una cantidad positiva y un importe válido en pesos y centavos."); return;
     }
     setMessage("");
     startTransition(async () => {
       const result = await recordCashSale(performanceId, {
-        idempotency_key: key, quantity: parsedQuantity, collected_minor: minor,
+        idempotency_key: key, quantity: parsedQuantity, collected,
       });
       if (!result.ok) {
         setUncertain(result.retryable);
@@ -71,7 +62,7 @@ export function CashSaleForm({ performanceId, venueTimezone, recent }: { perform
       {uncertain && <Alert>El resultado todavía no está confirmado. Conservamos los importes y la clave; reintentá este mismo guardado antes de iniciar otra venta.</Alert>}
       {message && <p role="status">{message}</p>}
     </form>
-    {saved && <Alert>Guardado: {saved.quantity} entrada{saved.quantity === 1 ? "" : "s"} ingresada{saved.quantity === 1 ? "" : "s"} · {money(saved.collected_minor)} · referencia {saved.id}. No se requiere QR.</Alert>}
-    {recent.length > 0 && <section className="space-y-2"><h3 className="font-semibold">Últimas ventas en efectivo de esta función</h3><ul className="space-y-2">{recent.map((sale) => <li key={sale.id} className="rounded-md border p-3"><p>{sale.quantity} entrada{sale.quantity === 1 ? "" : "s"} · {money(sale.collected_minor)}</p><p className="text-sm">Guardado: {new Date(sale.recorded_at).toLocaleString("es-AR", { timeZone: venueTimezone })} ({venueTimezone}) · referencia {sale.id}</p></li>)}</ul></section>}
+    {saved && <Alert>Guardado: {saved.quantity} entrada{saved.quantity === 1 ? "" : "s"} ingresada{saved.quantity === 1 ? "" : "s"} · {money(saved.collected)} · referencia {saved.id}. No se requiere QR.</Alert>}
+    {recent.length > 0 && <section className="space-y-2"><h3 className="font-semibold">Últimas ventas en efectivo de esta función</h3><ul className="space-y-2">{recent.map((sale) => <li key={sale.id} className="rounded-md border p-3"><p>{sale.quantity} entrada{sale.quantity === 1 ? "" : "s"} · {money(sale.collected)}</p><p className="text-sm">Guardado: {new Date(sale.recorded_at).toLocaleString("es-AR", { timeZone: venueTimezone })} ({venueTimezone}) · referencia {sale.id}</p></li>)}</ul></section>}
   </div>;
 }

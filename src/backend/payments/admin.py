@@ -39,10 +39,10 @@ class PaymentDestinationAdmin(admin.ModelAdmin):
 
 @admin.register(PaymentAttempt)
 class PaymentAttemptAdmin(admin.ModelAdmin):
-    list_display = ("order", "destination", "amount_minor", "status", "provider_order_id", "started_at")
+    list_display = ("order", "destination", "amount", "status", "provider_order_id", "started_at")
     readonly_fields = ("order", "destination", "provider_idempotency_key", "provider_order_id",
                        "credential_fingerprint",
-                       "amount_minor", "currency", "checkout_url", "status", "last_error_code",
+                       "amount", "currency", "checkout_url", "status", "last_error_code",
                        "started_at", "updated_at")
 
     def has_add_permission(self, request):

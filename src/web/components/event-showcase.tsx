@@ -1,7 +1,8 @@
+import { money } from "@/lib/money";
 import Link from "next/link";
 import { Alert } from "@/components/ui/alert";
 import { PublicArtwork } from "@/components/public-artwork";
-import { money, offerLabel, type PublicEvent } from "@/lib/public-offers";
+import { offerLabel, type PublicEvent } from "@/lib/public-offers";
 import { performanceDate } from "@/app/venues/public-format";
 
 type Preview = { backHref: string; manageBase: string; eventStatus: string; performanceStatuses: Record<string, string> };
@@ -23,7 +24,7 @@ export function EventShowcase({ event, venueSlug, preview }: { event: PublicEven
       {event.performances.length === 0 ? <Alert>{preview ? "Este evento todavía no tiene funciones configuradas." : "Este evento todavía no tiene funciones públicas."}</Alert> : <ul className="public-performance-list">{event.performances.map((performance) => {
         const date = performanceDate(performance);
         const state = preview?.performanceStatuses[performance.id];
-        return <li key={performance.id}><div className="public-performance-row"><div className="public-date"><strong>{date.day}</strong><span>{date.month}</span></div><div className="public-performance-info"><span className="public-availability" data-state={state && state !== "public" ? "not_yet_open" : performance.availability.state}>{state && state !== "public" ? publicationLabel(state) : offerLabel(performance.availability.state)}</span><h3>{date.weekday} · {date.time} h</h3><p>Horario local del espacio</p>{performance.availability.next_opens_at && <p>Próxima apertura: {new Date(performance.availability.next_opens_at).toLocaleString("es-AR", { timeZone: performance.venue_timezone })}</p>}</div><div className="public-performance-action">{performance.availability.state === "available" && performance.availability.price_minor !== null && <strong>Desde {money(performance.availability.price_minor)}</strong>}<Link className="public-button public-button-secondary" href={preview ? `${preview.manageBase}/performances/${performance.id}` : `/venues/${venueSlug}/events/${event.id}/performances/${performance.id}`}>{preview ? "Administrar función" : "Ver función"} <span aria-hidden="true">↗</span></Link></div></div></li>;
+        return <li key={performance.id}><div className="public-performance-row"><div className="public-date"><strong>{date.day}</strong><span>{date.month}</span></div><div className="public-performance-info"><span className="public-availability" data-state={state && state !== "public" ? "not_yet_open" : performance.availability.state}>{state && state !== "public" ? publicationLabel(state) : offerLabel(performance.availability.state)}</span><h3>{date.weekday} · {date.time} h</h3><p>Horario local del espacio</p>{performance.availability.next_opens_at && <p>Próxima apertura: {new Date(performance.availability.next_opens_at).toLocaleString("es-AR", { timeZone: performance.venue_timezone })}</p>}</div><div className="public-performance-action">{performance.availability.state === "available" && performance.availability.price !== null && <strong>Desde {money(performance.availability.price)}</strong>}<Link className="public-button public-button-secondary" href={preview ? `${preview.manageBase}/performances/${performance.id}` : `/venues/${venueSlug}/events/${event.id}/performances/${performance.id}`}>{preview ? "Administrar función" : "Ver función"} <span aria-hidden="true">↗</span></Link></div></div></li>;
       })}</ul>}
     </section>
   </main>;

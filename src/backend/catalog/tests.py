@@ -64,7 +64,7 @@ class EventManagementTests(TestCase):
         detail = f"{self.list_url}{event.id}/"
         response = self.patch(detail, {
             "title": "Nueva noche", "is_active": False,
-            "fee_kind": "fixed", "fee_value": 25000,
+            "fee_kind": "fixed", "fee_value": "250.00",
             "artists": [{"name": "Lula", "email": "nuevo@example.com"}],
         })
         self.assertEqual(response.status_code, 200)
@@ -72,9 +72,20 @@ class EventManagementTests(TestCase):
         self.assertEqual(result["title"], "Nueva noche")
         self.assertFalse(result["is_active"])
         self.assertEqual(result["status"], "hidden")
-        self.assertEqual(result["fee_value"], 25000)
+        self.assertEqual(result["fee_value"], "250.00")
         self.assertEqual(result["artists"], [{"name": "Lula", "email": "nuevo@example.com"}])
         self.assertEqual(result["images"], self.payload["images"])
+
+    def test_changing_fee_units_requires_an_explicit_decimal_string(self):
+        event = services.save_event(actor=self.manager, venue_id=self.venue.id, active_venue_id=self.venue.id, data=self.payload)
+        self.login(self.manager, self.venue)
+        detail = f"{self.list_url}{event.id}/"
+        for changes in ({"fee_kind": "fixed"}, {"fee_kind": "fixed", "fee_value": 25000}):
+            with self.subTest(changes=changes):
+                response = self.patch(detail, changes)
+                self.assertEqual(response.status_code, 400)
+                self.assertIn("fee_value", response.json()["fields"])
+        self.assertEqual(self.client.get(detail).json()["fee_kind"], "percent")
 
     def test_other_venue_and_unknown_event_have_same_denial(self):
         event = services.save_event(actor=self.manager, venue_id=self.venue.id, active_venue_id=self.venue.id, data=self.payload)
@@ -141,7 +152,7 @@ class EventManagementTests(TestCase):
 class EventEditTests(TestCase):
     """Bug 6.20: editing an event saves, or names the failing field."""
 
-    EDITABLE = ("title", "description", "fee_kind", "fee_value", "default_price_minor", "max_tickets_per_order", "artists", "images", "is_active")
+    EDITABLE = ("title", "description", "fee_kind", "fee_value", "default_price", "max_tickets_per_order", "artists", "images", "is_active")
 
     def setUp(self):
         users = get_user_model()
@@ -155,12 +166,12 @@ class EventEditTests(TestCase):
                 "title": "Noche de música", "description": "Encuentro en El Taller",
                 "artists": [{"name": "Lula", "email": "lula@example.com"}],
                 "images": [{"url": "https://example.com/cartel.jpg", "alt": "Noche de música"}],
-                "fee_kind": "fixed", "fee_value": 25000, "default_price_minor": 500000, "max_tickets_per_order": 4,
+                "fee_kind": "fixed", "fee_value": "250.00", "default_price": "5000.00", "max_tickets_per_order": 4,
             },
         )
         self.performance = performances.save_performance(
             actor=self.manager, venue_id=self.venue.id, active_venue_id=self.venue.id, event_id=self.event.id,
-            data={"starts_at_local": "2026-12-20T21:00", "capacity": 80, "base_price_minor": 500000},
+            data={"starts_at_local": "2026-12-20T21:00", "capacity": 80, "base_price": "5000.00"},
         )
         self.url = f"/api/v1/venues/{self.venue.id}/events/{self.event.id}/"
         self.preview_url = f"{self.url}preview/"
@@ -180,7 +191,7 @@ class EventEditTests(TestCase):
 
     def performance_state(self):
         self.performance.refresh_from_db()
-        return (self.performance.starts_at, self.performance.capacity, self.performance.base_price_minor, self.performance.status)
+        return (self.performance.starts_at, self.performance.capacity, self.performance.base_price, self.performance.status)
 
     def test_echoing_the_preview_body_names_every_read_only_key(self):
         read = self.client.get(self.preview_url).json()
@@ -200,14 +211,14 @@ class EventEditTests(TestCase):
             {"title": "Noche de música II"},
             {"description": "Otra descripción"},
             {"fee_kind": "percent", "fee_value": 1000},
-            {"default_price_minor": 650000},
-            {"default_price_minor": None},
+            {"default_price": "6500.00"},
+            {"default_price": None},
             {"max_tickets_per_order": 6},
             {"artists": [{"name": "Lula", "email": ""}, {"name": "Banda Sur", "email": "banda@example.com"}]},
             {"images": []},
             {
-                "title": "Todo junto", "description": "Todo cambia", "fee_kind": "fixed", "fee_value": 30000,
-                "default_price_minor": 700000, "max_tickets_per_order": 2,
+                "title": "Todo junto", "description": "Todo cambia", "fee_kind": "fixed", "fee_value": "300.00",
+                "default_price": "7000.00", "max_tickets_per_order": 2,
                 "artists": [{"name": "Sola", "email": ""}],
                 "images": [{"url": "https://example.com/otro.jpg", "alt": "Todo junto"}],
             },
@@ -232,10 +243,10 @@ class EventEditTests(TestCase):
             ({"artists": [{"name": "Lula", "email": "no-es-correo"}]}, "artists.0.email"),
             ({"artists": []}, "artists"),
             ({"images": [{"url": "no-es-url", "alt": "Cartel"}]}, "images.0.url"),
-            ({"fee_kind": "fixed", "fee_value": -1}, "fee_value"),
+            ({"fee_kind": "fixed", "fee_value": "-0.01"}, "fee_value"),
             ({"fee_kind": "percent", "fee_value": 10001}, "fee_value"),
-            ({"default_price_minor": 0}, "default_price_minor"),
-            ({"default_price_minor": -100}, "default_price_minor"),
+            ({"default_price": "0.00"}, "default_price"),
+            ({"default_price": "-1.00"}, "default_price"),
             ({"max_tickets_per_order": 0}, "max_tickets_per_order"),
             ({"max_tickets_per_order": 81}, "max_tickets_per_order"),  # above the performance's capacity of 80
             ({"is_active": "si"}, "is_active"),

@@ -37,9 +37,9 @@ class EventAdmin(admin.ModelAdmin):
 
 @admin.register(Performance)
 class PerformanceAdmin(admin.ModelAdmin):
-    list_display = ("event", "starts_at", "capacity", "base_price_minor", "status")
+    list_display = ("event", "starts_at", "capacity", "base_price", "status")
     list_filter = ("event__venue", "status")
-    readonly_fields = ("event", "starts_at", "capacity", "base_price_minor", "status", "created_at", "updated_at")
+    readonly_fields = ("event", "starts_at", "capacity", "base_price", "status", "created_at", "updated_at")
 
     def has_add_permission(self, request):
         return False

@@ -44,11 +44,11 @@ class PostgreSQLReservationRaces(TransactionTestCase):
         )
         self.performance = Performance.objects.create(
             event=event, starts_at=now + timedelta(days=3), capacity=1,
-            base_price_minor=10000, status="public", publication_at=now - timedelta(days=1),
+            base_price="100.00", status="public", publication_at=now - timedelta(days=1),
         )
         self.stage = SalesStage.objects.create(
             performance=self.performance, position=0, opens_at=now - timedelta(days=1),
-            price_minor=10000, allocation=1,
+            price="100.00", allocation=1,
         )
         self.coupon = Coupon.objects.create(
             event=event, code="RACEONE", kind="percent", value=5000, max_ticket_uses=1,
@@ -87,11 +87,11 @@ class PostgreSQLReservationRaces(TransactionTestCase):
         now = timezone.now()
         second = Performance.objects.create(
             event=self.performance.event, starts_at=now + timedelta(days=3), capacity=1,
-            base_price_minor=10000, status="public", publication_at=now - timedelta(days=1),
+            base_price="100.00", status="public", publication_at=now - timedelta(days=1),
         )
         SalesStage.objects.create(
             performance=second, position=0, opens_at=now - timedelta(days=1),
-            price_minor=10000, allocation=1,
+            price="100.00", allocation=1,
         )
         first_token = pricing_services.quote(
             performance_id=self.performance.id, quantity=1, coupon_code="RACEONE",

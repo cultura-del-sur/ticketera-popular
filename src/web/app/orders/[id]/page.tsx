@@ -1,10 +1,11 @@
+import { money } from "@/lib/money";
 import Link from "next/link";
 import "@/app/venues/public.css";
 import { cookies } from "next/headers";
 import { Alert } from "@/components/ui/alert";
 import { Card } from "@/components/ui/card";
 import { apiBase } from "@/lib/api";
-import { money } from "@/lib/public-offers";
+
 import { OrderActions } from "./order-actions";
 
 type Ticket = { id: string; human_code: string; status: string; qr_png_data_uri: string };
@@ -12,7 +13,7 @@ type OrderStatus = {
   id: string; venue_id: string; venue_slug: string; event_id: string; performance_id: string;
   status: "held" | "expired" | "issued" | "paid_unfulfilled";
   expires_at: string; quantity: number;
-  price: { original_price_minor: number; discount_minor: number; service_fee_minor: number; total_minor: number; payment_required: boolean };
+  price: { original_price: string; discount: string; service_fee: string; total: string; payment_required: boolean };
   payment: { status: "not_required" | "not_started" | "creating" | "pending" | "retry" | "failed" | "approved" };
   tickets: Ticket[];
 };
@@ -73,7 +74,7 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
       <p className="public-eyebrow">Tu compra</p><h1 className="public-subtitle">Estado del pedido</h1>
       <p className="public-reference break-all text-sm">Referencia: {order.id}</p>
       <section role="status" aria-live="polite" className="public-status-banner space-y-2 rounded-md border p-4" data-state={order.status}><h2 className="text-xl font-semibold">{state.title}</h2><p>{state.next}</p></section>
-      <dl className="public-status-prices grid grid-cols-[1fr_auto] gap-x-4 gap-y-2"><dt>Precio original</dt><dd>{money(order.price.original_price_minor)}</dd><dt>Descuento</dt><dd>{money(order.price.discount_minor)}</dd><dt>Cargo de servicio</dt><dd>{money(order.price.service_fee_minor)}</dd><dt className="border-t pt-2 font-semibold">Total del pedido</dt><dd className="border-t pt-2 font-semibold">{money(order.price.total_minor)}</dd></dl>
+      <dl className="public-status-prices grid grid-cols-[1fr_auto] gap-x-4 gap-y-2"><dt>Precio original</dt><dd>{money(order.price.original_price)}</dd><dt>Descuento</dt><dd>{money(order.price.discount)}</dd><dt>Cargo de servicio</dt><dd>{money(order.price.service_fee)}</dd><dt className="border-t pt-2 font-semibold">Total del pedido</dt><dd className="border-t pt-2 font-semibold">{money(order.price.total)}</dd></dl>
       {(order.status === "held" || order.status === "expired") && <p>Vencimiento de reserva: {new Date(order.expires_at).toLocaleString("es-AR")}</p>}
       {order.status === "held" && <OrderActions orderId={order.id} paymentRequired={order.price.payment_required} paymentStatus={order.payment.status} />}
       <div className="public-status-links flex flex-wrap gap-4"><a className="underline" href={`/orders/${encodeURIComponent(id)}/`}>Actualizar estado</a><Link className="underline" href={offerHref}>Ver la función y consultar disponibilidad</Link></div>

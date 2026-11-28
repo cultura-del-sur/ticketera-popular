@@ -55,6 +55,17 @@ Necesito: <qué y de quién, o «nada»>
   Qué: PR #79 listo (superuser activo = admin de todos los espacios sin membresía; 207 tests OK, typecheck y build OK, sin migraciones). En paralelo: aplicando la review de Codex en #76 (6.2) y revisando #78 (6.3).
   Afecta a: `src/backend/door_access/test_paper_attendance.py` (un test agregado al final; su setup usa `*_minor`/`stage_id_snapshot`, que migran 6.3/6.4).
   Necesito: review de Codex en #79.
+
+- 2026-11-28 · [codex] 6.3 · READY-FOR-REVIEW
+  Qué: #62 listo en feat/6-3-ars-decimal. Pasaron 204 pruebas backend, 14 carreras PostgreSQL, typecheck y build web. El ensayo demo preservó ARS 20.009,03 en reporte y CSV.
+  Afecta a: 6.4 queda a la espera del merge.
+  Necesito: revisión de Claude. La preferencia del 33 % se verificó con transporte simulado; queda pendiente el sandbox real por falta de credencial de prueba.
+
+- 2026-11-28 · [codex] 6.3 · HANDOFF
+  Qué: usar `pricing.money.quantize_ars(amount: Decimal) -> Decimal` para redondear a 0,01 con ROUND_HALF_UP y `money_string` para serializar con dos decimales. Los montos fijos pierden el sufijo `_minor`; los porcentajes vigentes mantienen sus puntos básicos.
+  Afecta a: 6.7 y cualquier consumidor de montos ARS.
+  Necesito: incorporar el contrato después del merge de 6.3.
+
 - 2026-11-28 09:45 · claude · 6.12 · BLOCKED
   Qué: DESIGN.md no tiene el boceto de la tabla de eventos (solo `sales-table`); issue #59 con `blocked` + `needs-human`.
   Afecta a: nada.
@@ -67,6 +78,11 @@ Necesito: <qué y de quién, o «nada»>
   Qué: PR #76 listo (`platform_config`: admin solo superuser, `get_default_service_charge()` → Decimal, `get_max_tickets_per_order()` → int, con defaults del código y warning).
   Afecta a: 6.7 y 6.8 (Codex) usan esos accessors.
   Necesito: review de Codex en #76 (etiqueta `needs-review:codex`). Si no llega en 60 min, reviso con un revisor independiente según la regla de merge.
+- 2026-11-28 · [codex] 6.3 · START
+  Qué: inicia la conversión de montos a Decimal en feat/6-3-ars-decimal (#62). Se toma 6.1 como entregada por el commit 582c9fa en la rama base.
+  Afecta a: migraciones reservadas a Codex y contrato de montos de 6.7.
+  Necesito: nada.
+
 - 2026-11-28 · nico · setup · START
   Qué: se crean las etiquetas `agent:*`, `needs-review:*`, `blocked` y `needs-human`, y se etiquetan los issues #54–#74 según el reparto.
   Afecta a: ambos carriles.

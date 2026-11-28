@@ -33,7 +33,7 @@ class OfflineCashSaleTests(TestCase):
         self.event = Event.objects.create(venue=self.venue, title="Obra", description="Obra")
         self.performance = Performance.objects.create(
             event=self.event, starts_at=timezone.now() - timedelta(days=1),
-            capacity=2, base_price_minor=100,
+            capacity=2, base_price="1.00",
         )
         self.day = self.performance.starts_at.astimezone(ZoneInfo(self.venue.timezone)).date().isoformat()
         ArtistAssignment.objects.create(user=self.artist, event=self.event,
@@ -47,7 +47,7 @@ class OfflineCashSaleTests(TestCase):
 
     def payload(self, **changes):
         return {"idempotency_key": str(uuid.uuid4()), "quantity": 2,
-                "collected_minor": 101, "occurred_on": self.day, **changes}
+                "collected": "1.01", "occurred_on": self.day, **changes}
 
     def post(self, payload):
         return self.client.post(self.url, data=json.dumps(payload), content_type="application/json")
@@ -68,13 +68,13 @@ class OfflineCashSaleTests(TestCase):
                             and admission.admitted_on == sale.occurred_on
                             for admission in sale.admissions.all()))
         self.assertEqual(self.client.get(self.url).json()[0]["id"], first.json()["id"])
-        conflict = self.post({**payload, "collected_minor": 102})
+        conflict = self.post({**payload, "collected": "1.02"})
         self.assertEqual(conflict.status_code, 409)
         self.assertEqual(conflict.json()["code"], "idempotency_conflict")
 
     def test_overage_is_saved_and_snapshot_stable(self):
         first = self.post(self.payload())
-        payload = self.payload(quantity=1, collected_minor=80)
+        payload = self.payload(quantity=1, collected="0.80")
         second = self.post(payload)
         self.assertEqual(first.json()["over_capacity_by"], 0)
         self.assertEqual(second.status_code, 201)
@@ -85,7 +85,7 @@ class OfflineCashSaleTests(TestCase):
 
     def test_validation_authority_and_atomicity(self):
         self.assertEqual(self.post(self.payload(occurred_on="2000-01-01")).status_code, 400)
-        self.assertEqual(self.post(self.payload(collected_minor=0)).status_code, 400)
+        self.assertEqual(self.post(self.payload(collected="0.00")).status_code, 400)
         with patch("cash_sales.services.CashAdmission.objects.bulk_create", side_effect=RuntimeError("failed")):
             with self.assertRaises(RuntimeError):
                 record_offline_sale(actor=self.manager, venue_id=self.venue.id,
@@ -102,8 +102,8 @@ class OfflineCashSaleTests(TestCase):
         report_url = f"/api/v1/artists/events/{self.event.id}/sales/"
         report = self.client.get(report_url, {"channel": "cash"}).json()
         self.assertEqual(report["filtered_totals"]["tickets"], 2)
-        self.assertEqual(report["filtered_totals"]["total_minor"], 101)
-        self.assertEqual(sorted(row["total_minor"] for row in report["rows"]), [50, 51])
+        self.assertEqual(report["filtered_totals"]["total"], "1.01")
+        self.assertEqual(sorted(row["total"] for row in report["rows"]), ["0.50", "0.51"])
         self.assertTrue(all(row["sale_on"] == self.day and row["sale_at"] is None
                             and row["recorded_at"] and row["provenance"] == "offline"
                             for row in report["rows"]))
@@ -118,14 +118,14 @@ class OfflineCashSaleTests(TestCase):
     def test_manual_pending_admission_is_separate_from_sales(self):
         stage = SalesStage.objects.create(performance=self.performance, position=0,
                                           opens_at=timezone.now() - timedelta(days=2),
-                                          price_minor=100, allocation=2)
+                                          price="1.00", allocation=2)
         order = Order.objects.create(
             performance=self.performance, stage=stage, stage_id_snapshot=stage.id,
             idempotency_key=uuid.uuid4(), request_fingerprint="x" * 64,
             buyer_name="Pendiente", buyer_email="pending@example.com",
-            status=Order.Status.EXPIRED, quantity=1, unit_original_price_minor=100,
-            original_price_minor=100, discount_minor=0, service_fee_minor=0,
-            total_minor=100, fee_kind="fixed", fee_value=0, payment_required=True,
+            status=Order.Status.EXPIRED, quantity=1, unit_original_price="1.00",
+            original_price="1.00", discount="0.00", service_fee="0.00",
+            total="1.00", fee_kind="fixed", fee_value="0.00", payment_required=True,
             expires_at=timezone.now() - timedelta(days=1),
         )
         snapshot = PaperSnapshot.objects.create(performance=self.performance,
@@ -142,7 +142,7 @@ class OfflineCashSaleTests(TestCase):
         report_url = f"/api/v1/artists/events/{self.event.id}/sales/"
         report = self.client.get(report_url).json()
         self.assertEqual(report["event_totals"]["tickets"], 0)
-        self.assertEqual(report["event_totals"]["total_minor"], 0)
+        self.assertEqual(report["event_totals"]["total"], "0.00")
         self.assertEqual(report["attendance"][0]["kind"], "pending_buyer")
         exported = self.client.get(report_url + "export/")
         rows = list(csv.DictReader(io.StringIO(exported.content.decode("utf-8-sig"))))
