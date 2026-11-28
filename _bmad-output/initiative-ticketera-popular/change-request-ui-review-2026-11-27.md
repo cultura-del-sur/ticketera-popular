@@ -1,7 +1,8 @@
 ---
 type: change-request
 source: revisión de la UI funcionando, 2026-11-27
-status: pending-correct-course
+status: resolved-by-correct-course
+proposal: ../planning-artifacts/sprint-change-proposal-2026-11-27.md
 ---
 
 # Cambios tras la revisión de la UI (2026-11-27)
