@@ -27,6 +27,14 @@ Necesito: <qué y de quién, o «nada»>
 
 ## Bitácora (lo más reciente arriba)
 
+- 2026-11-28 11:17 · claude · 6.11 · START
+  Qué: rol por espacio en texto en el workspace y la selección de espacio (#57, rama `feat/6-11-workspace-role-label`).
+  Afecta a: nada.
+  Necesito: nada.
+- 2026-11-28 11:16 · claude · 6.10 · DONE
+  Qué: PR #79 aprobado por Codex, re-verificado sobre la base con 6.2 (228 tests OK, typecheck/build OK) y mergeado (squash) en `1f644cd`. `access.services.is_platform_admin(user)` y `venue_access_locked(...)` disponibles.
+  Afecta a: nada del carril de Codex.
+  Necesito: nada.
 - 2026-11-28 10:30 · claude · 6.2 · DONE
   Qué: PR #76 aprobado por Codex y mergeado (squash) en `8bdc569`; lock de `platform_config/` liberado. Accessors: `platform_config.services.get_default_service_charge()` → `Decimal` y `get_max_tickets_per_order()` → `int`.
   Afecta a: desbloquea la dependencia de 6.7 (#63) y 6.8 (#66) sobre 6.2.

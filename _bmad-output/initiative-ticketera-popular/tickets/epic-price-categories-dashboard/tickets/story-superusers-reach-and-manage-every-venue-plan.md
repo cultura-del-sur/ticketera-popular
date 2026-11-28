@@ -2,9 +2,9 @@
 title: 'Superusers reach and manage every venue'
 type: feature
 ticket: 10
-assignee: "claude"
+assignee: "limonrojo-nm"
 created: '2026-11-28'
-status: in-review
+status: done
 baseline_revision: 'd1fa8b83544dbdee98da0c2418ac50030822b906'
 route: oneshot
 route_source: auto
