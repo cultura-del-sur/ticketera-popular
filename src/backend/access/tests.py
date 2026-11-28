@@ -150,3 +150,146 @@ class VenueAccessTests(TestCase):
         self.assertEqual(inaccessible.status_code, 403)
         self.assertEqual(inaccessible.json(), unknown.json())
         self.assertNotIn(self.secret_venue.name, str(inaccessible.json()))
+
+
+class SuperuserReachTests(TestCase):
+    """R14: a superuser manages every venue without a membership; other roles keep their scope."""
+
+    def setUp(self):
+        from catalog import services as catalog_services
+
+        user_model = get_user_model()
+        self.platform = user_model.objects.create_superuser("root", "root@example.com", "pass123strong")
+        self.manager = user_model.objects.create_user("manager", "manager@example.com", "pass123strong")
+        self.staff = user_model.objects.create_user("staff", "staff@example.com", "pass123strong", is_staff=True)
+        self.venue = Venue.objects.create(name="El Taller")
+        self.other_venue = Venue.objects.create(name="Arte Sur")
+        services.grant_venue_admin(actor=self.platform, user=self.manager, venue=self.venue)
+        self.event = catalog_services.save_event(
+            actor=self.manager, venue_id=self.venue.id, active_venue_id=self.venue.id,
+            data={
+                "title": "Noche de música", "description": "Música en vivo",
+                "artists": [{"name": "Lula", "email": "contacto@example.com"}],
+                "images": [{"url": "https://example.com/afiche.jpg", "alt": "Afiche"}],
+            },
+        )
+
+    def sign_in(self, username):
+        client = Client(enforce_csrf_checks=True)
+        token = client.get("/api/v1/session/csrf/").json()["csrfToken"]
+        response = client.post("/api/v1/session/login/", data=json.dumps({
+            "username": username, "password": "pass123strong",
+        }), content_type="application/json", HTTP_X_CSRFTOKEN=token)
+        self.assertEqual(response.status_code, 200)
+        return client
+
+    def post(self, client, url, body):
+        return client.post(url, data=json.dumps(body), content_type="application/json",
+                           HTTP_X_CSRFTOKEN=client.cookies["csrftoken"].value)
+
+    def test_superuser_without_membership_opens_a_venue_and_publishes_its_event(self):
+        self.assertFalse(VenueMembership.objects.filter(user=self.platform).exists())
+        client = self.sign_in("root")
+        workspace = client.get("/api/v1/workspace/").json()
+        self.assertEqual([item["name"] for item in workspace["venues"]], ["Arte Sur", "El Taller"])
+        self.assertEqual(workspace["activeVenue"]["id"], str(self.other_venue.id))
+        self.assertFalse(workspace["accessLost"])
+        self.assertEqual([item["name"] for item in client.get("/api/v1/venues/").json()], ["Arte Sur", "El Taller"])
+        selection = self.post(client, "/api/v1/workspace/active-venue/", {"venueId": str(self.venue.id)})
+        self.assertEqual(selection.status_code, 200)
+        self.assertEqual(client.get(f"/api/v1/venues/{self.venue.id}/").status_code, 200)
+        events = client.get(f"/api/v1/venues/{self.venue.id}/events/")
+        self.assertEqual(events.status_code, 200)
+        self.assertEqual([item["title"] for item in events.json()], ["Noche de música"])
+        event_url = f"/api/v1/venues/{self.venue.id}/events/{self.event.id}/"
+        published = self.post(client, f"{event_url}publication/", {"action": "publish"})
+        self.assertEqual(published.status_code, 200)
+        self.assertEqual(published.json()["status"], "public")
+        self.assertEqual(client.get(f"{event_url}preview/").json()["status"], "public")
+        self.assertFalse(VenueMembership.objects.filter(user=self.platform).exists())
+
+    def test_superuser_reach_is_still_scoped_to_the_active_venue_and_real_venues(self):
+        client = self.sign_in("root")
+        self.post(client, "/api/v1/workspace/active-venue/", {"venueId": str(self.other_venue.id)})
+        self.assertEqual(client.get(f"/api/v1/venues/{self.venue.id}/").status_code, 403)
+        self.assertEqual(client.get(f"/api/v1/venues/{self.venue.id}/events/").status_code, 403)
+        unknown = self.post(client, "/api/v1/workspace/active-venue/", {"venueId": str(uuid.uuid4())})
+        malformed = self.post(client, "/api/v1/workspace/active-venue/", {"venueId": "not-a-uuid"})
+        self.assertEqual(unknown.status_code, 403)
+        self.assertEqual(malformed.status_code, 403)
+        self.assertEqual(unknown.json(), malformed.json())
+
+    def test_demoted_or_inactive_superuser_and_plain_staff_have_no_reach(self):
+        self.client.force_login(self.staff)
+        self.assertEqual(self.client.get("/api/v1/workspace/").json()["venues"], [])
+        self.assertEqual(self.client.post("/api/v1/workspace/active-venue/", {
+            "venueId": str(self.venue.id),
+        }).status_code, 403)
+        self.client.force_login(self.platform)
+        self.assertEqual(self.client.post("/api/v1/workspace/active-venue/", {
+            "venueId": str(self.venue.id),
+        }).status_code, 200)
+        get_user_model().objects.filter(pk=self.platform.pk).update(is_superuser=False)
+        state = self.client.get("/api/v1/workspace/").json()
+        self.assertEqual(state, {"venues": [], "activeVenue": None, "accessLost": True})
+        self.assertEqual(self.client.get(f"/api/v1/venues/{self.venue.id}/").status_code, 403)
+        get_user_model().objects.filter(pk=self.platform.pk).update(is_superuser=True, is_active=False)
+        self.assertEqual(self.client.get("/api/v1/workspace/").status_code, 403)
+        self.assertEqual(self.client.get(f"/api/v1/venues/{self.venue.id}/").status_code, 403)
+        self.assertEqual(self.client.post("/api/v1/workspace/active-venue/", {
+            "venueId": str(self.venue.id),
+        }).status_code, 403)
+        self.platform.is_active = False
+        with self.assertRaises(services.AccessDenied):
+            services.assigned_venues(user=self.platform)
+        with self.assertRaises(services.AccessDenied):
+            services.assigned_venue(user=self.platform, venue_id=self.venue.id)
+
+    def test_venue_admin_keeps_its_own_scope(self):
+        self.client.force_login(self.manager)
+        venues = self.client.get("/api/v1/workspace/").json()["venues"]
+        self.assertEqual([item["name"] for item in venues], ["El Taller"])
+        self.assertEqual(self.client.post("/api/v1/workspace/active-venue/", {
+            "venueId": str(self.other_venue.id),
+        }).status_code, 403)
+
+    def test_locked_recheck_follows_the_row_that_grants_reach(self):
+        from django.db import transaction
+
+        with transaction.atomic():
+            self.assertTrue(services.venue_access_locked(user=self.platform, venue_id=self.other_venue.id))
+            self.assertTrue(services.venue_access_locked(user=self.manager, venue_id=self.venue.id))
+            self.assertFalse(services.venue_access_locked(user=self.manager, venue_id=self.other_venue.id))
+        get_user_model().objects.filter(pk=self.platform.pk).update(is_superuser=False)
+        services.revoke_venue_admin(actor=self.platform, user=self.manager, venue=self.venue)
+        with transaction.atomic():
+            # The in-memory user still says superuser; the locked row decides.
+            self.assertFalse(services.venue_access_locked(user=self.platform, venue_id=self.other_venue.id))
+            self.assertFalse(services.venue_access_locked(user=self.manager, venue_id=self.venue.id))
+
+    def test_locked_recheck_denies_a_deactivated_account_despite_a_live_membership(self):
+        from django.db import transaction
+
+        user_model = get_user_model()
+        # Superuser with a live membership: losing is_superuser falls back to the membership,
+        # but deactivation must deny even though the membership is still live.
+        services.grant_venue_admin(actor=self.platform, user=self.platform, venue=self.other_venue)
+        user_model.objects.filter(pk=self.platform.pk).update(is_superuser=False)
+        self.assertTrue(self.platform.is_active and self.platform.is_superuser)
+        with transaction.atomic():
+            self.assertTrue(services.venue_access_locked(user=self.platform, venue_id=self.other_venue.id))
+            self.assertFalse(services.venue_access_locked(user=self.platform, venue_id=self.venue.id))
+        user_model.objects.filter(pk=self.platform.pk).update(is_superuser=True, is_active=False)
+        with transaction.atomic():
+            self.assertFalse(services.venue_access_locked(user=self.platform, venue_id=self.other_venue.id))
+        user_model.objects.filter(pk=self.platform.pk).update(is_superuser=False, is_active=False)
+        with transaction.atomic():
+            self.assertFalse(services.venue_access_locked(user=self.platform, venue_id=self.other_venue.id))
+        # Venue admin deactivated after the first check: the in-memory instance still says active.
+        user_model.objects.filter(pk=self.manager.pk).update(is_active=False)
+        self.assertTrue(self.manager.is_active)
+        self.assertTrue(VenueMembership.objects.filter(
+            user=self.manager, venue=self.venue, revoked_at__isnull=True,
+        ).exists())
+        with transaction.atomic():
+            self.assertFalse(services.venue_access_locked(user=self.manager, venue_id=self.venue.id))
