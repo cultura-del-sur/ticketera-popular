@@ -96,4 +96,4 @@ R19 (scp 6.15): An artist row being added can be cancelled without saving, and t
 - Decision (2026-11-28, Nico): Stories 12 and 13 wait until Sally adds the event-table and dashboard editor header sketches to DESIGN.md (scp §5); each entry carries that as its `unknown`.
 - Decision (2026-11-28, Nico): Deploying to staging and production is outside this epic; Done when holds on the built product, and production delivery is scheduled separately.
 - Assumption: The event image size limit is 5 MB until the user sets another (story 9).
-- Open question: The root cause of the performance PATCH failure is not reproduced; candidates are the `capacity < max_tickets_per_order` rule and `starts_at_local` round-tripping (story 1 answers it).
+- Finding (2026-11-28): Story 1 reproduced the performance PATCH failure and found its cause: the edit form sends the performance's read-only keys and the API rejects them as unknown fields. The proposal's candidate causes were ruled out.

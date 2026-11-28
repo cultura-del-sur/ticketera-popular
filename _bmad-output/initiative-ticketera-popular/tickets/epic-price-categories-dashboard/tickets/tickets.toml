@@ -4,13 +4,13 @@
 id = 1
 type = "bug"
 title = "Performance edits save or name the failing field"
-description = "Diagnoses and fixes the failing performance PATCH for the date and capacity part of R1 (story 5 covers category edits), and maps API field errors onto the editor's fields."
-verify = "Editing a performance's date and capacity saves and shows the new values; an invalid capacity shows its error on the capacity field; a regression test covers the root cause at API and web-action level."
+description = "Diagnoses and fixes the failing performance PATCH for the date, capacity and price part of R1 (story 5 covers category edits), and maps API field errors onto the editor's fields."
+verify = "Editing a performance's date, capacity and price saves and shows the new values; an invalid capacity shows its error on the capacity field; a regression test covers the root cause at API and web-action level."
 covers = ["R1"]
 after = []
 hitl = false
 risk = "medium"
-notes = ["Candidates from the proposal: the capacity < max_tickets_per_order rule and starts_at_local round-tripping."]
+notes = ["Checked 2026-11-28: the proposal's candidates (the capacity < max_tickets_per_order rule, starts_at_local round-tripping) are not the cause; the edit form sends read-only keys that the API rejects. See the story file."]
 
 [[entry]]
 id = 2
