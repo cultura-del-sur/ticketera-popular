@@ -2,18 +2,9 @@
 
 import { cookies } from "next/headers";
 import { apiBase } from "@/lib/api";
+import { eventFailure, eventInput, type EventInput } from "./event-payload";
 
-export type EventInput = {
-  title: string;
-  description: string;
-  fee_kind: "fixed" | "percent";
-  fee_value: number;
-  default_price_minor: number | null;
-  max_tickets_per_order: number;
-  artists: { name: string; email: string }[];
-  images: { url: string; alt: string }[];
-  is_active?: boolean;
-};
+export type { EventInput };
 
 export type SaveResult = { ok: true; id: string } | { ok: false; message: string; fields?: Record<string, string> };
 
@@ -33,17 +24,13 @@ export async function saveEvent(venueId: string, input: EventInput, eventId?: st
         Origin: new URL(apiBase).origin,
         Cookie: `sessionid=${encodeURIComponent(session)}; csrftoken=${encodeURIComponent(csrf)}`,
       },
-      body: JSON.stringify(input),
+      body: JSON.stringify(eventInput(input)),
       cache: "no-store",
     });
   } catch {
     return { ok: false, message: "No pudimos guardar el evento. Reintentá." };
   }
   const data = await response.json().catch(() => ({}));
-  if (!response.ok) return {
-    ok: false,
-    message: typeof data.message === "string" ? data.message : "No pudimos guardar el evento.",
-    fields: data.fields,
-  };
+  if (!response.ok) return { ok: false, ...eventFailure(data) };
   return { ok: true, id: data.id };
 }

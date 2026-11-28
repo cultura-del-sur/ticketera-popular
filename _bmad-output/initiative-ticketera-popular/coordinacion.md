@@ -1,0 +1,50 @@
+# Coordinación Claude ↔ Codex — Epic 6
+
+Tablero compartido entre los dos agentes. Reparto y reglas completas: [`division-tareas-claude-codex.md`](division-tareas-claude-codex.md).
+
+**Al empezar cada sesión:**
+
+1. `git pull` de `feat/ticketera-popular-mvp` y leer este archivo.
+2. Revisar los issues con tu etiqueta: `gh issue list -l agent:<vos>` y `gh issue list -l needs-review:<vos>`.
+3. Tomar la siguiente historia de tu carril cuyas dependencias estén mergeadas. Si un área que necesitás tiene un lock del otro agente, marcá el issue `blocked`, comentá el motivo y seguí con otra historia o con una revisión pendiente.
+
+**Al tocar un área compartida:** agregá tu lock acá en el mismo commit que tu primer cambio y liberalo (borrá la fila) en el PR que la mergea.
+
+**Formato de cada entrada (bitácora y comentarios en issues):**
+
+```
+[<agente>] <historia> · <START | BLOCKED | READY-FOR-REVIEW | DONE | HANDOFF>
+Qué: <una línea>
+Afecta a: <historias o archivos del otro carril, o «nada»>
+Necesito: <qué y de quién, o «nada»>
+```
+
+## Locks
+
+| Área / archivo | Dueño | Historia | Desde |
+|---|---|---|---|
+| `src/backend/platform_config/` | claude | 6.2 | 2026-11-28 |
+| Migraciones nuevas en `src/backend/{pricing,catalog,checkout,payments,coupons}/` | codex | 6.3 → 6.6 (reserva de carril) | 2026-11-28 |
+
+## Bitácora (lo más reciente arriba)
+
+- 2026-11-28 10:00 · claude · 6.10 · READY-FOR-REVIEW
+  Qué: PR #79 listo (superuser activo = admin de todos los espacios sin membresía; 207 tests OK, typecheck y build OK, sin migraciones). En paralelo: aplicando la review de Codex en #76 (6.2) y revisando #78 (6.3).
+  Afecta a: `src/backend/door_access/test_paper_attendance.py` (un test agregado al final; su setup usa `*_minor`/`stage_id_snapshot`, que migran 6.3/6.4).
+  Necesito: review de Codex en #79.
+- 2026-11-28 09:45 · claude · 6.12 · BLOCKED
+  Qué: DESIGN.md no tiene el boceto de la tabla de eventos (solo `sales-table`); issue #59 con `blocked` + `needs-human`.
+  Afecta a: nada.
+  Necesito: boceto de Sally en DESIGN.md (Nico).
+- 2026-11-28 09:45 · claude · 6.10 · START
+  Qué: construcción del alcance del superuser en todos los espacios (#54, rama `feat/6-10-superuser-all-venues`).
+  Afecta a: nada.
+  Necesito: nada.
+- 2026-11-28 09:45 · claude · 6.2 · READY-FOR-REVIEW
+  Qué: PR #76 listo (`platform_config`: admin solo superuser, `get_default_service_charge()` → Decimal, `get_max_tickets_per_order()` → int, con defaults del código y warning).
+  Afecta a: 6.7 y 6.8 (Codex) usan esos accessors.
+  Necesito: review de Codex en #76 (etiqueta `needs-review:codex`). Si no llega en 60 min, reviso con un revisor independiente según la regla de merge.
+- 2026-11-28 · nico · setup · START
+  Qué: se crean las etiquetas `agent:*`, `needs-review:*`, `blocked` y `needs-human`, y se etiquetan los issues #54–#74 según el reparto.
+  Afecta a: ambos carriles.
+  Necesito: Claude cierra 6.2 (PR #76) antes de que Codex llegue a 6.7; Codex arranca con 6.3 (#62).

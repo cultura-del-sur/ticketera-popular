@@ -28,7 +28,7 @@ El Taller's administrators price and sell a performance in General and Jubilados
 
 ## Requirements
 
-R1 (scp 6.1): Editing an existing performance's date, capacity, or categories saves and shows the saved values; an invalid edit returns field errors, each shown on its field, never a generic failure.
+R1 (scp 6.1; widened 2026-11-28): Editing an existing event's fields or a performance's date, capacity, or categories saves and shows the saved values; an invalid edit returns field errors, each shown on its field, never a generic failure.
 R2 (prd FR-20 new; scp D6): Superusers maintain typed key/value settings with unique UPPER_SNAKE_CASE keys in Django Admin; no other account can view or change them and there is no REST write; services read `DEFAULT_SERVICE_CHARGE` and `MAX_TICKETS_PER_ORDER` through one typed accessor that falls back to a documented code default with a logged warning when a key is missing.
 R3 (scp 6.3): Every monetary amount is stored, serialized, entered and shown as ARS with two decimals (decimal strings in the API, Argentine separators in web and mobile); one ROUND_HALF_UP helper quantizes every calculation; amounts sent to Mercado Pago equal stored totals; existing values convert with report and CSV totals unchanged.
 R4 (prd FR-4 rev., FR-7; scp D4): Sales stages no longer exist anywhere in the product; a performance may have an optional sales opening time, and its availability is not yet open, available, exhausted, or closed — never paused; presale copy is gone.
@@ -96,4 +96,6 @@ R19 (scp 6.15): An artist row being added can be cancelled without saving, and t
 - Decision (2026-11-28, Nico): Stories 12 and 13 wait until Sally adds the event-table and dashboard editor header sketches to DESIGN.md (scp §5); each entry carries that as its `unknown`.
 - Decision (2026-11-28, Nico): Deploying to staging and production is outside this epic; Done when holds on the built product, and production delivery is scheduled separately.
 - Assumption: The event image size limit is 5 MB until the user sets another (story 9).
+- Decision (2026-11-28, Nico): R1 widens to event edits; bug 20 covers that part, found while building story 1.
+- Decision (2026-11-28, Nico): Bug 20 builds right after story 1, before stories 16, 7, 8 and 9 change the event editor's fields.
 - Finding (2026-11-28): Story 1 reproduced the performance PATCH failure and found its cause: the edit form sends the performance's read-only keys and the API rejects them as unknown fields. The proposal's candidate causes were ruled out.

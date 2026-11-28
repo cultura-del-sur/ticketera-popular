@@ -13,6 +13,18 @@ risk = "medium"
 notes = ["Checked 2026-11-28: the proposal's candidates (the capacity < max_tickets_per_order rule, starts_at_local round-tripping) are not the cause; the edit form sends read-only keys that the API rejects. See the story file."]
 
 [[entry]]
+id = 20
+type = "bug"
+title = "Event edits save or name the failing field"
+description = "The event-editor twin of story 1: the edit page sends the whole event read from the preview endpoint and the API rejects its read-only keys, so every event edit fails with a generic message. Fix the save and map API field errors onto the editor's fields."
+verify = "Changing an event's title in the workspace saves and shows the new title after reload; an empty title shows its error on the title field; a test fails on the reproduction and passes on the fix."
+covers = ["R1"]
+after = []
+hitl = false
+risk = "medium"
+notes = ["Found 2026-11-28 while building story 1; reproduced at API level. See the bug file."]
+
+[[entry]]
 id = 2
 type = "story"
 title = "Superusers maintain platform configuration in Django Admin"
