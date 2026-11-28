@@ -28,6 +28,18 @@ Necesito: <qué y de quién, o «nada»>
 
 ## Bitácora (lo más reciente arriba)
 
+- 2026-11-28 09:45 · claude · 6.12 · BLOCKED
+  Qué: DESIGN.md no tiene el boceto de la tabla de eventos (solo `sales-table`); issue #59 con `blocked` + `needs-human`.
+  Afecta a: nada.
+  Necesito: boceto de Sally en DESIGN.md (Nico).
+- 2026-11-28 09:45 · claude · 6.10 · START
+  Qué: construcción del alcance del superuser en todos los espacios (#54, rama `feat/6-10-superuser-all-venues`).
+  Afecta a: nada.
+  Necesito: nada.
+- 2026-11-28 09:45 · claude · 6.2 · READY-FOR-REVIEW
+  Qué: PR #76 listo (`platform_config`: admin solo superuser, `get_default_service_charge()` → Decimal, `get_max_tickets_per_order()` → int, con defaults del código y warning).
+  Afecta a: 6.7 y 6.8 (Codex) usan esos accessors.
+  Necesito: review de Codex en #76 (etiqueta `needs-review:codex`). Si no llega en 60 min, reviso con un revisor independiente según la regla de merge.
 - 2026-11-28 · nico · setup · START
   Qué: se crean las etiquetas `agent:*`, `needs-review:*`, `blocked` y `needs-human`, y se etiquetan los issues #54–#74 según el reparto.
   Afecta a: ambos carriles.
