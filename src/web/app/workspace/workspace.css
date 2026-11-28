@@ -232,6 +232,17 @@
   font-size: 12px;
 }
 
+.workspace-venue-card .workspace-venue-role {
+  color: inherit;
+  font-size: 13px;
+}
+
+.workspace-venue-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
 .workspace-venue-card a,
 .workspace-venue-card button {
   display: inline-flex;

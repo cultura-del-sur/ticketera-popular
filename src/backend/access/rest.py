@@ -37,15 +37,20 @@ class WorkspaceViewSet(viewsets.ViewSet):
 
     def list(self, request):
         active_id = request.session.get("active_venue_id")
-        venues, active, lost_access = services.workspace_venues(
+        venues, active, lost_access, roles, other_venues = services.workspace_venues(
             user=request.user, active_venue_id=active_id,
         )
         if lost_access:
             request.session.pop("active_venue_id", None)
+
+        def with_roles(venue):
+            return {**venue_data(venue), "roles": roles.get(venue.id, [])}
+
         return Response({
-            "venues": [venue_data(venue) for venue in venues],
-            "activeVenue": venue_data(active) if active else None,
+            "venues": [with_roles(venue) for venue in venues],
+            "activeVenue": with_roles(active) if active else None,
             "accessLost": lost_access,
+            "otherVenues": [with_roles(venue) for venue in other_venues],
         }, headers={"Cache-Control": "no-store"})
 
     @action(detail=False, methods=["post"], url_path="active-venue")

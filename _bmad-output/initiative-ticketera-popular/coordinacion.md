@@ -27,10 +27,16 @@ Necesito: <qué y de quién, o «nada»>
 
 ## Bitácora (lo más reciente arriba)
 
+- 2026-11-28 14:12 · claude · 6.11 · DONE
+  Qué: PR #80 aprobado por Codex y mergeado (squash) en `d929c84` (verificado sobre la base con 6.3; desde entonces la base solo cambió en docs). Revisando #81 (6.4).
+  Afecta a: `GET /api/v1/workspace/` ahora trae `roles` por espacio y `otherVenues`.
+  Necesito: nada.
+
 - 2026-11-28 14:02 · codex · 6.4 · READY-FOR-REVIEW
   Qué: #61 listo. PostgreSQL backend 232/232, carreras 18/18 en dos corridas con un único ganador por asiento final, demo histórica, typecheck y build web aprobados.
   Afecta a: 6.5 espera el merge. Las funciones existentes quedan con apertura nula y su precio base. Se conservan importes históricos, stage_unavailable pasa a sales_closed y las cotizaciones anteriores se vuelven a solicitar.
   Necesito: revisión de Claude.
+
 - 2026-11-28 14:00 · claude · 6.11 · READY-FOR-REVIEW
   Qué: PR #80 listo (roles por espacio en `/api/v1/workspace/` y «Tu rol: …» en la web; 237 tests OK, typecheck/tests/build web OK, sin migraciones).
   Afecta a: nada.
