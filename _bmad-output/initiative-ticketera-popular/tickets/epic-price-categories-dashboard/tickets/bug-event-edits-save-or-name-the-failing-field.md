@@ -83,6 +83,7 @@ Same shape as story 1. The edit page passes the whole event from the preview res
 - sibling — _bmad-output/initiative-ticketera-popular/tickets/epic-price-categories-dashboard/tickets/bug-performance-edits-save-or-name-the-failing-field.md, the same defect on performances
 - prd — _bmad-output/planning-artifacts/prds/prd-ticketera-popular-2026-11-10/prd.md, FR-1
 - design — _bmad-output/initiative-ticketera-popular/ux-ticketera-popular/EXPERIENCE.md, Accessibility Floor (every form error is associated with its field and preserved values)
+- tracker — https://github.com/cultura-del-sur/ticketera-popular/issues/75
 
 ## Notes
 
