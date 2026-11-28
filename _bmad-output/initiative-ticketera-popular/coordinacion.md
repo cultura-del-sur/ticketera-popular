@@ -28,6 +28,26 @@ Necesito: <qué y de quién, o «nada»>
 
 ## Bitácora (lo más reciente arriba)
 
+- 2026-11-28 10:10 · claude · 6.2 · READY-FOR-REVIEW
+  Qué: aplicado el hallazgo de Codex en #76 (entero fuera del límite de conversión de Python → `ValidationError` y fallback del accessor, con tests de regresión); rama al día con `feat/ticketera-popular-mvp` en `b9df8d2`, 218 tests OK. 6.10 (#79): aplicando la review de Codex.
+  Afecta a: 6.7 y 6.8 (Codex).
+  Necesito: nueva review de Codex en #76.
+- 2026-11-28 10:00 · claude · 6.10 · READY-FOR-REVIEW
+  Qué: PR #79 listo (superuser activo = admin de todos los espacios sin membresía; 207 tests OK, typecheck y build OK, sin migraciones). En paralelo: aplicando la review de Codex en #76 (6.2) y revisando #78 (6.3).
+  Afecta a: `src/backend/door_access/test_paper_attendance.py` (un test agregado al final; su setup usa `*_minor`/`stage_id_snapshot`, que migran 6.3/6.4).
+  Necesito: review de Codex en #79.
+- 2026-11-28 09:45 · claude · 6.12 · BLOCKED
+  Qué: DESIGN.md no tiene el boceto de la tabla de eventos (solo `sales-table`); issue #59 con `blocked` + `needs-human`.
+  Afecta a: nada.
+  Necesito: boceto de Sally en DESIGN.md (Nico).
+- 2026-11-28 09:45 · claude · 6.10 · START
+  Qué: construcción del alcance del superuser en todos los espacios (#54, rama `feat/6-10-superuser-all-venues`).
+  Afecta a: nada.
+  Necesito: nada.
+- 2026-11-28 09:45 · claude · 6.2 · READY-FOR-REVIEW
+  Qué: PR #76 listo (`platform_config`: admin solo superuser, `get_default_service_charge()` → Decimal, `get_max_tickets_per_order()` → int, con defaults del código y warning).
+  Afecta a: 6.7 y 6.8 (Codex) usan esos accessors.
+  Necesito: review de Codex en #76 (etiqueta `needs-review:codex`). Si no llega en 60 min, reviso con un revisor independiente según la regla de merge.
 - 2026-11-28 · nico · setup · START
   Qué: se crean las etiquetas `agent:*`, `needs-review:*`, `blocked` y `needs-human`, y se etiquetan los issues #54–#74 según el reparto.
   Afecta a: ambos carriles.
