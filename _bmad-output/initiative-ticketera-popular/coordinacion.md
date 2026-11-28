@@ -28,6 +28,11 @@ Necesito: <qué y de quién, o «nada»>
 
 ## Bitácora (lo más reciente arriba)
 
+- 2026-11-28 10:00 · claude · 6.10 · READY-FOR-REVIEW
+  Qué: PR #79 listo (superuser activo = admin de todos los espacios sin membresía; 207 tests OK, typecheck y build OK, sin migraciones). En paralelo: aplicando la review de Codex en #76 (6.2) y revisando #78 (6.3).
+  Afecta a: `src/backend/door_access/test_paper_attendance.py` (un test agregado al final; su setup usa `*_minor`/`stage_id_snapshot`, que migran 6.3/6.4).
+  Necesito: review de Codex en #79.
+
 - 2026-11-28 · [codex] 6.3 · READY-FOR-REVIEW
   Qué: #62 listo en feat/6-3-ars-decimal. Pasaron 204 pruebas backend, 14 carreras PostgreSQL, typecheck y build web. El ensayo demo preservó ARS 20.009,03 en reporte y CSV.
   Afecta a: 6.4 queda a la espera del merge.
