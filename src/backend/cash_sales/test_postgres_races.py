@@ -14,7 +14,8 @@ from django.test import TransactionTestCase
 from django.utils import timezone
 
 from access.models import Venue
-from catalog.models import Event, Performance, SalesStage
+from cash_sales.services import occupied_capacity
+from catalog.models import Event, Performance
 from checkout.models import Order
 from checkout.services import OrderError, reserve_order
 from door_access.models import DoorAssignment
@@ -49,10 +50,6 @@ class PostgreSQLCashSaleRaces(TransactionTestCase):
         self.performance = Performance.objects.create(
             event=event, starts_at=now + timedelta(hours=2), capacity=1,
             base_price="100.00", status="public", publication_at=now - timedelta(days=1),
-        )
-        self.stage = SalesStage.objects.create(
-            performance=self.performance, position=0, opens_at=now - timedelta(days=1),
-            price="100.00", allocation=1,
         )
         DoorAssignment.objects.create(user=self.worker, performance=self.performance,
                                       granted_at=now, granted_by=self.manager)
@@ -108,5 +105,4 @@ class PostgreSQLCashSaleRaces(TransactionTestCase):
         self.assertEqual(len(outcomes), 2)
         self.assertEqual(CashSale.objects.count() + Order.objects.count(), 1)
         self.assertEqual(CashAdmission.objects.count(), CashSale.objects.count())
-        self.stage.refresh_from_db()
-        self.assertEqual(self.stage.claimed_quantity + CashSale.objects.count(), 1)
+        self.assertEqual(occupied_capacity(self.performance), 1)

@@ -15,7 +15,8 @@ from django.utils import timezone
 
 from access import services as access_services
 from access.models import Venue
-from catalog.models import Performance, SalesStage
+from cash_sales.services import occupied_capacity
+from catalog.models import Performance
 from catalog.services import save_event
 from checkout.models import Order, Ticket
 from checkout.services import reserve_order
@@ -72,10 +73,6 @@ class PaymentStartTests(TestCase):
         self.performance = Performance.objects.create(
             event=self.event, starts_at=now + timedelta(days=3), capacity=5,
             base_price="100.00", status="public", publication_at=now - timedelta(days=1),
-        )
-        SalesStage.objects.create(
-            performance=self.performance, position=0, opens_at=now - timedelta(days=1),
-            price="100.00", allocation=5,
         )
 
     def login(self, user, venue):
@@ -180,7 +177,7 @@ class PaymentStartTests(TestCase):
 
     def test_provider_receives_exact_stored_total_for_33_percent_coupon(self):
         self.ready()
-        SalesStage.objects.filter(performance=self.performance).update(price=Decimal("100.02"))
+        Performance.objects.filter(pk=self.performance.pk).update(base_price=Decimal("100.02"))
         Coupon.objects.create(
             event=self.event, code="PROMO33", kind="percent", value=3300, max_ticket_uses=1,
         )
@@ -392,13 +389,9 @@ class PaymentReconciliationTests(PaymentStartTests):
 
     def test_expired_approval_reacquires_and_issues_at_locked_terms(self):
         reconciliation, order, attempt, fake = self.prepare()
-        original_stage_id = order.stage_id_snapshot
         original_total = order.total
-        self.performance.capacity = 6
-        self.performance.save(update_fields=["capacity"])
-        SalesStage.objects.create(performance=self.performance, position=1,
-                                  opens_at=timezone.now() - timedelta(seconds=1),
-                                  price="250.00", allocation=1)
+        self.performance.base_price = Decimal("250.00")
+        self.performance.save(update_fields=["base_price"])
         Order.objects.filter(pk=order.pk).update(expires_at=timezone.now() - timedelta(seconds=1))
         fake.order_response.update(status="processed", status_detail="accredited",
                                    total_paid_amount=fake.order_response["total_amount"])
@@ -407,8 +400,6 @@ class PaymentReconciliationTests(PaymentStartTests):
         self.assertEqual(result["tickets_issued"], 1)
         order.refresh_from_db()
         self.assertEqual(order.status, "issued")
-        self.assertEqual(order.stage_id_snapshot, original_stage_id)
-        self.assertNotEqual(order.stage_id, original_stage_id)
         self.assertEqual(order.total, original_total)
         self.assertIsNotNone(order.late_reacquired_at)
         self.assertIsNotNone(order.released_at)
@@ -466,24 +457,16 @@ class PaymentReconciliationTests(PaymentStartTests):
         self.assertEqual(Ticket.objects.filter(order=order).count(), 0)
         self.assertEqual(replacement.status, "held")
 
-    def test_late_approval_paused_stage_and_closed_sale_do_not_issue(self):
+    def test_late_approval_before_rescheduled_opening_does_not_issue(self):
         reconciliation, order, attempt, fake = self.prepare()
-        first_stage = SalesStage.objects.get(performance=self.performance)
-        first_stage.allocation = 1
-        first_stage.save(update_fields=["allocation"])
-        self.performance.capacity = 6
-        self.performance.save(update_fields=["capacity"])
-        SalesStage.objects.create(performance=self.performance, position=1,
-                                  opens_at=timezone.now() + timedelta(days=1),
-                                  price="250.00", allocation=5)
+        self.performance.sales_open_at = timezone.now() + timedelta(days=1)
+        self.performance.save(update_fields=["sales_open_at"])
         Order.objects.filter(pk=order.pk).update(expires_at=timezone.now() - timedelta(seconds=1))
-        self.reserve()
         fake.order_response.update(status="processed", status_detail="accredited",
                                    total_paid_amount=fake.order_response["total_amount"])
         self.assertEqual(reconciliation.reconcile_attempt(attempt_id=attempt.id, provider=fake)["order_status"], "paid_unfulfilled")
-        self.assertEqual(PaymentException.objects.get(order=order).reason, "stage_unavailable")
+        self.assertEqual(PaymentException.objects.get(order=order).reason, "sales_closed")
         self.assertEqual(Ticket.objects.filter(order=order).count(), 0)
-
 
     def test_late_approval_after_performance_start_is_sales_closed(self):
         reconciliation, order, attempt, fake = self.prepare()
@@ -688,8 +671,7 @@ class ConcurrentPaymentReconciliationTests(TransactionTestCase):
         self.assertEqual(sum(result["tickets_issued"] for result in outcomes), 1)
         self.assertEqual(Ticket.objects.filter(order__in=[first_order, second_order]).count(), 1)
         self.assertEqual(PaymentException.objects.filter(order__in=[first_order, second_order]).count(), 1)
-        stage = SalesStage.objects.get(performance=self.performance)
-        self.assertEqual(stage.claimed_quantity, 5)
+        self.assertEqual(occupied_capacity(self.performance), 5)
 
     def test_late_approval_competes_with_new_reservation_for_last_capacity(self):
         if connection.vendor != "postgresql":
@@ -738,5 +720,5 @@ class ConcurrentPaymentReconciliationTests(TransactionTestCase):
             self.assertEqual(late_result["order_status"], "paid_unfulfilled")
         else:
             self.assertEqual(late_result["order_status"], "issued")
-        self.assertEqual(SalesStage.objects.get(performance=self.performance).claimed_quantity, 5)
+        self.assertEqual(occupied_capacity(self.performance), 5)
         self.assertEqual(Ticket.objects.filter(order=late_order).count() + int(isinstance(new_result, Order)), 1)

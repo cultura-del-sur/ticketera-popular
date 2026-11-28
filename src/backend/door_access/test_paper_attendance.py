@@ -34,7 +34,7 @@ class PaperAttendanceTests(TestCase):
         DoorAssignment.objects.create(user=self.worker, performance=self.performance,
                                       granted_at=self.now, granted_by=self.manager)
         self.order = Order.objects.create(
-            performance=self.performance, stage_id_snapshot=uuid.uuid4(), idempotency_key=uuid.uuid4(),
+            performance=self.performance, idempotency_key=uuid.uuid4(),
             request_fingerprint="x" * 64, buyer_name="Ana", buyer_email="ana@example.com",
             status=Order.Status.ISSUED, quantity=2, currency="ARS", unit_original_price="100.00",
             original_price="200.00", service_fee="0.00", total="200.00",

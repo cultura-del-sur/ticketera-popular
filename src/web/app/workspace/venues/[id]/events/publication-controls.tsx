@@ -56,7 +56,7 @@ export function PublicationControls({ venueId, eventId, performanceId, timezone,
     setMessage("");
     try {
       const result = await changePublication(venueId, eventId, action, performanceId, schedule ? date : undefined);
-      if (!result.ok) { setMessage(result.fields?.publish_at_local ?? result.fields?.stages ?? result.fields?.is_active ?? result.message); return; }
+      if (!result.ok) { setMessage(result.fields?.publish_at_local ?? result.fields?.is_active ?? result.message); return; }
       setMessage(action === "hide"
         ? `${subjectWithArticleCap} quedó ${hiddenAdjective}. Podés volver a ${republish} cuando quieras.`
         : schedule
@@ -78,7 +78,6 @@ export function PublicationControls({ venueId, eventId, performanceId, timezone,
     <p className="publication-status-line" role="status">Estado de {isPerformance ? "la función" : "la ficha"} <strong className="publication-status-badge" data-state={status.state}>{labels[status.state]}</strong></p>
     {effectiveDate && <p className="publication-effective">{dateLabel} {effectiveDate} <span>· hora local del espacio</span></p>}
     <p className="publication-description">{statusDescription}</p>
-    {isPerformance && canPublish && !published && <p className="publication-description">Antes de publicarla, configurá al menos una <a className="publication-stage-link" href={`/workspace/venues/${venueId}/events/${eventId}/performances/${performanceId}/stages`}>etapa de venta</a>.</p>}
     {message && <Alert role="status">{message}</Alert>}
     {canPublish && !published && <div className="publication-immediate"><p className="publication-action-title">¿Querés que se vea ahora?</p><Button className="publication-primary" type="button" disabled={saving} onClick={() => void submit("publish")}>Publicar {subject} ahora</Button></div>}
     {canPublish && !published && <details className="publication-secondary"><summary>{scheduled ? "Cambiar fecha programada" : "Prefiero publicar más adelante"}</summary><div><p>Elegí cuándo querés que {subjectWithArticle} se haga {publicAdjective}. Usá la hora local del espacio.</p><label>Fecha y hora de publicación<input type="datetime-local" value={date} onChange={(event) => setDate(event.target.value)} /></label><Button type="button" variant="outline" disabled={saving || !date} onClick={() => void submit("publish", true)}>{scheduled ? "Guardar nueva fecha" : "Programar publicación"}</Button></div></details>}

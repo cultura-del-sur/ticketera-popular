@@ -19,9 +19,6 @@ class Order(models.Model):
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     performance = models.ForeignKey("catalog.Performance", on_delete=models.PROTECT, related_name="orders")
-    # The stage may be reconfigured after a hold expires; its sale-time UUID remains.
-    stage = models.ForeignKey("catalog.SalesStage", on_delete=models.SET_NULL, null=True, related_name="orders")
-    stage_id_snapshot = models.UUIDField()
     coupon = models.ForeignKey("coupons.Coupon", on_delete=models.PROTECT, null=True, blank=True, related_name="orders")
     idempotency_key = models.UUIDField()
     request_fingerprint = models.CharField(max_length=64)
