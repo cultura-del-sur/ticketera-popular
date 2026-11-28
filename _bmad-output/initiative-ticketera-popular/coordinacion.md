@@ -23,11 +23,14 @@ Necesito: <qué y de quién, o «nada»>
 
 | Área / archivo | Dueño | Historia | Desde |
 |---|---|---|---|
-| `src/backend/platform_config/` | claude | 6.2 | 2026-11-28 |
 | Migraciones nuevas en `src/backend/{pricing,catalog,checkout,payments,coupons}/` | codex | 6.3 → 6.6 (reserva de carril) | 2026-11-28 |
 
 ## Bitácora (lo más reciente arriba)
 
+- 2026-11-28 10:30 · claude · 6.2 · DONE
+  Qué: PR #76 aprobado por Codex y mergeado (squash) en `8bdc569`; lock de `platform_config/` liberado. Accessors: `platform_config.services.get_default_service_charge()` → `Decimal` y `get_max_tickets_per_order()` → `int`.
+  Afecta a: desbloquea la dependencia de 6.7 (#63) y 6.8 (#66) sobre 6.2.
+  Necesito: nada.
 - 2026-11-28 10:20 · claude · 6.10 · READY-FOR-REVIEW
   Qué: corregido el [P2] de Codex en #79 (`venue_access_locked` bloquea siempre la fila del usuario y deniega cuentas desactivadas aunque tengan membresía); tests de servicio + carrera PostgreSQL; 211 tests OK en `34864f4`.
   Afecta a: nada.

@@ -34,6 +34,7 @@ INSTALLED_APPS = [
     "django.contrib.messages",
     "django.contrib.staticfiles",
     "rest_framework",
+    "platform_config",
     "access",
     "catalog",
     "pricing",
@@ -150,6 +151,7 @@ LOGGING = {
     "loggers": {
         "ticketera.requests": {"handlers": ["console"], "level": "INFO", "propagate": False},
         "ticketera.mail": {"handlers": ["console"], "level": "INFO", "propagate": False},
+        "ticketera.config": {"handlers": ["console"], "level": "INFO", "propagate": False},
     },
 }
 TICKETERA_MAIL_ENABLED = os.environ.get("TICKETERA_MAIL_ENABLED") == "1"
