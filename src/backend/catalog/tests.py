@@ -76,6 +76,17 @@ class EventManagementTests(TestCase):
         self.assertEqual(result["artists"], [{"name": "Lula", "email": "nuevo@example.com"}])
         self.assertEqual(result["images"], self.payload["images"])
 
+    def test_changing_fee_units_requires_an_explicit_decimal_string(self):
+        event = services.save_event(actor=self.manager, venue_id=self.venue.id, active_venue_id=self.venue.id, data=self.payload)
+        self.login(self.manager, self.venue)
+        detail = f"{self.list_url}{event.id}/"
+        for changes in ({"fee_kind": "fixed"}, {"fee_kind": "fixed", "fee_value": 25000}):
+            with self.subTest(changes=changes):
+                response = self.patch(detail, changes)
+                self.assertEqual(response.status_code, 400)
+                self.assertIn("fee_value", response.json()["fields"])
+        self.assertEqual(self.client.get(detail).json()["fee_kind"], "percent")
+
     def test_other_venue_and_unknown_event_have_same_denial(self):
         event = services.save_event(actor=self.manager, venue_id=self.venue.id, active_venue_id=self.venue.id, data=self.payload)
         self.login(self.other, self.other_venue)

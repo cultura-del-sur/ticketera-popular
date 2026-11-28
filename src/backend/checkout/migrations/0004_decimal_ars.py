@@ -58,4 +58,14 @@ class Migration(migrations.Migration):
         migrations.AlterField(model_name="order", name="coupon_value",
                               field=models.DecimalField(max_digits=12, decimal_places=2, blank=True, null=True,
                                                         validators=[MinValueValidator(Decimal("0.00"))])),
+        migrations.AddConstraint(
+            model_name="order",
+            constraint=models.CheckConstraint(
+                condition=models.Q(
+                    unit_original_price__gte=0, original_price__gte=0, discount__gte=0,
+                    service_fee__gte=0, total__gte=0, fee_value__gte=0, coupon_value__gte=0,
+                ),
+                name="order_amounts_nonnegative",
+            ),
+        ),
     ]

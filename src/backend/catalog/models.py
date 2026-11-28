@@ -30,6 +30,11 @@ class Event(models.Model):
 
     class Meta:
         ordering = ["-created_at", "id"]
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(fee_value__gte=0, default_price__gte=0), name="event_amounts_nonnegative",
+            ),
+        ]
 
     def __str__(self):
         return self.title
@@ -75,6 +80,9 @@ class Performance(models.Model):
 
     class Meta:
         ordering = ["starts_at", "id"]
+        constraints = [
+            models.CheckConstraint(condition=models.Q(base_price__gte=0), name="performance_price_nonnegative"),
+        ]
 
     def __str__(self):
         return f"{self.event.title} — {self.starts_at}"

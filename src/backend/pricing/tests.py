@@ -75,16 +75,20 @@ class QuoteTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json()["unit_original_price"], "10000.00")
 
-    def test_percentage_fee_rounds_per_ticket_using_decimal_arithmetic(self):
+    def test_percentage_fee_and_coupon_round_half_cent_up_per_ticket(self):
         self.event.fee_kind = "percent"
-        self.event.fee_value = 3333
+        self.event.fee_value = 5000
         self.event.save(update_fields=["fee_kind", "fee_value"])
         self.stage.price = Decimal("1.01")
         self.stage.save(update_fields=["price"])
-        quote = self.post(self.quote_url, {"quantity": 3}).json()
+        Coupon.objects.create(
+            event=self.event, code="MITAD", kind="percent", value=5000, max_ticket_uses=3,
+        )
+        quote = self.post(self.quote_url, {"quantity": 3, "coupon_code": "MITAD"}).json()
         self.assertEqual(quote["original_price"], "3.03")
-        self.assertEqual(quote["service_fee"], "1.02")
-        self.assertEqual(quote["total"], "4.05")
+        self.assertEqual(quote["service_fee"], "1.53")
+        self.assertEqual(quote["discount"], "1.53")
+        self.assertEqual(quote["total"], "3.03")
 
     def test_invalid_or_unavailable_quantity_has_clear_error(self):
         for quantity in (0, 4, True, "2"):

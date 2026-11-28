@@ -1,5 +1,5 @@
 export function money(amount: string): string {
-  const [whole, cents] = amount.split(".");
+  const [whole, cents = "00"] = amount.split(".");
   const pesos = whole.replace(/\B(?=(\d{3})+(?!\d))/g, ".");
   return `$ ${pesos}${cents !== "00" ? `,${cents}` : ""}`;
 }

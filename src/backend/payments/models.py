@@ -61,6 +61,15 @@ class PaymentAttempt(models.Model):
     started_at = models.DateTimeField()
     updated_at = models.DateTimeField(auto_now=True)
 
+    class Meta:
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(amount__gte=0, confirmed_amount__gte=0, processor_deduction__gte=0,
+                                   provider_marketplace_fee__gte=0),
+                name="payment_attempt_amounts_nonnegative",
+            ),
+        ]
+
     def __str__(self):
         return f"{self.order_id} → {self.status}"
 
@@ -126,4 +135,7 @@ class ProviderAdjustment(models.Model):
     observed_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
-        constraints = [models.UniqueConstraint(fields=["attempt", "kind", "provider_resource_id"], name="unique_provider_adjustment")]
+        constraints = [
+            models.UniqueConstraint(fields=["attempt", "kind", "provider_resource_id"], name="unique_provider_adjustment"),
+            models.CheckConstraint(condition=models.Q(amount__gte=0), name="provider_adjustment_amount_nonnegative"),
+        ]

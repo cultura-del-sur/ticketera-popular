@@ -47,4 +47,18 @@ class Migration(migrations.Migration):
         migrations.AddConstraint(model_name="salesstage",
                                  constraint=models.CheckConstraint(condition=models.Q(price__gt=0),
                                                                    name="stage_positive_price")),
+        migrations.AddConstraint(
+            model_name="event",
+            constraint=models.CheckConstraint(
+                condition=models.Q(fee_value__gte=0, default_price__gte=0),
+                name="event_amounts_nonnegative",
+            ),
+        ),
+        migrations.AddConstraint(
+            model_name="performance",
+            constraint=models.CheckConstraint(
+                condition=models.Q(base_price__gte=0),
+                name="performance_price_nonnegative",
+            ),
+        ),
     ]

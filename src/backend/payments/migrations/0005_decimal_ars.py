@@ -49,4 +49,21 @@ class Migration(migrations.Migration):
         migrations.AlterField(model_name="provideradjustment", name="amount",
                               field=models.DecimalField(max_digits=12, decimal_places=2, blank=True, null=True,
                                                         validators=[MinValueValidator(Decimal("0.00"))])),
+        migrations.AddConstraint(
+            model_name="paymentattempt",
+            constraint=models.CheckConstraint(
+                condition=models.Q(
+                    amount__gte=0, confirmed_amount__gte=0, processor_deduction__gte=0,
+                    provider_marketplace_fee__gte=0,
+                ),
+                name="payment_attempt_amounts_nonnegative",
+            ),
+        ),
+        migrations.AddConstraint(
+            model_name="provideradjustment",
+            constraint=models.CheckConstraint(
+                condition=models.Q(amount__gte=0),
+                name="provider_adjustment_amount_nonnegative",
+            ),
+        ),
     ]

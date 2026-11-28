@@ -51,6 +51,11 @@ class Order(models.Model):
     class Meta:
         constraints = [
             models.UniqueConstraint(fields=["performance", "idempotency_key"], name="order_unique_performance_idempotency"),
+            models.CheckConstraint(
+                condition=models.Q(unit_original_price__gte=0, original_price__gte=0, discount__gte=0,
+                                   service_fee__gte=0, total__gte=0, fee_value__gte=0, coupon_value__gte=0),
+                name="order_amounts_nonnegative",
+            ),
         ]
         ordering = ["-created_at", "id"]
 

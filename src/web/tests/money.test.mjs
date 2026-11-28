@@ -4,6 +4,7 @@ import { money, moneyInput, parseMoneyInput } from "../lib/money.ts";
 
 test("ARS uses Argentine separators and preserves cents through edits", () => {
   assert.equal(money("10000.00"), "$ 10.000");
+  assert.equal(money("100"), "$ 100");
   assert.equal(money("10000.05"), "$ 10.000,05");
   assert.equal(parseMoneyInput(moneyInput("10000.05")), "10000.05");
   assert.equal(parseMoneyInput("10.000"), "10000.00");

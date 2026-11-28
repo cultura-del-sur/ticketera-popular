@@ -39,13 +39,15 @@ def _validate(data, *, creating, current=None):
     value = data.get("fee_value", current.fee_value if current else ZERO)
     if kind not in Event.FeeKind.values:
         errors["fee_kind"] = "Elegí importe fijo o porcentaje."
-    if kind == Event.FeeKind.PERCENT:
-        if "fee_value" not in data and current and current.fee_kind == kind:
+    if current and not creating and kind in Event.FeeKind.values and kind != current.fee_kind and "fee_value" not in data:
+        errors["fee_value"] = "Ingresá el importe o porcentaje para el nuevo tipo de cargo."
+    elif kind == Event.FeeKind.PERCENT:
+        if "fee_value" not in data and current and (creating or current.fee_kind == kind):
             value = int(value)
         if type(value) is not int or not 0 <= value <= 10000:
             errors["fee_value"] = "Ingresá un entero entre 0 y 10000."
     else:
-        value = parse_ars(value)
+        value = parse_ars(value) if "fee_value" not in data or isinstance(value, str) else None
         if value is None:
             errors["fee_value"] = "Ingresá un importe válido en ARS."
     default_price = data.get("default_price", current.default_price if current else None)

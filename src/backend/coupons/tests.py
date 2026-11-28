@@ -88,6 +88,17 @@ class CouponTests(TestCase):
         self.assertIn("code", duplicate.json()["fields"])
         self.assertEqual(Coupon.objects.count(), 1)
 
+    def test_changing_coupon_units_requires_an_explicit_decimal_string(self):
+        created = self.coupon()
+        self.assertEqual(created.status_code, 201)
+        detail = f"{self.list_url}{created.json()['id']}/"
+        for changes in ({"kind": "fixed"}, {"kind": "fixed", "value": 5000}):
+            with self.subTest(changes=changes):
+                response = self.client.patch(detail, data=json.dumps(changes), content_type="application/json")
+                self.assertEqual(response.status_code, 400)
+                self.assertIn("value", response.json()["fields"])
+        self.assertEqual(self.client.get(detail).json()["kind"], "percent")
+
     def test_fixed_discount_floor_preserves_original_percentage_fee(self):
         self.assertEqual(self.coupon(kind="fixed", value="2000.00", code="BIGFIXED").status_code, 201)
         quote = self.post_json(self.quote_url, {"quantity": 2, "coupon_code": "bigfixed"}).json()

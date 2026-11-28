@@ -82,13 +82,15 @@ def _validated(data, *, current):
     if kind not in Coupon.Kind.values:
         errors["kind"] = "Elegí porcentaje o importe fijo."
     value = data.get("value", current.value if current else None)
-    if kind == Coupon.Kind.PERCENT:
+    if current and kind in Coupon.Kind.values and kind != current.kind and "value" not in data:
+        errors["value"] = "Ingresá el importe o porcentaje para el nuevo tipo de cupón."
+    elif kind == Coupon.Kind.PERCENT:
         if "value" not in data and current and current.kind == kind:
             value = int(value)
         if type(value) is not int or not 0 < value <= 10000:
             errors["value"] = "Ingresá un entero entre 1 y 10000."
     else:
-        value = parse_ars(value)
+        value = parse_ars(value) if "value" not in data or isinstance(value, str) else None
         if value is None or value <= 0:
             errors["value"] = "Ingresá un importe positivo en ARS."
     maximum = data.get("max_ticket_uses", current.max_ticket_uses if current else None)
@@ -100,7 +102,7 @@ def _validated(data, *, current):
         errors["is_active"] = "Elegí un estado válido."
     if current and used:
         for field, proposed in (("kind", kind), ("value", value)):
-            if field in data and proposed != getattr(current, field):
+            if field in data and field not in errors and proposed != getattr(current, field):
                 errors[field] = "Los términos de un cupón con usos comprometidos no se pueden cambiar."
     if current and used and "code" in data and code != current.code:
         errors["code"] = "El código de un cupón con usos comprometidos no se puede cambiar."
