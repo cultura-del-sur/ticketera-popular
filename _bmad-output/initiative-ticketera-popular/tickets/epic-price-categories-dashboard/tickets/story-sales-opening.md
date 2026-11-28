@@ -6,7 +6,7 @@ parent: epic-price-categories-dashboard
 covers: [R4, R5]
 after: [3]
 assignee: limonrojo-nm
-status: in-progress
+status: in-review
 refined: true
 hitl: false
 risk: high
