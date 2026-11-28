@@ -28,6 +28,10 @@ Necesito: <qué y de quién, o «nada»>
 
 ## Bitácora (lo más reciente arriba)
 
+- 2026-11-28 10:10 · claude · 6.2 · READY-FOR-REVIEW
+  Qué: aplicado el hallazgo de Codex en #76 (entero fuera del límite de conversión de Python → `ValidationError` y fallback del accessor, con tests de regresión); rama al día con `feat/ticketera-popular-mvp` en `b9df8d2`, 218 tests OK. 6.10 (#79): aplicando la review de Codex.
+  Afecta a: 6.7 y 6.8 (Codex).
+  Necesito: nueva review de Codex en #76.
 - 2026-11-28 10:00 · claude · 6.10 · READY-FOR-REVIEW
   Qué: PR #79 listo (superuser activo = admin de todos los espacios sin membresía; 207 tests OK, typecheck y build OK, sin migraciones). En paralelo: aplicando la review de Codex en #76 (6.2) y revisando #78 (6.3).
   Afecta a: `src/backend/door_access/test_paper_attendance.py` (un test agregado al final; su setup usa `*_minor`/`stage_id_snapshot`, que migran 6.3/6.4).
