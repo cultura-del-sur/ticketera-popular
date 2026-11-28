@@ -19,7 +19,7 @@ export default async function PrivateEventPreview({ params }: { params: Promise<
   if (!response.ok) return <main className="ticket-public"><Alert>No pudimos cargar la vista previa del evento.</Alert><Link className="public-back" href={backHref}>Volver a la edición</Link></main>;
   const event = await response.json() as PreviewEvent;
   const publicShape: PublicEvent = {
-    id: event.id, venue_id: id, title: event.title, description: event.description,
+    id: event.id, venue_id: id, venue_slug: "", title: event.title, description: event.description,
     artists: event.artists.map(({ name }) => ({ name })), images: event.images,
     performances: event.performances.map((performance) => ({
       id: performance.id, starts_at: performance.starts_at,
@@ -27,7 +27,7 @@ export default async function PrivateEventPreview({ params }: { params: Promise<
       availability: performance.availability,
     })),
   };
-  return <EventShowcase event={publicShape} venueId={id} preview={{
+  return <EventShowcase event={publicShape} venueSlug="" preview={{
     backHref, manageBase: backHref, eventStatus: event.publication_status.state,
     performanceStatuses: Object.fromEntries(event.performances.map((performance) => [performance.id, performance.publication_status.state])),
   }} />;

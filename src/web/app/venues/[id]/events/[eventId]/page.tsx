@@ -1,3 +1,4 @@
+import { redirect } from "next/navigation";
 import { Alert } from "@/components/ui/alert";
 import { EventShowcase } from "@/components/event-showcase";
 import { publicApiGet } from "@/lib/api";
@@ -9,5 +10,6 @@ export default async function PublicEventPage({ params }: { params: Promise<{ id
   if (response.status === 404) return <main className="ticket-public"><Alert>Este evento no está disponible.</Alert></main>;
   if (!response.ok) return <main className="ticket-public"><Alert>No pudimos cargar el evento. Reintentá actualizando la página.</Alert></main>;
   const event = await response.json() as PublicEvent;
-  return <EventShowcase event={event} venueId={id} />;
+  if (event.venue_slug !== id) redirect(`/venues/${event.venue_slug}/events/${eventId}`);
+  return <EventShowcase event={event} venueSlug={event.venue_slug} />;
 }

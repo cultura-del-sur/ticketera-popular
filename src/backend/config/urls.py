@@ -26,7 +26,7 @@ urlpatterns = [
     path("api/v1/door/", include(door_urlpatterns)),
     path("api/v1/door/", include(cash_sales_urls)),
     path("api/v1/public/performances/<uuid:performance_pk>/availability/", PublicAvailabilityView.as_view()),
-    path("api/v1/public/venues/<uuid:venue_pk>/", PublicVenueView.as_view()),
-    path("api/v1/public/venues/<uuid:venue_pk>/events/", PublicEventListView.as_view()),
-    path("api/v1/public/venues/<uuid:venue_pk>/events/<uuid:event_pk>/", PublicEventDetailView.as_view()),
+    path("api/v1/public/venues/<str:venue_ref>/", PublicVenueView.as_view()),
+    path("api/v1/public/venues/<str:venue_ref>/events/", PublicEventListView.as_view()),
+    path("api/v1/public/venues/<str:venue_ref>/events/<uuid:event_pk>/", PublicEventDetailView.as_view()),
 ]

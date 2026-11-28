@@ -83,7 +83,7 @@ def _public_performance(performance, *, now):
 
 def _public_event(event, *, include_performances, performances=None, now=None):
     result = {
-        "id": str(event.id), "venue_id": str(event.venue_id),
+        "id": str(event.id), "venue_id": str(event.venue_id), "venue_slug": event.venue.slug,
         "title": event.title, "description": event.description,
         "max_tickets_per_order": event.max_tickets_per_order,
         "artists": [{"name": item.name} for item in event.artists.all()],
@@ -100,7 +100,7 @@ def _public_event(event, *, include_performances, performances=None, now=None):
 
 
 def _public_venue(venue):
-    return {"id": str(venue.id), "name": venue.name, "timezone": venue.timezone}
+    return {"id": str(venue.id), "slug": venue.slug, "name": venue.name, "timezone": venue.timezone}
 
 
 def _not_found():
@@ -111,10 +111,10 @@ def _not_found():
 class PublicVenueView(APIView):
     permission_classes = [AllowAny]
 
-    def get(self, request, venue_pk):
+    def get(self, request, venue_ref):
         now = timezone.now()
         try:
-            venue, offers = public.venue_offers(venue_id=venue_pk, now=now)
+            venue, offers = public.venue_offers(venue_ref=venue_ref, now=now)
         except publication.PublicNotFound:
             return _not_found()
         return Response({
@@ -127,10 +127,10 @@ class PublicVenueView(APIView):
 class PublicEventListView(APIView):
     permission_classes = [AllowAny]
 
-    def get(self, request, venue_pk):
+    def get(self, request, venue_ref):
         now = timezone.now()
         try:
-            _, offers = public.venue_offers(venue_id=venue_pk, now=now)
+            _, offers = public.venue_offers(venue_ref=venue_ref, now=now)
         except publication.PublicNotFound:
             return _not_found()
         return Response([_public_event(event, include_performances=True, performances=performances, now=now)
@@ -140,10 +140,11 @@ class PublicEventListView(APIView):
 class PublicEventDetailView(APIView):
     permission_classes = [AllowAny]
 
-    def get(self, request, venue_pk, event_pk):
+    def get(self, request, venue_ref, event_pk):
         now = timezone.now()
         try:
-            event = publication.public_event(venue_id=venue_pk, event_id=event_pk, now=now)
+            venue = public.public_venue(venue_ref=venue_ref)
+            event = publication.public_event(venue_id=venue.id, event_id=event_pk, now=now)
         except publication.PublicNotFound:
             return Response({"code": "not_found", "message": "El evento no está disponible."}, status=404, headers={"Cache-Control": "no-store"})
         return Response(_public_event(event, include_performances=True, now=now), headers={"Cache-Control": "no-store"})

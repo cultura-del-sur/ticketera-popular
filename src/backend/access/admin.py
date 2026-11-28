@@ -26,9 +26,10 @@ class MembershipForm(forms.ModelForm):
 
 @admin.register(Venue)
 class VenueAdmin(admin.ModelAdmin):
-    list_display = ("name", "timezone", "id")
-    fields = ("name", "timezone")
-    search_fields = ("name",)
+    list_display = ("name", "slug", "timezone", "id")
+    fields = ("name", "slug", "timezone")
+    prepopulated_fields = {"slug": ("name",)}
+    search_fields = ("name", "slug")
 
     def has_module_permission(self, request):
         return request.user.is_active and request.user.is_superuser
@@ -49,6 +50,7 @@ class VenueAdmin(admin.ModelAdmin):
         saved = services.save_venue(
             actor=request.user, name=form.cleaned_data["name"],
             timezone_name=form.cleaned_data["timezone"], venue=obj if change else None,
+            slug=form.cleaned_data["slug"],
         )
         obj.pk = saved.pk
 

@@ -273,6 +273,7 @@ def order_status(*, order_id, access_token):
     data = order_data(order)
     data.pop("access_token", None)
     data["venue_id"] = str(order.performance.event.venue_id)
+    data["venue_slug"] = order.performance.event.venue.slug
     data["event_id"] = str(order.performance.event_id)
     data["payment"] = {"status": payment_state,
                        "attempt_id": str(attempt.id) if attempt else None}

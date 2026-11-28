@@ -21,8 +21,8 @@ class PublicOfferTests(TestCase):
         self.performance = self.make_performance(self.event, self.now + timedelta(days=2))
         self.stage(self.performance, self.now - timedelta(hours=1), 25, 800000, 0)
         self.stage(self.performance, self.now + timedelta(hours=1), 75, 1000000, 1)
-        self.venue_url = f"/api/v1/public/venues/{self.venue.id}/"
-        self.detail_url = f"/api/v1/public/venues/{self.venue.id}/events/{self.event.id}/"
+        self.venue_url = f"/api/v1/public/venues/{self.venue.slug}/"
+        self.detail_url = f"/api/v1/public/venues/{self.venue.slug}/events/{self.event.id}/"
 
     def make_event(self, title, *, venue=None, published=True):
         return Event.objects.create(
@@ -57,7 +57,7 @@ class PublicOfferTests(TestCase):
         self.assertEqual(response["Cache-Control"], "no-store")
         payload = response.json()
         self.assertEqual(payload["venue"], {
-            "id": str(self.venue.id), "name": "El Taller", "timezone": self.venue.timezone,
+            "id": str(self.venue.id), "slug": "el-taller", "name": "El Taller", "timezone": self.venue.timezone,
         })
         self.assertEqual([item["id"] for item in payload["events"]], [
             str(self.event.id), str(later.id), str(no_upcoming.id),
@@ -74,13 +74,25 @@ class PublicOfferTests(TestCase):
         private = self.make_event("Borrador", published=False)
         unknown_url = f"{self.venue_url}events/{uuid.uuid4()}/"
         private_url = f"{self.venue_url}events/{private.id}/"
-        other_venue_url = f"/api/v1/public/venues/{self.other_venue.id}/events/{self.event.id}/"
+        other_venue_url = f"/api/v1/public/venues/{self.other_venue.slug}/events/{self.event.id}/"
         answers = [self.client.get(path) for path in (unknown_url, private_url, other_venue_url)]
         self.assertTrue(all(answer.status_code == 404 for answer in answers))
         self.assertEqual(answers[0].json(), answers[1].json())
         self.assertEqual(answers[1].json(), answers[2].json())
         self.assertEqual(self.client.get(f"/api/v1/public/venues/{uuid.uuid4()}/").status_code, 404)
         self.assertEqual(self.client.get(f"/api/v1/public/venues/{self.other_venue.id}/").json()["events"], [])
+
+    def test_venue_is_addressed_by_slug_and_uuid_resolves_to_the_same_slug(self):
+        self.assertEqual(self.venue.slug, "el-taller")
+        by_slug = self.client.get(self.venue_url).json()
+        by_uuid = self.client.get(f"/api/v1/public/venues/{self.venue.id}/").json()
+        self.assertEqual(by_slug["venue"]["slug"], "el-taller")
+        self.assertEqual(by_uuid, by_slug)
+        self.assertEqual(self.client.get(self.detail_url).json()["venue_slug"], "el-taller")
+        legacy_detail = self.client.get(f"/api/v1/public/venues/{self.venue.id}/events/{self.event.id}/")
+        self.assertEqual(legacy_detail.json()["venue_slug"], "el-taller")
+        for missing in ("no-existe", "El-Taller", "el-taller-x"):
+            self.assertEqual(self.client.get(f"/api/v1/public/venues/{missing}/").status_code, 404)
 
     def test_detail_and_individual_availability_share_price_and_pause(self):
         detail = self.client.get(self.detail_url).json()
@@ -114,6 +126,6 @@ class PublicOfferTests(TestCase):
         self.assertIsNone(closed["price_minor"])
         self.assertIsNone(closed["next_opens_at"])
 
-        _, offers = venue_offers(venue_id=self.venue.id, now=self.now)
+        _, offers = venue_offers(venue_ref=self.venue.slug, now=self.now)
         self.assertEqual(offers[-1][0].id, past.id)
         self.assertEqual(offer_availability(performance=past_performance, now=self.now)["state"], "closed")

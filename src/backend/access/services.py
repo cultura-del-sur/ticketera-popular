@@ -3,6 +3,7 @@ import uuid
 from django.db import transaction
 from django.utils import timezone
 
+from . import slugs
 from .models import Venue, VenueMembership
 
 
@@ -15,7 +16,8 @@ def require_platform_admin(actor):
         raise AccessDenied("No tenés permiso para administrar accesos.")
 
 
-def save_venue(*, actor, name, timezone_name, venue=None):
+def save_venue(*, actor, name, timezone_name, venue=None, slug=None):
+    """Create or edit a venue. An empty slug is derived from the name on creation."""
     require_platform_admin(actor)
     if not name.strip():
         raise ValueError("El nombre del espacio es obligatorio.")
@@ -23,6 +25,11 @@ def save_venue(*, actor, name, timezone_name, venue=None):
         venue = venue or Venue()
         venue.name = name.strip()
         venue.timezone = timezone_name
+        if slug:
+            slugs.validate_slug(slug)
+            if Venue.objects.exclude(pk=venue.pk).filter(slug=slug).exists():
+                raise ValueError("Ya hay un espacio con esa dirección.")
+            venue.slug = slug
         venue.save()
         return venue
 

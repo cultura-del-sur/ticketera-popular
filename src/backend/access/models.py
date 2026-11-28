@@ -3,11 +3,23 @@ import uuid
 from django.conf import settings
 from django.db import models
 
+from . import slugs
+
 
 class Venue(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     name = models.CharField(max_length=200)
+    slug = models.CharField(
+        max_length=slugs.MAX_LENGTH, unique=True, blank=True, validators=[slugs.validate_slug],
+        help_text="Dirección pública del espacio (/venues/<slug>) y futuro subdominio. Vacío: se genera desde el nombre.",
+    )
     timezone = models.CharField(max_length=64, default="America/Argentina/Buenos_Aires")
+
+    def save(self, *args, **kwargs):
+        if not self.slug:
+            others = Venue.objects.exclude(pk=self.pk)
+            self.slug = slugs.unique_slug(self.name, taken=lambda value: others.filter(slug=value).exists())
+        super().save(*args, **kwargs)
 
     def __str__(self):
         return self.name

@@ -9,7 +9,7 @@ import { OrderActions } from "./order-actions";
 
 type Ticket = { id: string; human_code: string; status: string; qr_png_data_uri: string };
 type OrderStatus = {
-  id: string; venue_id: string; event_id: string; performance_id: string;
+  id: string; venue_id: string; venue_slug: string; event_id: string; performance_id: string;
   status: "held" | "expired" | "issued" | "paid_unfulfilled";
   expires_at: string; quantity: number;
   price: { original_price_minor: number; discount_minor: number; service_fee_minor: number; total_minor: number; payment_required: boolean };
@@ -66,7 +66,7 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
     return <main className="ticket-public"><Alert>No pudimos leer el estado del pedido. Todavía no podemos confirmar la compra. Actualizá la página para reintentar.</Alert><a className="underline" href={`/orders/${encodeURIComponent(id)}/`}>Actualizar estado</a></main>;
   }
   const state = statusCopy(order);
-  const offerHref = `/venues/${order.venue_id}/events/${order.event_id}/performances/${order.performance_id}`;
+  const offerHref = `/venues/${order.venue_slug}/events/${order.event_id}/performances/${order.performance_id}`;
   const issuedTickets = order.status === "issued" ? order.tickets.filter((ticket) => ticket.status === "valid") : [];
   return <main className="ticket-public">
     <Card className="public-status-card space-y-4 p-4 sm:p-6">

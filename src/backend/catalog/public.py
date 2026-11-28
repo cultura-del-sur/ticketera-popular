@@ -9,21 +9,24 @@ from access.models import Venue
 from . import publication, stages
 
 
-def public_venue(*, venue_id):
-    try:
-        identifier = uuid.UUID(str(venue_id))
-    except (TypeError, ValueError, AttributeError):
-        raise publication.PublicNotFound from None
-    venue = Venue.objects.filter(pk=identifier).first()
+def public_venue(*, venue_ref):
+    """Resolve a public venue by slug, or by UUID so old links can redirect to the slug."""
+    ref = str(venue_ref or "")
+    venue = Venue.objects.filter(slug=ref).first()
+    if venue is None:
+        try:
+            venue = Venue.objects.filter(pk=uuid.UUID(ref)).first()
+        except ValueError:
+            venue = None
     if venue is None:
         raise publication.PublicNotFound
     return venue
 
 
-def venue_offers(*, venue_id, now=None):
+def venue_offers(*, venue_ref, now=None):
     """Return visible events and performances in provisional grid order."""
     now = now or timezone.now()
-    venue = public_venue(venue_id=venue_id)
+    venue = public_venue(venue_ref=venue_ref)
     offers = [
         (event, publication.public_performances(event=event, now=now))
         for event in publication.public_events(venue_id=venue.id, now=now)

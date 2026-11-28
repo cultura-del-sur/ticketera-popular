@@ -14,6 +14,7 @@ export type PublicPerformance = {
 export type PublicEvent = {
   id: string;
   venue_id: string;
+  venue_slug: string;
   title: string;
   description: string;
   artists: { name: string }[];
