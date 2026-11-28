@@ -9,6 +9,9 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import urlparse
 from urllib.request import Request, urlopen
 
+from pricing.money import money_string
+
+
 
 API_BASE = "https://api.mercadopago.com"
 TRUSTED_CHECKOUT_HOSTS = ("mercadopago.com.ar", "mercadopago.com")
@@ -75,8 +78,8 @@ class MercadoPagoOrdersProvider:
         return str(seller_id)
 
     def create_checkout_order(self, *, access_token, idempotency_key, order_id,
-                              amount_minor, buyer_email, title, return_base_url):
-        amount = f"{amount_minor // 100}.{amount_minor % 100:02d}"
+                              amount, buyer_email, title, return_base_url):
+        amount = money_string(amount)
         return_root = return_base_url.rstrip("/") + f"/orders/{order_id}"
         body = {
             "type": "online", "processing_mode": "manual",

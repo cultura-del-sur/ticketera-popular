@@ -1,9 +1,10 @@
 "use client";
 
+import { money } from "@/lib/money";
 import { useRef, useState } from "react";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { money } from "@/lib/public-offers";
+
 import { requestQuote, validateQuote, type Quote } from "./actions";
 import { reserveOrder, type HeldOrder } from "./reserve-action";
 import { confirmInvitation, type IssuedTicket } from "./confirm-invitation-action";
@@ -102,10 +103,10 @@ export function QuoteForm({ performanceId, maxQuantity }: { performanceId: strin
     {errorCode && !quote && !checking && <div className="flex flex-wrap gap-2" aria-label="Opciones para recuperar la cotización"><Button type="button" variant="outline" onClick={() => recalculate(quantity)}>Consultar precio actual</Button>{couponCode && <Button type="button" variant="outline" onClick={() => { setCouponCode(""); recalculate(quantity, ""); }}>Quitar cupón y consultar</Button>}</div>}
     {checking && <p role="status">Verificando precio y disponibilidad…</p>}
     {!quote && !checking && !errorCode && <Button type="button" onClick={() => recalculate(quantity)}>Consultar precio</Button>}
-    {quote && <section aria-label="Desglose de precio" className="public-price-breakdown rounded-md border p-4"><h2 className="text-lg font-semibold">Desglose de precio</h2><dl className="mt-3 grid grid-cols-[1fr_auto] gap-x-4 gap-y-2"><dt>Precio original por entrada</dt><dd>{money(quote.unit_original_price_minor)}</dd><dt>Cantidad</dt><dd>{quote.quantity}</dd><dt>Precio original de entradas</dt><dd>{money(quote.original_price_minor)}</dd><dt>Descuento{quote.coupon_code ? ` (${quote.coupon_code})` : ""}</dt><dd>{money(quote.discount_minor)}</dd><dt>Cargo de servicio</dt><dd>{money(quote.service_fee_minor)}</dd><dt className="border-t pt-2 text-lg font-bold">Total</dt><dd className="border-t pt-2 text-lg font-bold" aria-live="polite">{money(quote.total_minor)}</dd></dl>{!quote.payment_required && <p className="mt-3 font-medium">Invitación gratuita: no se necesita pago.</p>}</section>}
+    {quote && <section aria-label="Desglose de precio" className="public-price-breakdown rounded-md border p-4"><h2 className="text-lg font-semibold">Desglose de precio</h2><dl className="mt-3 grid grid-cols-[1fr_auto] gap-x-4 gap-y-2"><dt>Precio original por entrada</dt><dd>{money(quote.unit_original_price)}</dd><dt>Cantidad</dt><dd>{quote.quantity}</dd><dt>Precio original de entradas</dt><dd>{money(quote.original_price)}</dd><dt>Descuento{quote.coupon_code ? ` (${quote.coupon_code})` : ""}</dt><dd>{money(quote.discount)}</dd><dt>Cargo de servicio</dt><dd>{money(quote.service_fee)}</dd><dt className="border-t pt-2 text-lg font-bold">Total</dt><dd className="border-t pt-2 text-lg font-bold" aria-live="polite">{money(quote.total)}</dd></dl>{!quote.payment_required && <p className="mt-3 font-medium">Invitación gratuita: no se necesita pago.</p>}</section>}
     {quote && !confirmed && <Button type="button" disabled={checking} onClick={continueReview}>Verificar precio antes de continuar</Button>}
     {confirmed && quote && !order && <form onSubmit={reserve} className="public-buyer-form space-y-4 rounded-md border p-4"><h2 className="font-semibold">Reservar entradas por 15 minutos</h2><label className="block">Nombre de quien compra<input required value={buyerName} onChange={(e) => setBuyerName(e.target.value)} className="mt-1 block w-full rounded-md border px-3 py-2" /></label><label className="block">Correo para recibir las entradas<input type="email" required value={buyerEmail} onChange={(e) => setBuyerEmail(e.target.value)} className="mt-1 block w-full rounded-md border px-3 py-2" /></label><Button type="submit" disabled={checking}>Reservar {quote.quantity} entrada{quote.quantity === 1 ? "" : "s"}</Button></form>}
-    {order?.status === "held" && <Alert>Reserva confirmada: {order.id}. Vence el {new Date(order.expires_at).toLocaleString("es-AR")}. Total reservado: {money(order.price.total_minor)}. Guardá esta referencia.</Alert>}
+    {order?.status === "held" && <Alert>Reserva confirmada: {order.id}. Vence el {new Date(order.expires_at).toLocaleString("es-AR")}. Total reservado: {money(order.price.total)}. Guardá esta referencia.</Alert>}
     {order?.status === "expired" && <Alert>La reserva {order.id} venció. Solicitá una nueva cotización para reservar otra vez. <Button type="button" variant="outline" onClick={() => recalculate(quantity)}>Nueva cotización</Button></Alert>}
     {order?.status === "issued" && <Alert>Invitación confirmada. Se emitieron {tickets.length} entrada{tickets.length === 1 ? "" : "s"}.</Alert>}
     {order?.status === "held" && !order.price.payment_required && tickets.length === 0 && <Button type="button" disabled={checking} onClick={issueInvitation}>Confirmar invitación sin pago</Button>}

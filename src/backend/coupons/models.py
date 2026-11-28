@@ -2,6 +2,8 @@ import uuid
 
 from django.db import models
 
+from pricing.money import NONNEGATIVE
+
 
 class Coupon(models.Model):
     class Kind(models.TextChoices):
@@ -12,8 +14,8 @@ class Coupon(models.Model):
     event = models.ForeignKey("catalog.Event", on_delete=models.PROTECT, related_name="coupons")
     code = models.CharField(max_length=32)
     kind = models.CharField(max_length=7, choices=Kind.choices)
-    # Percent: basis points. Fixed: ARS minor units per ticket.
-    value = models.PositiveIntegerField()
+    # Percent: basis points. Fixed: ARS per ticket.
+    value = models.DecimalField(max_digits=12, decimal_places=2, validators=NONNEGATIVE)
     max_ticket_uses = models.PositiveIntegerField()
     reserved_uses = models.PositiveIntegerField(default=0)
     redeemed_uses = models.PositiveIntegerField(default=0)

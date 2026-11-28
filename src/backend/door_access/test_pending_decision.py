@@ -19,7 +19,7 @@ class PendingBuyerDecisionTests(TestCase):
         PaperAdmissionTests.setUp(self)
         self.pending = self._order(buyer="Pablo", quantity=2)
         self.attempt = PaymentAttempt.objects.create(
-            order=self.pending, destination=self.destination, amount_minor=self.pending.total_minor,
+            order=self.pending, destination=self.destination, amount=self.pending.total,
             credential_fingerprint=self.destination.credential_fingerprint,
             started_at=timezone.now(), status=PaymentAttempt.Status.REDIRECT_READY,
             provider_order_id="mp-pending-decision", outcome=PaymentAttempt.Outcome.PENDING,

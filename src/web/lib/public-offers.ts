@@ -5,7 +5,7 @@ export type PublicPerformance = {
   venue_timezone: string;
   availability: {
     state: "not_configured" | "not_yet_open" | "available" | "paused" | "exhausted" | "closed";
-    price_minor: number | null;
+    price: string | null;
     available_quantity: number;
     next_opens_at: string | null;
   };
@@ -31,8 +31,4 @@ export function offerLabel(state: PublicPerformance["availability"]["state"]): s
     exhausted: "Entradas agotadas",
     closed: "Venta cerrada",
   }[state];
-}
-
-export function money(minor: number): string {
-  return new Intl.NumberFormat("es-AR", { style: "currency", currency: "ARS" }).format(minor / 100);
 }

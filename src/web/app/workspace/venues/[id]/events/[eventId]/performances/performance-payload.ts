@@ -1,15 +1,15 @@
 // Pure helpers for the performance save action. No Next.js imports, so `npm test` can load them.
 
-export type PerformanceInput = { starts_at_local: string; capacity: number; base_price_minor: number };
+export type PerformanceInput = { starts_at_local: string; capacity: number; base_price: string };
 
-export const PERFORMANCE_FIELDS = ["starts_at_local", "capacity", "base_price_minor"] as const;
+export const PERFORMANCE_FIELDS = ["starts_at_local", "capacity", "base_price"] as const;
 
 const GENERIC_MESSAGE = "No pudimos guardar la función.";
 
 // The API returns read-only keys (id, status, publication_status…) and rejects them on write,
 // so the request body carries only the editable fields.
 export function performanceInput(value: PerformanceInput): PerformanceInput {
-  return { starts_at_local: value.starts_at_local, capacity: value.capacity, base_price_minor: value.base_price_minor };
+  return { starts_at_local: value.starts_at_local, capacity: value.capacity, base_price: value.base_price };
 }
 
 export type PerformanceFailure = { message: string; fields: Record<string, string> };

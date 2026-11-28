@@ -1,3 +1,4 @@
+from decimal import Decimal
 import json
 from datetime import timedelta
 
@@ -25,7 +26,7 @@ class QuoteTests(TestCase):
             actor=manager, venue_id=venue.id, active_venue_id=venue.id,
             data={
                 "title": "Música", "description": "En vivo", "artists": [{"name": "Lula"}],
-                "images": [], "fee_kind": "fixed", "fee_value": 12500,
+                "images": [], "fee_kind": "fixed", "fee_value": "125.00",
                 "max_tickets_per_order": 3,
             },
         )
@@ -35,16 +36,16 @@ class QuoteTests(TestCase):
         self.event.save(update_fields=["status", "publication_at"])
         self.performance = Performance.objects.create(
             event=self.event, starts_at=now + timedelta(days=10),
-            capacity=10, base_price_minor=100000,
+            capacity=10, base_price="1000.00",
             status="public", publication_at=now - timedelta(days=1),
         )
         self.stage = SalesStage.objects.create(
             performance=self.performance, position=0,
-            opens_at=now - timedelta(days=1), price_minor=100000, allocation=5,
+            opens_at=now - timedelta(days=1), price="1000.00", allocation=5,
         )
         self.next_stage = SalesStage.objects.create(
             performance=self.performance, position=1,
-            opens_at=now + timedelta(days=1), price_minor=150000, allocation=5,
+            opens_at=now + timedelta(days=1), price="1500.00", allocation=5,
         )
         self.quote_url = f"/api/v1/public/performances/{self.performance.id}/quote/"
         self.validate_url = f"{self.quote_url}validate/"
@@ -52,32 +53,42 @@ class QuoteTests(TestCase):
     def post(self, url, body):
         return self.client.post(url, data=json.dumps(body), content_type="application/json")
 
-    def test_fixed_fee_and_quantity_are_all_integer_minor_units(self):
+    def test_fixed_fee_and_quantity_use_decimal_ars(self):
         response = self.post(self.quote_url, {"quantity": 2})
         self.assertEqual(response.status_code, 200)
         quote = response.json()
         self.assertEqual(quote["currency"], "ARS")
         self.assertEqual(quote["quantity"], 2)
-        self.assertEqual(quote["unit_original_price_minor"], 100000)
-        self.assertEqual(quote["original_price_minor"], 200000)
-        self.assertEqual(quote["discount_minor"], 0)
-        self.assertEqual(quote["service_fee_minor"], 25000)
-        self.assertEqual(quote["total_minor"], 225000)
+        self.assertEqual(quote["unit_original_price"], "1000.00")
+        self.assertEqual(quote["original_price"], "2000.00")
+        self.assertEqual(quote["discount"], "0.00")
+        self.assertEqual(quote["service_fee"], "250.00")
+        self.assertEqual(quote["total"], "2250.00")
         self.assertEqual(response["Cache-Control"], "no-store")
         valid = self.post(self.validate_url, {"quote_token": quote["quote_token"]})
         self.assertEqual(valid.status_code, 200)
         self.assertTrue(valid.json()["valid"])
 
-    def test_percentage_fee_rounds_per_ticket_using_integer_arithmetic(self):
+    def test_quote_serializes_a_10000_peso_ticket(self):
+        SalesStage.objects.filter(pk=self.stage.pk).update(price=Decimal("10000.00"))
+        response = self.post(self.quote_url, {"quantity": 1})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["unit_original_price"], "10000.00")
+
+    def test_percentage_fee_and_coupon_round_half_cent_up_per_ticket(self):
         self.event.fee_kind = "percent"
-        self.event.fee_value = 3333
+        self.event.fee_value = 5000
         self.event.save(update_fields=["fee_kind", "fee_value"])
-        self.stage.price_minor = 101
-        self.stage.save(update_fields=["price_minor"])
-        quote = self.post(self.quote_url, {"quantity": 3}).json()
-        self.assertEqual(quote["original_price_minor"], 303)
-        self.assertEqual(quote["service_fee_minor"], 102)
-        self.assertEqual(quote["total_minor"], 405)
+        self.stage.price = Decimal("1.01")
+        self.stage.save(update_fields=["price"])
+        Coupon.objects.create(
+            event=self.event, code="MITAD", kind="percent", value=5000, max_ticket_uses=3,
+        )
+        quote = self.post(self.quote_url, {"quantity": 3, "coupon_code": "MITAD"}).json()
+        self.assertEqual(quote["original_price"], "3.03")
+        self.assertEqual(quote["service_fee"], "1.53")
+        self.assertEqual(quote["discount"], "1.53")
+        self.assertEqual(quote["total"], "3.03")
 
     def test_invalid_or_unavailable_quantity_has_clear_error(self):
         for quantity in (0, 4, True, "2"):
@@ -99,8 +110,8 @@ class QuoteTests(TestCase):
         self.assertEqual(stale.status_code, 409)
         self.assertEqual(stale.json()["code"], "quote_changed")
         fresh = self.post(self.quote_url, {"quantity": 2}).json()
-        self.assertEqual(fresh["unit_original_price_minor"], 150000)
-        self.event.fee_value = 5000
+        self.assertEqual(fresh["unit_original_price"], "1500.00")
+        self.event.fee_value = Decimal("50.00")
         self.event.save(update_fields=["fee_value"])
         self.assertEqual(self.post(self.validate_url, {"quote_token": fresh["quote_token"]}).status_code, 409)
 
@@ -117,19 +128,19 @@ class QuoteTests(TestCase):
 
     def test_fixed_coupon_covering_price_is_free_only_when_no_fee_remains(self):
         coupon = Coupon.objects.create(event=self.event, code="TOTALFIJO", kind="fixed",
-                                       value=150000, max_ticket_uses=2)
+                                       value="1500.00", max_ticket_uses=2)
         with_fee = self.post(self.quote_url, {"quantity": 1, "coupon_code": coupon.code}).json()
-        self.assertEqual(with_fee["discount_minor"], 100000)
-        self.assertEqual(with_fee["service_fee_minor"], 12500)
-        self.assertEqual(with_fee["total_minor"], 12500)
+        self.assertEqual(with_fee["discount"], "1000.00")
+        self.assertEqual(with_fee["service_fee"], "125.00")
+        self.assertEqual(with_fee["total"], "125.00")
         self.assertTrue(with_fee["payment_required"])
 
         self.event.fee_value = 0
         self.event.save(update_fields=["fee_value"])
         free = self.post(self.quote_url, {"quantity": 1, "coupon_code": coupon.code}).json()
-        self.assertEqual(free["discount_minor"], 100000)
-        self.assertEqual(free["service_fee_minor"], 0)
-        self.assertEqual(free["total_minor"], 0)
+        self.assertEqual(free["discount"], "1000.00")
+        self.assertEqual(free["service_fee"], "0.00")
+        self.assertEqual(free["total"], "0.00")
         self.assertFalse(free["payment_required"])
         self.assertEqual(self.post(self.validate_url, {"quote_token": free["quote_token"]}).status_code, 200)
 
@@ -166,4 +177,4 @@ class QuoteTests(TestCase):
     def test_quote_service_can_be_rechecked_by_reservation_under_lock(self):
         result = services.quote(performance_id=self.performance.id, quantity=1)
         validated = services.validate_quote(performance_id=self.performance.id, quote_token=result["quote_token"])
-        self.assertEqual(validated["quote"]["total_minor"], 112500)
+        self.assertEqual(validated["quote"]["total"], "1125.00")

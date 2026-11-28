@@ -31,7 +31,7 @@ class PostgreSQLPendingDecisionRace(TransactionTestCase):
         access_services.grant_venue_admin(actor=platform, user=manager, venue=venue)
         event = Event.objects.create(venue=venue, title="Concierto", description="En vivo")
         performance = Performance.objects.create(event=event, starts_at=timezone.now() + timedelta(days=1),
-                                                 capacity=10, base_price_minor=10000)
+                                                 capacity=10, base_price="100.00")
         now = timezone.now()
         DoorControl.objects.create(performance=performance, mode=DoorControl.Mode.PAPER,
                                    online_sales_closed_at=now, closed_by=manager, locked_at=now)
@@ -39,15 +39,15 @@ class PostgreSQLPendingDecisionRace(TransactionTestCase):
             performance=performance, stage_id_snapshot=uuid.uuid4(),
             idempotency_key=uuid.uuid4(), request_fingerprint="x" * 64,
             buyer_name="Pablo", buyer_email="pablo@example.com", status=Order.Status.HELD,
-            quantity=1, currency="ARS", unit_original_price_minor=10000,
-            original_price_minor=10000, service_fee_minor=0, total_minor=10000,
-            fee_kind="fixed", fee_value=0, payment_required=True,
+            quantity=1, currency="ARS", unit_original_price="100.00",
+            original_price="100.00", service_fee="0.00", total="100.00",
+            fee_kind="fixed", fee_value="0.00", payment_required=True,
             expires_at=now + timedelta(minutes=15),
         )
         destination = PaymentDestination.objects.create(
             venue=venue, environment="test", expected_seller_id="seller-1", credential_ref="TEST_TOKEN",
         )
-        PaymentAttempt.objects.create(order=order, destination=destination, amount_minor=10000,
+        PaymentAttempt.objects.create(order=order, destination=destination, amount="100.00",
                                       started_at=now, outcome=PaymentAttempt.Outcome.PENDING)
         PaperSnapshot.objects.create(performance=performance, generated_at=now,
                                      generated_by=manager, document={"pending_attempts": [

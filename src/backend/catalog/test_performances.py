@@ -25,7 +25,7 @@ class PerformanceTestBase(TestCase):
             data={
                 "title": "Noche de música", "description": "Una noche en El Taller",
                 "artists": [{"name": "Lula"}], "images": [],
-                "default_price_minor": 125000, "max_tickets_per_order": 4,
+                "default_price": "1250.00", "max_tickets_per_order": 4,
             },
         )
         self.list_url = f"/api/v1/venues/{self.venue.id}/events/{self.event.id}/performances/"
@@ -49,7 +49,7 @@ class PerformanceManagementTests(PerformanceTestBase):
         response = self.post(self.list_url, {"starts_at_local": "2026-12-05T21:30", "capacity": 100})
         self.assertEqual(response.status_code, 201)
         item = response.json()
-        self.assertEqual(item["base_price_minor"], 125000)
+        self.assertEqual(item["base_price"], "1250.00")
         self.assertEqual(item["starts_at"], "2026-12-06T00:30:00Z")
         self.assertEqual(item["starts_at_local"], "2026-12-05T21:30")
         self.assertEqual(item["venue_timezone"], "America/Argentina/Buenos_Aires")
@@ -57,16 +57,16 @@ class PerformanceManagementTests(PerformanceTestBase):
         detail = f"{self.list_url}{item['id']}/"
         change_default = self.patch(
             f"/api/v1/venues/{self.venue.id}/events/{self.event.id}/",
-            {"default_price_minor": 200000},
+            {"default_price": "2000.00"},
         )
         self.assertEqual(change_default.status_code, 200)
-        self.assertEqual(self.client.get(detail).json()["base_price_minor"], 125000)
+        self.assertEqual(self.client.get(detail).json()["base_price"], "1250.00")
 
     def test_new_performance_of_published_event_starts_private(self):
         self.event.status = "public"
         self.event.save(update_fields=["status"])
         response = self.post(self.list_url, {
-            "starts_at_local": "2026-12-06T22:00", "capacity": 50, "base_price_minor": 90000,
+            "starts_at_local": "2026-12-06T22:00", "capacity": 50, "base_price": "900.00",
         })
         self.assertEqual(response.status_code, 201)
         self.assertEqual(response.json()["status"], "draft")
@@ -74,10 +74,10 @@ class PerformanceManagementTests(PerformanceTestBase):
 
     def test_invalid_capacity_price_limit_and_time_are_field_errors(self):
         response = self.post(self.list_url, {
-            "starts_at_local": "2026-12-05T21:30", "capacity": 3, "base_price_minor": 0,
+            "starts_at_local": "2026-12-05T21:30", "capacity": 3, "base_price": "0.00",
         })
         self.assertEqual(response.status_code, 400)
-        self.assertEqual(set(response.json()["fields"]), {"capacity", "base_price_minor"})
+        self.assertEqual(set(response.json()["fields"]), {"capacity", "base_price"})
         self.assertFalse(Performance.objects.exists())
         response = self.post(self.list_url, {
             "starts_at_local": "2026-02-30T21:30", "capacity": 30,
@@ -135,16 +135,16 @@ class PerformanceEditTests(PerformanceTestBase):
         super().setUp()
         self.performance = performances.save_performance(
             actor=self.manager, venue_id=self.venue.id, active_venue_id=self.venue.id, event_id=self.event.id,
-            data={"starts_at_local": "2026-12-20T21:00", "capacity": 80, "base_price_minor": 500000},
+            data={"starts_at_local": "2026-12-20T21:00", "capacity": 80, "base_price": "5000.00"},
         )
         self.sibling = performances.save_performance(
             actor=self.manager, venue_id=self.venue.id, active_venue_id=self.venue.id, event_id=self.event.id,
-            data={"starts_at_local": "2026-12-21T21:00", "capacity": 40, "base_price_minor": 300000},
+            data={"starts_at_local": "2026-12-21T21:00", "capacity": 40, "base_price": "3000.00"},
         )
         self.url = f"{self.list_url}{self.performance.id}/"
 
     def editable(self, **changes):
-        body = {key: self.client.get(self.url).json()[key] for key in ("starts_at_local", "capacity", "base_price_minor")}
+        body = {key: self.client.get(self.url).json()[key] for key in ("starts_at_local", "capacity", "base_price")}
         body.update(changes)
         return body
 
@@ -161,14 +161,14 @@ class PerformanceEditTests(PerformanceTestBase):
 
     def test_the_editable_body_saves_each_change_alone_and_together(self):
         before = self.client.get(self.url).json()["publication_status"]
-        sibling = (self.sibling.starts_at, self.sibling.capacity, self.sibling.base_price_minor)
+        sibling = (self.sibling.starts_at, self.sibling.capacity, self.sibling.base_price)
         for changes, expected in (
             ({"capacity": 90}, {"capacity": 90}),
-            ({"base_price_minor": 650000}, {"base_price_minor": 650000}),
+            ({"base_price": "6500.00"}, {"base_price": "6500.00"}),
             ({"starts_at_local": "2026-12-22T20:30"}, {"starts_at_local": "2026-12-22T20:30"}),
             (
-                {"starts_at_local": "2026-12-23T22:00", "capacity": 120, "base_price_minor": 700000},
-                {"starts_at_local": "2026-12-23T22:00", "capacity": 120, "base_price_minor": 700000},
+                {"starts_at_local": "2026-12-23T22:00", "capacity": 120, "base_price": "7000.00"},
+                {"starts_at_local": "2026-12-23T22:00", "capacity": 120, "base_price": "7000.00"},
             ),
         ):
             with self.subTest(changes=changes):
@@ -179,7 +179,7 @@ class PerformanceEditTests(PerformanceTestBase):
                     self.assertEqual(reloaded[key], value)
                 self.assertEqual(reloaded["publication_status"], before)
         self.sibling.refresh_from_db()
-        self.assertEqual((self.sibling.starts_at, self.sibling.capacity, self.sibling.base_price_minor), sibling)
+        self.assertEqual((self.sibling.starts_at, self.sibling.capacity, self.sibling.base_price), sibling)
 
     def test_each_invalid_edit_is_a_field_error_and_saves_nothing(self):
         saved = self.client.get(self.url).json()
@@ -187,8 +187,8 @@ class PerformanceEditTests(PerformanceTestBase):
             ("capacity", 0),
             ("capacity", 3),  # below the event's per-order maximum of 4
             ("capacity", "90"),
-            ("base_price_minor", 0),
-            ("base_price_minor", -100),
+            ("base_price", 0),
+            ("base_price", -100),
             ("starts_at_local", ""),
             ("starts_at_local", "2026-12-20 21:00"),
             ("starts_at_local", "2026-02-30T21:00"),
@@ -199,5 +199,5 @@ class PerformanceEditTests(PerformanceTestBase):
                 self.assertEqual(set(response.json()["fields"]), {field})
                 self.assertTrue(response.json()["fields"][field])
                 reloaded = self.client.get(self.url).json()
-                for key in ("starts_at_local", "capacity", "base_price_minor"):
+                for key in ("starts_at_local", "capacity", "base_price"):
                     self.assertEqual(reloaded[key], saved[key])

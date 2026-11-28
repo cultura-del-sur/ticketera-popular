@@ -1,3 +1,4 @@
+from decimal import Decimal
 import json
 import uuid
 from datetime import timedelta
@@ -24,11 +25,11 @@ class SalesStageTests(TestCase):
         self.event = Event.objects.create(venue=self.venue, title="Obra", description="Descripción")
         self.performance = Performance.objects.create(
             event=self.event, starts_at=timezone.now() + timedelta(days=30),
-            capacity=100, base_price_minor=1000000,
+            capacity=100, base_price="10000.00",
         )
         self.other_performance = Performance.objects.create(
             event=self.event, starts_at=timezone.now() + timedelta(days=31),
-            capacity=50, base_price_minor=1500000,
+            capacity=50, base_price="15000.00",
         )
         self.scope = dict(actor=self.admin, venue_id=self.venue.id,
                           event_id=self.event.id, performance_id=self.performance.id,
@@ -39,8 +40,8 @@ class SalesStageTests(TestCase):
         first = first or now - timedelta(hours=2)
         second = second or now + timedelta(hours=2)
         return {"stages": [
-            {"opens_at": first.isoformat(), "price_minor": 800000, "allocation": 25},
-            {"opens_at": second.isoformat(), "price_minor": 1000000, "allocation": 75},
+            {"opens_at": first.isoformat(), "price": "8000.00", "allocation": 25},
+            {"opens_at": second.isoformat(), "price": "10000.00", "allocation": 75},
         ]}
 
     def test_save_independent_schedules_and_reject_invalid_without_mutation(self):
@@ -49,7 +50,7 @@ class SalesStageTests(TestCase):
         other_scope = {**self.scope, "performance_id": self.other_performance.id}
         replace_sales_stages(**other_scope, data={"stages": [
             {"opens_at": (timezone.now() - timedelta(hours=1)).isoformat(),
-             "price_minor": 1200000, "allocation": 20},
+             "price": "12000.00", "allocation": 20},
         ]})
         self.assertEqual(self.other_performance.sales_stages.count(), 1)
         invalid = self.schedule()
@@ -70,16 +71,16 @@ class SalesStageTests(TestCase):
         second = now + timedelta(hours=1)
         saved = replace_sales_stages(**self.scope, data=self.schedule(first, second))
         self.assertEqual(stage_availability(performance=self.performance, now=first - timedelta(seconds=1))["state"], "not_yet_open")
-        self.assertEqual(stage_availability(performance=self.performance, now=first)["price_minor"], 800000)
+        self.assertEqual(stage_availability(performance=self.performance, now=first)["price"], Decimal("8000.00"))
         SalesStage.objects.filter(pk=saved[0].pk).update(claimed_quantity=20)
         before = stage_availability(performance=self.performance, now=second - timedelta(seconds=1))
         self.assertEqual((before["state"], before["available_quantity"]), ("available", 5))
         at_open = stage_availability(performance=self.performance, now=second)
-        self.assertEqual((at_open["state"], at_open["price_minor"], at_open["available_quantity"]),
-                         ("available", 1000000, 80))
+        self.assertEqual((at_open["state"], at_open["price"], at_open["available_quantity"]),
+                         ("available", Decimal("10000.00"), 80))
         SalesStage.objects.filter(pk=saved[0].pk).update(claimed_quantity=25)
         paused = stage_availability(performance=self.performance, now=second - timedelta(seconds=1))
-        self.assertEqual((paused["state"], paused["next_opens_at"], paused["price_minor"]),
+        self.assertEqual((paused["state"], paused["next_opens_at"], paused["price"]),
                          ("paused", second, None))
         self.assertEqual(stage_availability(performance=self.performance, now=second)["available_quantity"], 75)
         SalesStage.objects.filter(pk=saved[1].pk).update(claimed_quantity=75)
@@ -101,10 +102,10 @@ class SalesStageTests(TestCase):
         self.assertEqual(denied.json()["code"], "access_denied")
         self.assertNotIn(self.event.title, str(denied.json()))
         invalid = self.client.put(path, data=json.dumps({"stages": [
-            {"opens_at": timezone.now().isoformat(), "price_minor": 0, "allocation": 1},
+            {"opens_at": timezone.now().isoformat(), "price": "0.00", "allocation": 1},
         ]}), content_type="application/json")
         self.assertEqual(invalid.status_code, 400)
-        self.assertIn("stages.0.price_minor", invalid.json()["fields"])
+        self.assertIn("stages.0.price", invalid.json()["fields"])
         self.assertEqual(self.performance.sales_stages.count(), 2)
         unknown = self.client.get(path.replace(str(self.performance.id), str(uuid.uuid4())))
         self.assertEqual(unknown.status_code, 403)
@@ -116,7 +117,7 @@ class SalesStageTests(TestCase):
         session.save()
         path = f"/api/v1/venues/{self.venue.id}/events/{self.event.id}/performances/{self.performance.id}/sales-stages/"
         response = self.client.put(path, data=json.dumps({"stages": [{
-            "opens_at_local": "2026-11-20T18:00", "price_minor": 1000000, "allocation": 25,
+            "opens_at_local": "2026-11-20T18:00", "price": "10000.00", "allocation": 25,
         }]}), content_type="application/json")
         self.assertEqual(response.status_code, 200)
         stage = response.json()["stages"][0]
@@ -134,5 +135,5 @@ class SalesStageTests(TestCase):
         response = self.client.get(path)
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json()["state"], "paused")
-        self.assertIsNone(response.json()["price_minor"])
+        self.assertIsNone(response.json()["price"])
         self.assertIsNotNone(response.json()["next_opens_at"])
