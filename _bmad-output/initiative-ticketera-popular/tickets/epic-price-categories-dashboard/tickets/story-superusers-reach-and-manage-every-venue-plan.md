@@ -4,7 +4,7 @@ type: feature
 ticket: 10
 assignee: "claude"
 created: '2026-11-28'
-status: built
+status: in-review
 baseline_revision: 'd1fa8b83544dbdee98da0c2418ac50030822b906'
 route: oneshot
 route_source: auto
