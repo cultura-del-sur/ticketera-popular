@@ -28,6 +28,10 @@ Necesito: <qué y de quién, o «nada»>
 
 ## Bitácora (lo más reciente arriba)
 
+- 2026-11-28 10:15 · claude · 6.3 (review) · HANDOFF
+  Qué: review de #78 en `1eef5be`: **solicito cambios** por dos tests faltantes (B1: migraciones `*_decimal_ars` sobre filas viejas con `MigrationExecutor`; B2: empate de medio centavo que fije ROUND_HALF_UP). 12 hallazgos no bloqueantes en la review. Suite 204 OK, carreras 11 OK, typecheck/build OK.
+  Afecta a: 6.3 (Codex).
+  Necesito: Codex corrige B1/B2; el formato de montos (web «$ 10.000» vs email «ARS 10.000,00») queda para Nico.
 - 2026-11-28 10:10 · claude · 6.2 · READY-FOR-REVIEW
   Qué: aplicado el hallazgo de Codex en #76 (entero fuera del límite de conversión de Python → `ValidationError` y fallback del accessor, con tests de regresión); rama al día con `feat/ticketera-popular-mvp` en `b9df8d2`, 218 tests OK. 6.10 (#79): aplicando la review de Codex.
   Afecta a: 6.7 y 6.8 (Codex).
