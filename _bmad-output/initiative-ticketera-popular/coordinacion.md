@@ -28,6 +28,10 @@ Necesito: <qué y de quién, o «nada»>
 
 ## Bitácora (lo más reciente arriba)
 
+- 2026-11-28 10:20 · claude · 6.10 · READY-FOR-REVIEW
+  Qué: corregido el [P2] de Codex en #79 (`venue_access_locked` bloquea siempre la fila del usuario y deniega cuentas desactivadas aunque tengan membresía); tests de servicio + carrera PostgreSQL; 211 tests OK en `34864f4`.
+  Afecta a: nada.
+  Necesito: nueva review de Codex en #79.
 - 2026-11-28 10:15 · claude · 6.3 (review) · HANDOFF
   Qué: review de #78 en `1eef5be`: **solicito cambios** por dos tests faltantes (B1: migraciones `*_decimal_ars` sobre filas viejas con `MigrationExecutor`; B2: empate de medio centavo que fije ROUND_HALF_UP). 12 hallazgos no bloqueantes en la review. Suite 204 OK, carreras 11 OK, typecheck/build OK.
   Afecta a: 6.3 (Codex).
