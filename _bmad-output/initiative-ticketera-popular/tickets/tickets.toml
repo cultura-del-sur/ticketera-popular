@@ -1,0 +1,9 @@
+# Initiative breakdown in build order. Epics 1–5 are delivered and live in
+# _bmad-output/planning-artifacts/epics.md (v6 format); the v7 tree starts at Epic 6.
+
+[[epic]]
+id = 6
+slug = "epic-price-categories-dashboard"
+title = "Venues price performances by category with a fixed ARS charge and manage events from a dashboard"
+description = "Venues sell performances in named price categories sharing capacity, with a fixed ARS service charge, ARS Decimal amounts, platform configuration, superuser reach, a dashboard management UI, a public event grid and one uploaded image per event."
+covers = []

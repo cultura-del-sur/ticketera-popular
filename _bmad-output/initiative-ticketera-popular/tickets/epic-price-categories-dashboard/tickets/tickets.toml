@@ -1,0 +1,217 @@
+# Epic 6 breakdown. Table order is build order (scp §5). Ids 1–15 follow the proposal's 6.1–6.15; 16–19 are new.
+
+[[entry]]
+id = 1
+type = "bug"
+title = "Performance edits save or name the failing field"
+description = "Diagnoses and fixes the failing performance PATCH for the date and capacity part of R1 (story 5 covers category edits), and maps API field errors onto the editor's fields."
+verify = "Editing a performance's date and capacity saves and shows the new values; an invalid capacity shows its error on the capacity field; a regression test covers the root cause at API and web-action level."
+covers = ["R1"]
+after = []
+hitl = false
+risk = "medium"
+notes = ["Candidates from the proposal: the capacity < max_tickets_per_order rule and starts_at_local round-tripping."]
+
+[[entry]]
+id = 2
+type = "story"
+title = "Superusers maintain platform configuration in Django Admin"
+description = "Adds a platform_config app with a typed key/value table, superuser-only admin, a typed accessor with code defaults, and a seed migration for DEFAULT_SERVICE_CHARGE and MAX_TICKETS_PER_ORDER. Stories 7 and 8 read it."
+verify = "A superuser edits MAX_TICKETS_PER_ORDER in Django Admin and the accessor returns it; a lowercase key or a non-integer value is refused; a non-superuser staff account cannot see the entries; with the key deleted the accessor returns the code default and logs a warning."
+covers = ["R2"]
+after = []
+hitl = false
+risk = "low"
+
+[[entry]]
+id = 3
+type = "story"
+title = "All amounts are ARS Decimal end to end"
+description = "Converts every monetary field to Decimal(12,2) ARS with one ROUND_HALF_UP helper, decimal-string API amounts, Argentine-format display in web and mobile, and a minor÷100 migration."
+verify = "The backend suite and race tests pass; the API returns \"10000.00\" for a 10,000 ARS ticket; web shows «$ 10.000»; the Mercado Pago preference amount equals the stored total; report and CSV totals on demo fixtures match before and after the migration."
+covers = ["R3"]
+after = [1]
+hitl = false
+risk = "high"
+notes = ["Extra check: create a Mercado Pago sandbox preference for an order with a 33% coupon and confirm the sandbox amount equals the stored total to the cent."]
+
+[[entry]]
+id = 4
+type = "story"
+title = "Performances sell without stages, from an optional opening time"
+description = "Removes SalesStage from model, services, API, web pages and orders; adds Performance.sales_open_at and the new availability rule; checkout and late approval lock capacity and coupon uses only."
+verify = "A public performance with no opening time is available; one with a future opening time shows «aún no está a la venta» with the time; the race suite proves no oversell; no stage page, link or presale copy remains."
+covers = ["R4", "R5"]
+after = [3]
+hitl = false
+risk = "high"
+notes = ["Extra check: run the PostgreSQL race suite twice against a performance with 1 seat left and confirm one order wins."]
+
+[[entry]]
+id = 5
+type = "story"
+title = "Each performance has one or more price categories"
+description = "Adds PriceCategory to performances (name, ARS amount, display order) replacing base_price, with editor and API support; categories with sales cannot be deleted; category edits save or name the failing field (the categories part of R1). Story 16 generates them from event defaults; story 6 sells them."
+verify = "An administrator saves General 10.000 and Jubilados 7.000 on a performance and sees both on its public offer; saving with no category, a duplicate name or a zero amount shows a field error."
+covers = ["R6", "R1"]
+after = [4]
+hitl = false
+risk = "medium"
+
+[[entry]]
+id = 16
+type = "story"
+title = "Event default prices generate each new performance's categories"
+description = "Replaces Event.default_price with a default price configuration (category names and amounts) asked for in the event editor; each new performance gets its categories from it. Builds on story 5's categories."
+verify = "An event with defaults General 10.000 and Jubilados 7.000 creates a new performance that already has both; changing the defaults leaves existing performances unchanged."
+covers = ["R7"]
+after = [5]
+hitl = false
+risk = "low"
+
+[[entry]]
+id = 7
+type = "story"
+title = "Events charge a fixed ARS service charge with a platform default"
+description = "Replaces fee_kind and the percentage fee with Event.service_charge prefilled from DEFAULT_SERVICE_CHARGE (story 2), snapshotted on orders and shown after the ticket price as «Cargo de servicio». Story 6 uses it."
+verify = "With DEFAULT_SERVICE_CHARGE at 1.000, a new event is prefilled with 1.000 and the offer shows «Cargo de servicio $ 1.000» after the price; changing the default afterwards leaves that event and its orders unchanged."
+covers = ["R11"]
+after = [2, 3, 16]
+hitl = false
+risk = "medium"
+
+[[entry]]
+id = 8
+type = "story"
+title = "The per-order ticket limit comes from platform configuration"
+description = "Removes Event.max_tickets_per_order from model, API and editor; quote, reserve and capacity validation read MAX_TICKETS_PER_ORDER (story 2); the buyer UI states the maximum. Story 6 uses it."
+verify = "With MAX_TICKETS_PER_ORDER at 6, the buyer sees «máximo 6 entradas por pedido» and a request for 7 is refused naming 6; the event editor has no limit field."
+covers = ["R12"]
+after = [2, 4, 7]
+hitl = false
+risk = "low"
+
+[[entry]]
+id = 6
+type = "story"
+title = "Buyers order several categories in one order"
+description = "Quote and reserve take lines of category and quantity; orders get OrderLine snapshots and tickets reference their line; coupons, invitations, breakdown, email, order status, sales report and CSV show per-category lines. Uses categories (5), the fixed charge (7) and the platform limit (8)."
+verify = "A buyer orders 2 General and 1 Jubilados with a 50% coupon; the breakdown, email, order status, sales report and CSV all show the same two lines, discount, service charge and total; a 100% invitation for the same mix issues tickets without payment."
+covers = ["R8", "R9", "R10"]
+after = [5, 7, 8]
+hitl = false
+risk = "high"
+notes = ["Extra check: compare the CSV export line sums with the order totals for every demo order after the migration."]
+
+[[entry]]
+id = 19
+type = "story"
+title = "The first-event rehearsal passes on the new pricing model"
+description = "Reruns the story 5.10 automated rehearsal right after the pricing core (story 6), as the proposal asks, with a two-category, fixed-charge event and records the evidence."
+verify = "The automated rehearsal passes end to end and its evidence file is saved under the initiative's evidence/ folder."
+covers = []
+after = [6]
+hitl = false
+risk = "medium"
+
+[[entry]]
+id = 10
+type = "story"
+title = "Superusers reach and manage every venue"
+description = "Lets a superuser see every venue and its events in the workspace and perform every venue-admin action without a membership; other roles keep their scope. Story 11 labels it."
+verify = "A superuser with no membership opens a venue's workspace and publishes one of its events; the existing denial tests for venue admins, artists and door staff still pass."
+covers = ["R14"]
+after = []
+hitl = false
+risk = "medium"
+
+[[entry]]
+id = 11
+type = "story"
+title = "The workspace names the user's role per venue"
+description = "Shows the role (Superadmin, Administración del espacio, Artista, Puerta) as text in the workspace and venue selection, including the superuser reach from story 10."
+verify = "A user who administers one venue and works the door at another sees both roles in text on the venue selection; a superuser sees «Superadmin»."
+covers = ["R15"]
+after = [10]
+hitl = false
+risk = "low"
+
+[[entry]]
+id = 9
+type = "story"
+title = "Administrators upload one image per event to durable storage"
+description = "Replaces the EventImage URL list with one uploaded image with alt text, stored through django-storages in an S3-compatible Railway bucket in staging and production and the filesystem in development; adds the bucket variables to deploy/api.env.example. A person creates the Railway bucket and sets its credentials in staging and production. Story 14 shows the image."
+verify = "Locally, uploading a PNG with alt text shows it on the public event page and replacing it deletes the old file; in staging the file lands in the bucket; a file over the size limit or missing alt text is refused; the staging check is run by the person who set the bucket up."
+covers = ["R13"]
+after = [8]
+hitl = true
+risk = "medium"
+notes = ["A person creates the Railway bucket and sets its credentials in staging and production.", "Assumption: the size limit is 5 MB until the user sets another."]
+
+[[entry]]
+id = 12
+type = "story"
+title = "Venue managers browse events in a filterable table"
+description = "Turns the venue's event list into a dashboard table with search, publication-state and upcoming/past filters kept in the URL, and labeled summaries on narrow screens."
+verify = "Filtering by «Publicado» and «Próximos» and reloading keeps both filters and shows only matching rows with sold over capacity; at 375 px each row reads as a labeled summary."
+covers = ["R16"]
+after = [10]
+hitl = false
+risk = "low"
+unknown = "Has Sally added the event-table sketch to DESIGN.md?"
+
+[[entry]]
+id = 15
+type = "story"
+title = "An artist row being added can be cancelled"
+description = "Adds a cancel control to a new artist row in the event editor that removes it without saving."
+verify = "Adding an artist row and cancelling it leaves the event's artists unchanged after reload."
+covers = ["R19"]
+after = [9]
+hitl = false
+risk = "low"
+
+[[entry]]
+id = 17
+type = "story"
+title = "Hide actions read «Despublicar»"
+description = "Renames «Ocultar evento» and the equivalent performance action to «Despublicar» in the editor and confirmations."
+verify = "The event and performance editors show «Despublicar» and no «Ocultar» label remains in the web app."
+covers = ["R19"]
+after = [9]
+hitl = false
+risk = "low"
+
+[[entry]]
+id = 14
+type = "story"
+title = "Visitors browse a venue's events as a card grid"
+description = "Lists the public venue page's events as a responsive card grid with the uploaded image (story 9), title and next performance, in the existing provisional order."
+verify = "At 375 px the venue page shows one card per row and at 1280 px several; each card shows image (or the fallback), title and next performance."
+covers = ["R18"]
+after = [9]
+hitl = false
+risk = "low"
+
+[[entry]]
+id = 13
+type = "story"
+title = "The event editor uses the dashboard layout"
+description = "Rebuilds the event editor with a title-and-status header and section tabs beneath, on the final fields left by stories 4, 5, 16, 7, 8, 9, 15 and 17, keeping UX-DR18 behavior."
+verify = "Opening an event shows its title and publication status as header with tabs directly beneath; leaving a tab with unsaved changes warns; a field error stays on its field."
+covers = ["R17"]
+after = [4, 16, 7, 8, 9, 15, 17]
+hitl = false
+risk = "medium"
+unknown = "Has Sally added the dashboard editor header sketch to DESIGN.md?"
+
+[[entry]]
+id = 18
+type = "story"
+title = "Refactor sweep"
+description = "Cleans up what the epic's plans and reviews deferred, and removes every remaining SalesStage, *_minor, fee_kind and max_tickets_per_order reference outside migrations; cleanup only."
+verify = "A grep for SalesStage, _minor, fee_kind and max_tickets_per_order in src/ outside migrations returns nothing; the backend suite, npm run typecheck and npm run build pass, and the story 5.10 automated rehearsal passes again."
+covers = []
+after = [1, 2, 3, 4, 5, 16, 7, 8, 6, 19, 10, 11, 9, 12, 15, 17, 14, 13]
+hitl = false
+risk = "low"

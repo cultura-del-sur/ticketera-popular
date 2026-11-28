@@ -214,6 +214,14 @@ Venue administrators select a performance's paper or digital admission mode and 
 
 **Implementation notes:** One atomic admission service serves web and Expo. Mode selection and locking are explicit per performance; paper and digital marking are never simultaneous. Pending-payment exceptions, cash-sale admission, and audited backfill complete the door workflow.
 
+### Epic 6: Price Categories, Global Configuration, and Management Dashboard
+
+Venue administrators price each performance with named categories and a fixed ARS service charge; superusers govern platform-wide defaults; managers work from a dashboard-style event list and editor; visitors browse a public event grid.
+
+**FRs covered:** FR1, FR2, FR4 (revised), FR5 (revised), FR7, FR19, FR20 (new).
+
+**Implementation notes:** Approved in `sprint-change-proposal-2026-11-27.md`. Its stories live in the v7 ticket tree: `_bmad-output/initiative-ticketera-popular/tickets/epic-price-categories-dashboard/`. This file is not updated with them.
+
 ## Epic 1: Access to Venues and Assigned Work
 
 Platform administrators grant venue access, and assigned administrators enter a workspace limited to their venues. This establishes the identity and authorization boundary used when artists and door workers are assigned to events and performances in later epics.
@@ -335,6 +343,8 @@ So that each occurrence can be offered accurately.
 **And** unsaved input remains available for correction.
 
 ### Story 2.3: Schedule Performance Sales Stages [FR4]
+
+> **Superseded (2026-11-28).** Replaced by Epic 6 stories 4 (sales without stages, optional opening) and 5 (price categories), and Backlog 6.B1 (presale redesign). See `sprint-change-proposal-2026-11-27.md`.
 
 As a venue administrator,
 I want to allocate tickets to timed price stages for each performance,
