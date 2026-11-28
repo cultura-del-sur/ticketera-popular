@@ -132,14 +132,14 @@ class VenueAccessTests(TestCase):
         self.assertEqual(selected.status_code, 200)
         services.revoke_venue_admin(actor=self.platform, user=self.person, venue=self.venue)
         state = self.client.get("/api/v1/workspace/").json()
-        self.assertEqual(state, {"venues": [], "activeVenue": None, "accessLost": True})
+        self.assertEqual(state, {"venues": [], "activeVenue": None, "accessLost": True, "otherVenues": []})
         self.assertNotIn("active_venue_id", self.client.session)
         self.assertEqual(self.client.get(f"/api/v1/venues/{self.venue.id}/").status_code, 403)
 
     def test_empty_workspace_and_inaccessible_selection(self):
         self.client.force_login(self.person)
         self.assertEqual(self.client.get("/api/v1/workspace/").json(), {
-            "venues": [], "activeVenue": None, "accessLost": False,
+            "venues": [], "activeVenue": None, "accessLost": False, "otherVenues": [],
         })
         inaccessible = self.client.post("/api/v1/workspace/active-venue/", {
             "venueId": str(self.secret_venue.id),
@@ -231,7 +231,7 @@ class SuperuserReachTests(TestCase):
         }).status_code, 200)
         get_user_model().objects.filter(pk=self.platform.pk).update(is_superuser=False)
         state = self.client.get("/api/v1/workspace/").json()
-        self.assertEqual(state, {"venues": [], "activeVenue": None, "accessLost": True})
+        self.assertEqual(state, {"venues": [], "activeVenue": None, "accessLost": True, "otherVenues": []})
         self.assertEqual(self.client.get(f"/api/v1/venues/{self.venue.id}/").status_code, 403)
         get_user_model().objects.filter(pk=self.platform.pk).update(is_superuser=True, is_active=False)
         self.assertEqual(self.client.get("/api/v1/workspace/").status_code, 403)
@@ -293,3 +293,84 @@ class SuperuserReachTests(TestCase):
         ).exists())
         with transaction.atomic():
             self.assertFalse(services.venue_access_locked(user=self.manager, venue_id=self.venue.id))
+
+
+class WorkspaceRoleTests(TestCase):
+    """R15: the workspace names the user's role at each venue they reach."""
+
+    def setUp(self):
+        from datetime import datetime, timezone as dt_timezone
+
+        from django.utils import timezone
+
+        from artist_access.models import ArtistAssignment
+        from catalog.models import Event, Performance
+        from door_access.models import DoorAssignment
+
+        user_model = get_user_model()
+        self.platform = user_model.objects.create_superuser("root", "root@example.com", "pass123strong")
+        self.person = user_model.objects.create_user("lula", "lula@example.com", "pass123strong")
+        self.taller = Venue.objects.create(name="El Taller")
+        self.sur = Venue.objects.create(name="Arte Sur")
+        self.norte = Venue.objects.create(name="Casa Norte")
+        services.grant_venue_admin(actor=self.platform, user=self.person, venue=self.taller)
+        sur_event = Event.objects.create(venue=self.sur, title="Noche en Sur", description="En vivo")
+        performance = Performance.objects.create(
+            event=sur_event, starts_at=datetime(2026, 12, 6, 0, 30, tzinfo=dt_timezone.utc),
+            capacity=80, base_price="1000.00",
+        )
+        self.door = DoorAssignment.objects.create(
+            user=self.person, performance=performance, granted_at=timezone.now(), granted_by=self.platform,
+        )
+        norte_event = Event.objects.create(venue=self.norte, title="Ciclo Norte", description="Teatro")
+        self.artist = ArtistAssignment.objects.create(
+            user=self.person, event=norte_event, granted_at=timezone.now(), granted_by=self.platform,
+        )
+        self.client.force_login(self.person)
+        self.client.post("/api/v1/workspace/active-venue/", {"venueId": str(self.taller.id)})
+
+    def test_admin_at_one_venue_and_door_at_another_sees_both_roles(self):
+        state = self.client.get("/api/v1/workspace/").json()
+        self.assertEqual([(item["name"], item["roles"]) for item in state["venues"]], [
+            ("El Taller", ["venue_admin"]),
+        ])
+        self.assertEqual([(item["name"], item["roles"]) for item in state["otherVenues"]], [
+            ("Arte Sur", ["door"]), ("Casa Norte", ["artist"]),
+        ])
+        self.assertEqual(state["activeVenue"]["roles"], ["venue_admin"])
+        # Artist and door roles never make a venue selectable as admin.
+        self.assertEqual(self.client.post("/api/v1/workspace/active-venue/", {
+            "venueId": str(self.sur.id),
+        }).status_code, 403)
+
+    def test_roles_combine_at_one_venue_and_drop_when_revoked(self):
+        from django.utils import timezone
+
+        services.grant_venue_admin(actor=self.platform, user=self.person, venue=self.sur)
+        state = self.client.get("/api/v1/workspace/").json()
+        self.assertEqual({item["name"]: item["roles"] for item in state["venues"]}, {
+            "Arte Sur": ["venue_admin", "door"], "El Taller": ["venue_admin"],
+        })
+        self.assertEqual([item["name"] for item in state["otherVenues"]], ["Casa Norte"])
+        self.door.revoked_at = timezone.now()
+        self.door.save(update_fields=["revoked_at"])
+        self.artist.revoked_at = timezone.now()
+        self.artist.save(update_fields=["revoked_at"])
+        services.revoke_venue_admin(actor=self.platform, user=self.person, venue=self.taller)
+        state = self.client.get("/api/v1/workspace/").json()
+        self.assertEqual([(item["name"], item["roles"]) for item in state["venues"]], [
+            ("Arte Sur", ["venue_admin"]),
+        ])
+        self.assertEqual(state["otherVenues"], [])
+
+    def test_superuser_sees_superadmin_at_every_venue(self):
+        # A superuser's own membership is superseded: the label stays «Superadmin».
+        services.grant_venue_admin(actor=self.platform, user=self.platform, venue=self.taller)
+        self.client.force_login(self.platform)
+        self.client.post("/api/v1/workspace/active-venue/", {"venueId": str(self.sur.id)})
+        state = self.client.get("/api/v1/workspace/").json()
+        self.assertEqual([(item["name"], item["roles"]) for item in state["venues"]], [
+            ("Arte Sur", ["superadmin"]), ("Casa Norte", ["superadmin"]), ("El Taller", ["superadmin"]),
+        ])
+        self.assertEqual(state["activeVenue"]["roles"], ["superadmin"])
+        self.assertEqual(state["otherVenues"], [])
