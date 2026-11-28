@@ -9,7 +9,7 @@ const ROLE_LABELS: Record<VenueRole, string> = {
 
 /** The user's roles at one venue as text, in the order the API sends them; unknown codes are skipped. */
 export function roleLabels(roles: readonly string[] | undefined): string[] {
-  return (roles ?? []).flatMap((role) => role in ROLE_LABELS ? [ROLE_LABELS[role as VenueRole]] : []);
+  return (roles ?? []).flatMap((role) => Object.hasOwn(ROLE_LABELS, role) ? [ROLE_LABELS[role as VenueRole]] : []);
 }
 
 /** One line naming the roles, e.g. «Administración del espacio · Puerta». */

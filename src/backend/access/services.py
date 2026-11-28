@@ -172,9 +172,11 @@ def workspace_venues(*, user, active_venue_id):
     active = next((venue for venue in venues if str(venue.id) == active_venue_id), None)
     roles = venue_roles(user=user)
     admin_ids = {venue.id for venue in venues}
-    other_venues = list(Venue.objects.filter(
-        pk__in=[venue_id for venue_id in roles if venue_id not in admin_ids],
-    ).order_by("name", "id"))
+    # Only venues reached solely as artist or door staff; an admin role read in between never lands here.
+    other_venues = list(Venue.objects.filter(pk__in=[
+        venue_id for venue_id, held in roles.items()
+        if venue_id not in admin_ids and not {"superadmin", "venue_admin"} & set(held)
+    ]).order_by("name", "id"))
     return venues, active, active_venue_id is not None and active is None, roles, other_venues
 
 

@@ -13,6 +13,7 @@ test("a superuser reads «Superadmin»", () => {
 
 test("unknown or missing roles never render a raw code", () => {
   assert.deepEqual(roleLabels(["owner", "door"]), ["Puerta"]);
+  assert.deepEqual(roleLabels(["constructor", "toString", "hasOwnProperty"]), []);
   assert.equal(roleText(undefined), "");
   assert.equal(roleText([]), "");
 });

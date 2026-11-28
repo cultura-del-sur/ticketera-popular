@@ -317,7 +317,7 @@ class WorkspaceRoleTests(TestCase):
         sur_event = Event.objects.create(venue=self.sur, title="Noche en Sur", description="En vivo")
         performance = Performance.objects.create(
             event=sur_event, starts_at=datetime(2026, 12, 6, 0, 30, tzinfo=dt_timezone.utc),
-            capacity=80, base_price_minor=100000,
+            capacity=80, base_price="1000.00",
         )
         self.door = DoorAssignment.objects.create(
             user=self.person, performance=performance, granted_at=timezone.now(), granted_by=self.platform,

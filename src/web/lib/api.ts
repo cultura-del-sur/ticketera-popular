@@ -1,9 +1,10 @@
 import "server-only";
 import { cookies } from "next/headers";
+import type { VenueRole } from "@/app/workspace/roles";
 
 export type Venue = { id: string; name: string; timezone: string };
 /** A venue as the workspace lists it, with the user's role codes there (superadmin, venue_admin, artist, door). */
-export type WorkspaceVenue = Venue & { roles: string[] };
+export type WorkspaceVenue = Venue & { roles: VenueRole[] };
 export type WorkspaceState = {
   venues: WorkspaceVenue[]; activeVenue: WorkspaceVenue | null; accessLost: boolean;
   /** Venues the user reaches only as artist or door staff; never selectable as admin. */
