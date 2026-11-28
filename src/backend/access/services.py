@@ -130,10 +130,52 @@ def venue_access_locked(*, user, venue_id):
     ).exists()
 
 
+ROLE_ORDER = ("superadmin", "venue_admin", "artist", "door")
+
+
+def venue_roles(*, user):
+    """Map each venue id the user reaches to their role codes there, in ROLE_ORDER.
+
+    A superuser holds `superadmin` at every venue, which supersedes `venue_admin`;
+    artist and door roles come from live assignments only and never grant admin reach.
+    """
+    from artist_access.models import ArtistAssignment
+    from door_access.models import DoorAssignment
+
+    roles = {}
+
+    def add(venue_id, role):
+        roles.setdefault(venue_id, set()).add(role)
+
+    if is_platform_admin(user):
+        for venue_id in Venue.objects.values_list("id", flat=True):
+            add(venue_id, "superadmin")
+    else:
+        for venue_id in VenueMembership.objects.filter(
+            user=user, revoked_at__isnull=True,
+        ).values_list("venue_id", flat=True):
+            add(venue_id, "venue_admin")
+    for venue_id in ArtistAssignment.objects.filter(
+        user=user, revoked_at__isnull=True,
+    ).values_list("event__venue_id", flat=True):
+        add(venue_id, "artist")
+    for venue_id in DoorAssignment.objects.filter(
+        user=user, revoked_at__isnull=True,
+    ).values_list("performance__event__venue_id", flat=True):
+        add(venue_id, "door")
+    return {venue_id: [role for role in ROLE_ORDER if role in held] for venue_id, held in roles.items()}
+
+
 def workspace_venues(*, user, active_venue_id):
+    """Return (admin venues, active venue, access lost, role map, artist/door-only venues)."""
     venues = assigned_venues(user=user)
     active = next((venue for venue in venues if str(venue.id) == active_venue_id), None)
-    return venues, active, active_venue_id is not None and active is None
+    roles = venue_roles(user=user)
+    admin_ids = {venue.id for venue in venues}
+    other_venues = list(Venue.objects.filter(
+        pk__in=[venue_id for venue_id in roles if venue_id not in admin_ids],
+    ).order_by("name", "id"))
+    return venues, active, active_venue_id is not None and active is None, roles, other_venues
 
 
 def platform_memberships(*, actor):
