@@ -280,7 +280,7 @@ NEW: Each event has a fixed per-ticket service charge in ARS, prefilled from the
 
 | Recipient | Responsibility |
 | --- | --- |
-| **Sofia (bmad-agent-po)** | Turn §4.1 into tickets and reconcile them with the 16 Todo + 2 Backlog draft cards on GitHub Project #3 (avoid duplicates). Set the order above. Mark 2.3 superseded. |
+| **Sofia (bmad-agent-po)** | Turn §4.1 into tickets and reconcile them with the 16 Todo + 2 Backlog cards on GitHub Project #3 (converted from drafts to issues #54–#71 on 2026-11-28) (avoid duplicates). Set the order above. Mark 2.3 superseded. |
 | **John (PM) / Winston (Architect)** | Apply the §4.2 and §4.3 edits to the PRD and architecture as written, or delegate to Developer. No redesign is needed. |
 | **Sally (UX)** | Apply the §4.4 edits and sketch the event table and dashboard editor header before 6.12 and 6.13. |
 | **Amelia (Developer, bmad-build)** | Implement the Epic 6 stories. Keep the PostgreSQL race suite green and rerun the story 5.10 rehearsal after 6.6. |

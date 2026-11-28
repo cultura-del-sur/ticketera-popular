@@ -11,7 +11,7 @@ Esta es la entrada para `bmad-correct-course`. Debe producir la propuesta de cam
 
 ## Proyecto y backlog
 
-Creado el 2026-11-27: https://github.com/orgs/cultura-del-sur/projects/3 («Ticketera Popular MVP», privado, vinculado al repo). Tiene 16 cards en Todo y 2 en Backlog, todas como borradores (draft items).
+Creado el 2026-11-27: https://github.com/orgs/cultura-del-sur/projects/3 («Ticketera Popular MVP», privado, vinculado al repo). Tiene 16 cards en Todo y 2 en Backlog. El 2026-11-28 se convirtieron de borradores (draft items) a issues del repo: #54–#69 en Todo y #70–#71 (pospuestos) en Backlog.
 
 - Crear un GitHub Project **privado** en la org `cultura-del-sur` con columnas Backlog / Todo / In progress / Done.
 - Cargar **todos** los cambios de este documento como cards. Los ítems pospuestos van en Backlog.
