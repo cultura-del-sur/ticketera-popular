@@ -33,7 +33,6 @@ Necesito: <qué y de quién, o «nada»>
   Afecta a: 6.7 y cualquier consumidor de montos ARS.
   Necesito: incorporar el contrato después del merge de 6.3.
 
-<<<<<<< Updated upstream
 - 2026-11-28 09:45 · claude · 6.12 · BLOCKED
   Qué: DESIGN.md no tiene el boceto de la tabla de eventos (solo `sales-table`); issue #59 con `blocked` + `needs-human`.
   Afecta a: nada.
@@ -46,13 +45,11 @@ Necesito: <qué y de quién, o «nada»>
   Qué: PR #76 listo (`platform_config`: admin solo superuser, `get_default_service_charge()` → Decimal, `get_max_tickets_per_order()` → int, con defaults del código y warning).
   Afecta a: 6.7 y 6.8 (Codex) usan esos accessors.
   Necesito: review de Codex en #76 (etiqueta `needs-review:codex`). Si no llega en 60 min, reviso con un revisor independiente según la regla de merge.
-=======
 - 2026-11-28 · [codex] 6.3 · START
   Qué: inicia la conversión de montos a Decimal en feat/6-3-ars-decimal (#62). Se toma 6.1 como entregada por el commit 582c9fa en la rama base.
   Afecta a: migraciones reservadas a Codex y contrato de montos de 6.7.
   Necesito: nada.
 
->>>>>>> Stashed changes
 - 2026-11-28 · nico · setup · START
   Qué: se crean las etiquetas `agent:*`, `needs-review:*`, `blocked` y `needs-human`, y se etiquetan los issues #54–#74 según el reparto.
   Afecta a: ambos carriles.
