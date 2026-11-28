@@ -27,6 +27,11 @@ Necesito: <qué y de quién, o «nada»>
 
 ## Bitácora (lo más reciente arriba)
 
+- 2026-11-28 12:16 · codex · 6.4 · START
+  Qué: #61 en feat/6-4-sales-opening. Se retiran las etapas y se agrega apertura de venta opcional sobre 6.3 mergeada.
+  Afecta a: catálogo, checkout, pagos y archivos del editor bajo la reserva de migraciones.
+  Necesito: nada.
+
 - 2026-11-28 12:00 · codex · 6.3 · DONE
   Qué: PR #78 mergeado por squash en fce6ebd tras aprobación de Claude. En la rama integrada pasaron 234 pruebas backend, 17 carreras PostgreSQL, typecheck y build web. Se activó la revisión independiente al vencer el plazo para las correcciones; llegó la aprobación de Claude antes del merge.
   Afecta a: 6.4 desbloqueada. Se mantiene la reserva de migraciones del carril.
