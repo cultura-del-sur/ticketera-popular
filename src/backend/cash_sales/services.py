@@ -42,23 +42,23 @@ def _payload(data):
     if not isinstance(data, dict):
         raise CashSaleError("invalid_request", "Ingresá los datos de la venta.", status=400)
     errors = {}
-    for key in data.keys() - {"idempotency_key", "quantity", "collected_minor"}:
+    for key in data.keys() - {"idempotency_key", "quantity", "collected"}:
         errors[key] = "Campo desconocido."
     quantity = data.get("quantity")
-    amount = data.get("collected_minor")
+    amount = data.get("collected")
     if type(quantity) is not int or quantity <= 0:
         errors["quantity"] = "Ingresá una cantidad positiva."
     if type(amount) is not int or amount <= 0 or amount > 9223372036854775807:
-        errors["collected_minor"] = "Ingresá un importe positivo válido en centavos."
+        errors["collected"] = "Ingresá un importe positivo válido en centavos."
     elif type(quantity) is int and quantity > 0 and amount < quantity:
-        errors["collected_minor"] = "El total debe cubrir al menos un centavo por entrada."
+        errors["collected"] = "El total debe cubrir al menos un centavo por entrada."
     if errors:
         raise CashSaleError("invalid_request", "Revisá la venta en efectivo.", status=400, fields=errors)
     return _key(data.get("idempotency_key")), quantity, amount
 
 
-def _fingerprint(*, quantity, collected_minor):
-    raw = json.dumps({"quantity": quantity, "collected_minor": collected_minor}, sort_keys=True, separators=(",", ":"))
+def _fingerprint(*, quantity, collected):
+    raw = json.dumps({"quantity": quantity, "collected": collected}, sort_keys=True, separators=(",", ":"))
     return hashlib.sha256(raw.encode()).hexdigest()
 
 
@@ -66,7 +66,7 @@ def sale_data(sale):
     return {
         "id": str(sale.id), "performance_id": str(sale.performance_id),
         "provenance": sale.provenance, "quantity": sale.quantity,
-        "collected_minor": sale.collected_minor,
+        "collected": sale.collected,
         "recorded_at": sale.recorded_at.isoformat(),
         "occurred_on": sale.occurred_on.isoformat() if sale.occurred_on else None,
         "capacity_at_recording": sale.capacity_at_recording,
@@ -124,7 +124,7 @@ def historical_occupancy(performance):
 def record_connected_sale(*, actor, performance_id, data, now=None):
     scoped = require_door_performance(actor=actor, performance_id=performance_id)
     key, quantity, amount = _payload(data)
-    fingerprint = _fingerprint(quantity=quantity, collected_minor=amount)
+    fingerprint = _fingerprint(quantity=quantity, collected=amount)
     performance = Performance.objects.select_for_update().select_related("event__venue").get(pk=scoped.pk)
     if not DoorAssignment.objects.filter(user=actor, performance=performance, revoked_at__isnull=True).exists():
         raise AccessDenied("No tenés acceso a esta función.")
@@ -143,7 +143,7 @@ def record_connected_sale(*, actor, performance_id, data, now=None):
     sale = CashSale.objects.create(
         performance=performance, idempotency_key=key, request_fingerprint=fingerprint,
         provenance=CashSale.Provenance.CONNECTED, quantity=quantity,
-        collected_minor=amount, recorded_by=actor, recorded_at=now,
+        collected=amount, recorded_by=actor, recorded_at=now,
     )
     CashAdmission.objects.bulk_create([
         CashAdmission(sale=sale, position=index, admitted_by=actor, admitted_at=now)
@@ -162,7 +162,7 @@ def _offline_payload(data):
     if not isinstance(data, dict):
         raise CashSaleError("invalid_request", "Ingresá los datos de la venta.", status=400)
     errors = {field: "Campo desconocido." for field in data.keys() -
-              {"idempotency_key", "quantity", "collected_minor", "occurred_on"}}
+              {"idempotency_key", "quantity", "collected", "occurred_on"}}
     try:
         occurred_on = date.fromisoformat(data.get("occurred_on"))
     except (TypeError, ValueError):
@@ -178,9 +178,9 @@ def _offline_payload(data):
     return key, quantity, amount, occurred_on
 
 
-def _offline_fingerprint(*, quantity, collected_minor, occurred_on):
+def _offline_fingerprint(*, quantity, collected, occurred_on):
     raw = json.dumps({"provenance": "offline", "quantity": quantity,
-                      "collected_minor": collected_minor, "occurred_on": occurred_on.isoformat()},
+                      "collected": collected, "occurred_on": occurred_on.isoformat()},
                      sort_keys=True, separators=(",", ":"))
     return hashlib.sha256(raw.encode()).hexdigest()
 
@@ -190,7 +190,7 @@ def record_offline_sale(*, actor, venue_id, event_id, performance_id, active_ven
     scoped = get_performance(actor=actor, venue_id=venue_id, event_id=event_id,
                              performance_id=performance_id, active_venue_id=active_venue_id)
     key, quantity, amount, occurred_on = _offline_payload(data)
-    fingerprint = _offline_fingerprint(quantity=quantity, collected_minor=amount, occurred_on=occurred_on)
+    fingerprint = _offline_fingerprint(quantity=quantity, collected=amount, occurred_on=occurred_on)
     performance = Performance.objects.select_for_update().select_related("event__venue").get(pk=scoped.pk)
     selected_venue(user=actor, venue_id=venue_id, active_venue_id=active_venue_id)
     existing = CashSale.objects.filter(performance=performance, idempotency_key=key).first()
@@ -206,7 +206,7 @@ def record_offline_sale(*, actor, venue_id, event_id, performance_id, active_ven
     overage = max(0, before + quantity - performance.capacity)
     sale = CashSale.objects.create(
         performance=performance, idempotency_key=key, request_fingerprint=fingerprint,
-        provenance=CashSale.Provenance.OFFLINE, quantity=quantity, collected_minor=amount,
+        provenance=CashSale.Provenance.OFFLINE, quantity=quantity, collected=amount,
         recorded_by=actor, recorded_at=now or timezone.now(), occurred_on=occurred_on,
         capacity_at_recording=performance.capacity, occupied_before_recording=before,
         over_capacity_by=overage,

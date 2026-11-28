@@ -31,7 +31,7 @@ class PostgreSQLPaperModeRace(TransactionTestCase):
         event = Event.objects.create(venue=venue, title="Concierto", description="En vivo")
         performance = Performance.objects.create(
             event=event, starts_at=timezone.now() + timedelta(days=1),
-            capacity=20, base_price_minor=10000,
+            capacity=20, base_price=10000,
         )
         DoorAssignment.objects.create(user=worker, performance=performance,
                                       granted_by=manager, granted_at=timezone.now())

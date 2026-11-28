@@ -29,9 +29,9 @@ class SalesExportTests(TestCase):
         self.event = Event.objects.create(venue=self.venue, title="Obra", description="Obra")
         self.secret = Event.objects.create(venue=self.other_venue, title="Secreto", description="Secreto")
         self.performance = Performance.objects.create(event=self.event, starts_at=timezone.now() + timedelta(days=5),
-                                                      capacity=10, base_price_minor=101)
+                                                      capacity=10, base_price=101)
         self.stage = SalesStage.objects.create(performance=self.performance, position=0, opens_at=timezone.now(),
-                                               price_minor=101, allocation=10)
+                                               price=101, allocation=10)
         ArtistAssignment.objects.create(event=self.event, user=self.artist,
                                         granted_at=timezone.now(), granted_by=self.manager)
         self.artist_report = f"/api/v1/artists/events/{self.event.id}/sales/"
@@ -62,8 +62,8 @@ class SalesExportTests(TestCase):
             performance=self.performance, stage=self.stage, stage_id_snapshot=self.stage.id,
             idempotency_key=uuid.uuid4(), request_fingerprint="x" * 64,
             buyer_name=buyer_name, buyer_email="comprador@example.com", quantity=2,
-            unit_original_price_minor=101, original_price_minor=original,
-            discount_minor=discount, service_fee_minor=fee, total_minor=total,
+            unit_original_price=101, original_price=original,
+            discount=discount, service_fee=fee, total=total,
             fee_kind="fixed", fee_value=10, payment_required=not invitation,
             status=Order.Status.ISSUED, expires_at=now + timedelta(minutes=10), issued_at=now,
         )
@@ -76,10 +76,10 @@ class SalesExportTests(TestCase):
                 venue=self.venue, environment="test", expected_seller_id="seller", credential_ref="TEST_TOKEN")
             attempt = PaymentAttempt.objects.create(
                 order=order, destination=destination, credential_fingerprint="x" * 64,
-                amount_minor=total, outcome=PaymentAttempt.Outcome.APPROVED,
+                amount=total, outcome=PaymentAttempt.Outcome.APPROVED,
                 checked_at=now, started_at=now)
             ProviderAdjustment.objects.create(attempt=attempt, kind="refund", provider_resource_id="refund-1",
-                                              amount_minor=50, currency="ARS")
+                                              amount=50, currency="ARS")
         return order
 
     def test_artist_and_admin_csv_match_report_ticket_and_summary_facts(self):
@@ -93,18 +93,18 @@ class SalesExportTests(TestCase):
         self.assertEqual({row["entrada_id"] for row in tickets}, {row["ticket_id"] for row in report["rows"]})
         for row in tickets:
             source = next(item for item in report["rows"] if item["ticket_id"] == row["entrada_id"])
-            self.assertEqual(int(row["precio_original_centavos"]), source["original_price_minor"])
-            self.assertEqual(int(row["descuento_centavos"]), source["discount_minor"])
-            self.assertEqual(int(row["tarifa_servicio_centavos"]), source["service_fee_minor"])
-            self.assertEqual(int(row["total_centavos"]), source["total_minor"])
+            self.assertEqual(int(row["precio_original_ars"]), source["original_price"])
+            self.assertEqual(int(row["descuento_ars"]), source["discount"])
+            self.assertEqual(int(row["tarifa_servicio_ars"]), source["service_fee"])
+            self.assertEqual(int(row["total_ars"]), source["total"])
             self.assertEqual(row["estado_pago"], source["payment_outcome"])
             self.assertEqual(row["fecha_venta"], source["sale_at"])
             self.assertEqual(row["funcion_id"], source["performance_id"])
-        self.assertEqual(sum(int(row["total_centavos"]) for row in tickets), report["filtered_totals"]["total_minor"])
+        self.assertEqual(sum(int(row["total_ars"]) for row in tickets), report["filtered_totals"]["total"])
         total = next(row for row in artist_rows if row["tipo_fila"] == "total_evento")
-        self.assertEqual(int(total["total_centavos"]), report["event_totals"]["total_minor"])
+        self.assertEqual(int(total["total_ars"]), report["event_totals"]["total"])
         self.assertEqual(int(total["cantidad_entradas"]), report["event_totals"]["tickets"])
-        self.assertEqual(next(row for row in artist_rows if row["tipo_fila"] == "ajuste")["importe_ajuste_centavos"], "50")
+        self.assertEqual(next(row for row in artist_rows if row["tipo_fila"] == "ajuste")["importe_ajuste_ars"], "50")
         self.assertNotIn("qr_token", artist_response.content.decode())
         self.assertNotIn("access_token", artist_response.content.decode())
         self.login(self.manager, self.venue)
@@ -123,10 +123,10 @@ class SalesExportTests(TestCase):
         tickets = [row for row in rows if row["tipo_fila"] == "entrada"]
         self.assertEqual(len(tickets), 2)
         self.assertTrue(all(row["canal"] == "invitation" for row in tickets))
-        self.assertEqual(int(next(row for row in rows if row["tipo_fila"] == "total_filtrado")["total_centavos"]),
-                         report["filtered_totals"]["total_minor"])
-        self.assertEqual(int(next(row for row in rows if row["tipo_fila"] == "total_evento")["total_centavos"]),
-                         report["event_totals"]["total_minor"])
+        self.assertEqual(int(next(row for row in rows if row["tipo_fila"] == "total_filtrado")["total_ars"]),
+                         report["filtered_totals"]["total"])
+        self.assertEqual(int(next(row for row in rows if row["tipo_fila"] == "total_evento")["total_ars"]),
+                         report["event_totals"]["total"])
         self.assertFalse(any(row["tipo_fila"] == "ajuste" for row in rows))
         self.assertEqual(self.csv_rows(self.client.get(self.artist_export, {"channel": "cash"}))[0]["tipo_fila"], "total_filtrado")
 
@@ -160,4 +160,4 @@ class SalesExportTests(TestCase):
         rows = self.csv_rows(self.client.get(self.artist_export))
         self.assertEqual([row["tipo_fila"] for row in rows],
                          ["total_filtrado", "total_evento", "total_funcion"])
-        self.assertEqual(next(row for row in rows if row["tipo_fila"] == "total_evento")["total_centavos"], "0")
+        self.assertEqual(next(row for row in rows if row["tipo_fila"] == "total_evento")["total_ars"], "0")

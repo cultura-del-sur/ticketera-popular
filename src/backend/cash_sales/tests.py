@@ -38,9 +38,9 @@ class ConnectedCashSaleTests(TestCase):
         self.event = Event.objects.create(venue=self.venue, title="Obra", description="Obra")
         now = timezone.now()
         self.performance = Performance.objects.create(event=self.event, starts_at=now + timedelta(hours=2),
-                                                      capacity=3, base_price_minor=100)
+                                                      capacity=3, base_price=100)
         self.stage = SalesStage.objects.create(performance=self.performance, position=0,
-                                               opens_at=now - timedelta(days=1), price_minor=100, allocation=3)
+                                               opens_at=now - timedelta(days=1), price=100, allocation=3)
         DoorAssignment.objects.create(user=self.worker, performance=self.performance,
                                       granted_at=now, granted_by=self.manager)
         ArtistAssignment.objects.create(user=self.artist, event=self.event,
@@ -57,9 +57,9 @@ class ConnectedCashSaleTests(TestCase):
             performance=self.performance, stage=self.stage, stage_id_snapshot=self.stage.id,
             idempotency_key=uuid.uuid4(), request_fingerprint="x" * 64,
             buyer_name="Pendiente", buyer_email="pendiente@example.com",
-            status=status, quantity=1, unit_original_price_minor=100,
-            original_price_minor=100, discount_minor=0, service_fee_minor=0,
-            total_minor=100, fee_kind="fixed", fee_value=0, payment_required=True,
+            status=status, quantity=1, unit_original_price=100,
+            original_price=100, discount=0, service_fee=0,
+            total=100, fee_kind="fixed", fee_value=0, payment_required=True,
             expires_at=self.today - timedelta(hours=1),
             released_at=self.today - timedelta(minutes=30) if status == Order.Status.EXPIRED else None,
         )
@@ -86,7 +86,7 @@ class ConnectedCashSaleTests(TestCase):
         self.assertEqual(occupied_capacity(self.performance), 1)
         with patch("cash_sales.services.timezone.now", return_value=self.today):
             response = self.post({"idempotency_key": str(uuid.uuid4()), "quantity": 2,
-                                  "collected_minor": 200})
+                                  "collected": 200})
         self.assertEqual(response.status_code, 201)
         self.assertEqual(occupied_capacity(self.performance), 3)
 
@@ -95,9 +95,9 @@ class ConnectedCashSaleTests(TestCase):
         self.assertEqual(occupied_capacity(self.performance), 1)
         with patch("cash_sales.services.timezone.now", return_value=self.today):
             saved = self.post({"idempotency_key": str(uuid.uuid4()), "quantity": 2,
-                               "collected_minor": 200})
+                               "collected": 200})
             denied = self.post({"idempotency_key": str(uuid.uuid4()), "quantity": 1,
-                                "collected_minor": 100})
+                                "collected": 100})
         self.assertEqual(saved.status_code, 201)
         self.assertEqual(denied.json()["code"], "capacity_exhausted")
 
@@ -128,7 +128,7 @@ class ConnectedCashSaleTests(TestCase):
 
     def test_sale_admits_each_entry_atomically_and_retry_is_idempotent(self):
         key = str(uuid.uuid4())
-        payload = {"idempotency_key": key, "quantity": 2, "collected_minor": 101}
+        payload = {"idempotency_key": key, "quantity": 2, "collected": 101}
         with patch("cash_sales.services.timezone.now", return_value=self.today):
             created = self.post(payload)
             retry = self.post(payload)
@@ -139,7 +139,7 @@ class ConnectedCashSaleTests(TestCase):
         self.assertEqual(CashSale.objects.count(), 1)
         self.assertEqual(CashAdmission.objects.count(), 2)
         self.assertEqual(self.client.get(self.url).json()[0]["id"], created.json()["id"])
-        conflict = self.post({**payload, "collected_minor": 102})
+        conflict = self.post({**payload, "collected": 102})
         self.assertEqual(conflict.status_code, 409)
         self.assertEqual(conflict.json()["code"], "idempotency_conflict")
         self.assertEqual(CashSale.objects.count(), 1)
@@ -149,9 +149,9 @@ class ConnectedCashSaleTests(TestCase):
         self.stage.save(update_fields=["claimed_quantity"])
         with patch("cash_sales.services.timezone.now", return_value=self.today):
             self.assertEqual(self.post({"idempotency_key": str(uuid.uuid4()), "quantity": 2,
-                                        "collected_minor": 201}).status_code, 201)
+                                        "collected": 201}).status_code, 201)
             denied = self.post({"idempotency_key": str(uuid.uuid4()), "quantity": 1,
-                                "collected_minor": 100})
+                                "collected": 100})
         self.assertEqual(denied.status_code, 409)
         self.assertEqual(denied.json()["code"], "capacity_exhausted")
         self.assertEqual(CashAdmission.objects.count(), 2)
@@ -162,9 +162,9 @@ class ConnectedCashSaleTests(TestCase):
             performance=self.performance, stage=self.stage, stage_id_snapshot=self.stage.id,
             idempotency_key=uuid.uuid4(), request_fingerprint="x" * 64,
             buyer_name="Pendiente", buyer_email="pendiente@example.com",
-            status=Order.Status.EXPIRED, quantity=1, unit_original_price_minor=100,
-            original_price_minor=100, discount_minor=0, service_fee_minor=0,
-            total_minor=100, fee_kind="fixed", fee_value=0, payment_required=True,
+            status=Order.Status.EXPIRED, quantity=1, unit_original_price=100,
+            original_price=100, discount=0, service_fee=0,
+            total=100, fee_kind="fixed", fee_value=0, payment_required=True,
             expires_at=self.today - timedelta(minutes=1),
         )
         snapshot = PaperSnapshot.objects.create(performance=self.performance,
@@ -182,9 +182,9 @@ class ConnectedCashSaleTests(TestCase):
         )
         with patch("cash_sales.services.timezone.now", return_value=self.today):
             created = self.post({"idempotency_key": str(uuid.uuid4()), "quantity": 2,
-                                 "collected_minor": 200})
+                                 "collected": 200})
             denied = self.post({"idempotency_key": str(uuid.uuid4()), "quantity": 1,
-                                "collected_minor": 100})
+                                "collected": 100})
         self.assertEqual(created.status_code, 201)
         self.assertEqual(denied.status_code, 409)
         self.assertEqual(denied.json()["code"], "capacity_exhausted")
@@ -195,14 +195,14 @@ class ConnectedCashSaleTests(TestCase):
         # separate local date to avoid midnight-dependent behavior.
         with patch("cash_sales.services.timezone.now", return_value=self.today - timedelta(days=1)):
             wrong_date = self.post({"idempotency_key": str(uuid.uuid4()), "quantity": 1,
-                                    "collected_minor": 100})
+                                    "collected": 100})
         self.assertEqual(wrong_date.status_code, 409)
         self.assertEqual(wrong_date.json()["code"], "wrong_date")
         other_performance = Performance.objects.create(event=self.event, starts_at=self.today,
-                                                       capacity=2, base_price_minor=100)
+                                                       capacity=2, base_price=100)
         denied = self.client.post(f"/api/v1/door/performances/{other_performance.id}/cash-sales/",
                                   data=json.dumps({"idempotency_key": str(uuid.uuid4()), "quantity": 1,
-                                                   "collected_minor": 100}), content_type="application/json")
+                                                   "collected": 100}), content_type="application/json")
         unknown = self.client.post(f"/api/v1/door/performances/{uuid.uuid4()}/cash-sales/",
                                    data="{}", content_type="application/json")
         self.assertEqual(denied.status_code, 403)
@@ -213,19 +213,19 @@ class ConnectedCashSaleTests(TestCase):
         assignment.save(update_fields=["revoked_at", "revoked_by"])
         self.assertEqual(self.client.get(self.url).status_code, 403)
         self.assertEqual(self.post({"idempotency_key": str(uuid.uuid4()), "quantity": 1,
-                                    "collected_minor": 100}).status_code, 403)
+                                    "collected": 100}).status_code, 403)
         self.assertFalse(CashSale.objects.exists())
 
     def test_invalid_amount_and_admission_failure_leave_no_sale(self):
         invalid = self.post({"idempotency_key": str(uuid.uuid4()), "quantity": 1,
-                             "collected_minor": 0})
+                             "collected": 0})
         self.assertEqual(invalid.status_code, 400)
-        self.assertIn("collected_minor", invalid.json()["fields"])
+        self.assertIn("collected", invalid.json()["fields"])
         with patch("cash_sales.services.CashAdmission.objects.bulk_create", side_effect=RuntimeError("write failed")):
             with self.assertRaises(RuntimeError):
                 record_connected_sale(actor=self.worker, performance_id=self.performance.id,
                                       data={"idempotency_key": str(uuid.uuid4()), "quantity": 1,
-                                            "collected_minor": 100}, now=self.today)
+                                            "collected": 100}, now=self.today)
         self.assertFalse(CashSale.objects.exists())
         self.assertFalse(CashAdmission.objects.exists())
 
@@ -234,7 +234,7 @@ class ConnectedCashSaleTests(TestCase):
                                    locked_at=self.today)
         with patch("cash_sales.services.timezone.now", return_value=self.today):
             response = self.post({"idempotency_key": str(uuid.uuid4()), "quantity": 1,
-                                  "collected_minor": 100})
+                                  "collected": 100})
         self.assertEqual(response.status_code, 201)
         self.assertEqual(CashAdmission.objects.count(), 1)
         self.assertNotIn("qr", str(response.json()))
@@ -253,14 +253,14 @@ class ConnectedCashSaleTests(TestCase):
         sale_time = future - timedelta(minutes=30)
         with patch("cash_sales.services.timezone.now", return_value=sale_time):
             self.assertEqual(self.post({"idempotency_key": str(uuid.uuid4()), "quantity": 3,
-                                        "collected_minor": 300}).status_code, 201)
+                                        "collected": 300}).status_code, 201)
         order = Order.objects.create(
             performance=self.performance, stage=self.stage, stage_id_snapshot=self.stage.id,
             idempotency_key=uuid.uuid4(), request_fingerprint="x" * 64,
             buyer_name="Pago tardío", buyer_email="tardio@example.com",
-            status=Order.Status.EXPIRED, quantity=1, unit_original_price_minor=100,
-            original_price_minor=100, discount_minor=0, service_fee_minor=0,
-            total_minor=100, fee_kind="fixed", fee_value=0, payment_required=True,
+            status=Order.Status.EXPIRED, quantity=1, unit_original_price=100,
+            original_price=100, discount=0, service_fee=0,
+            total=100, fee_kind="fixed", fee_value=0, payment_required=True,
             expires_at=sale_time - timedelta(hours=1),
         )
         with transaction.atomic():
@@ -276,13 +276,13 @@ class ConnectedCashSaleTests(TestCase):
     def test_shared_report_and_csv_include_cash_without_buyer_data(self):
         with patch("cash_sales.services.timezone.now", return_value=self.today):
             self.post({"idempotency_key": str(uuid.uuid4()), "quantity": 2,
-                       "collected_minor": 101})
+                       "collected": 101})
         self.client.force_login(self.artist)
         report_url = f"/api/v1/artists/events/{self.event.id}/sales/"
         report = self.client.get(report_url, {"channel": "cash"}).json()
         self.assertEqual(report["event_totals"]["tickets"], 2)
-        self.assertEqual(report["event_totals"]["total_minor"], 101)
-        self.assertEqual(sorted(row["total_minor"] for row in report["rows"]), [50, 51])
+        self.assertEqual(report["event_totals"]["total"], 101)
+        self.assertEqual(sorted(row["total"] for row in report["rows"]), [50, 51])
         self.assertTrue(all(row["provenance"] == "connected" for row in report["rows"]))
         self.assertTrue(all(not row["buyer_name"] and not row["buyer_email"] for row in report["rows"]))
         self.client.force_login(self.manager)
@@ -299,5 +299,5 @@ class ConnectedCashSaleTests(TestCase):
         exported = self.client.get(report_url + "export/", {"channel": "cash"})
         rows = list(csv.DictReader(io.StringIO(exported.content.decode("utf-8-sig"))))
         tickets = [row for row in rows if row["tipo_fila"] == "entrada"]
-        self.assertEqual(sorted(int(row["total_centavos"]) for row in tickets), [50, 51])
+        self.assertEqual(sorted(int(row["total_ars"]) for row in tickets), [50, 51])
         self.assertTrue(all(row["procedencia"] == "connected" for row in tickets))

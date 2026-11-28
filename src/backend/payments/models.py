@@ -2,6 +2,8 @@ import uuid
 
 from django.db import models
 
+from pricing.money import NONNEGATIVE
+
 
 class PaymentDestination(models.Model):
     class Environment(models.TextChoices):
@@ -43,7 +45,7 @@ class PaymentAttempt(models.Model):
     provider_idempotency_key = models.UUIDField(default=uuid.uuid4, unique=True)
     credential_fingerprint = models.CharField(max_length=64)
     provider_order_id = models.CharField(max_length=128, unique=True, null=True, blank=True)
-    amount_minor = models.PositiveBigIntegerField()
+    amount = models.DecimalField(max_digits=12, decimal_places=2, validators=NONNEGATIVE)
     currency = models.CharField(max_length=3, default="ARS")
     checkout_url = models.URLField(max_length=2000, blank=True)
     status = models.CharField(max_length=20, choices=Status.choices, default=Status.CREATING)
@@ -51,9 +53,9 @@ class PaymentAttempt(models.Model):
     outcome = models.CharField(max_length=12, choices=Outcome.choices, default=Outcome.UNKNOWN)
     provider_status = models.CharField(max_length=40, blank=True)
     provider_status_detail = models.CharField(max_length=80, blank=True)
-    confirmed_amount_minor = models.PositiveBigIntegerField(null=True, blank=True)
-    processor_deduction_minor = models.PositiveBigIntegerField(null=True, blank=True)
-    provider_marketplace_fee_minor = models.PositiveBigIntegerField(null=True, blank=True)
+    confirmed_amount = models.DecimalField(max_digits=12, decimal_places=2, validators=NONNEGATIVE, null=True, blank=True)
+    processor_deduction = models.DecimalField(max_digits=12, decimal_places=2, validators=NONNEGATIVE, null=True, blank=True)
+    provider_marketplace_fee = models.DecimalField(max_digits=12, decimal_places=2, validators=NONNEGATIVE, null=True, blank=True)
     provider_payment_id = models.CharField(max_length=128, blank=True)
     checked_at = models.DateTimeField(null=True, blank=True)
     started_at = models.DateTimeField()
@@ -118,7 +120,7 @@ class ProviderAdjustment(models.Model):
     attempt = models.ForeignKey(PaymentAttempt, on_delete=models.PROTECT, related_name="adjustments")
     kind = models.CharField(max_length=24, choices=Kind.choices)
     provider_resource_id = models.CharField(max_length=128)
-    amount_minor = models.PositiveBigIntegerField(null=True, blank=True)
+    amount = models.DecimalField(max_digits=12, decimal_places=2, validators=NONNEGATIVE, null=True, blank=True)
     currency = models.CharField(max_length=3)
     provider_status = models.CharField(max_length=40, blank=True)
     observed_at = models.DateTimeField(auto_now_add=True)

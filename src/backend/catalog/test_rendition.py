@@ -24,7 +24,7 @@ class PerformanceRenditionTests(TestCase):
         self.event = Event.objects.create(venue=self.venue, title="Obra", description="Teatro")
         self.performance = Performance.objects.create(
             event=self.event, starts_at=timezone.now() - timedelta(days=1),
-            capacity=20, base_price_minor=1000,
+            capacity=20, base_price=1000,
         )
         ArtistAssignment.objects.create(event=self.event, user=self.artist,
                                         granted_at=timezone.now(), granted_by=self.manager)

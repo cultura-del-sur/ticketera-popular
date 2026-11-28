@@ -37,10 +37,10 @@ class PaperAdmissionTests(TestCase):
         )
         self.performance = Performance.objects.create(
             event=self.event, starts_at=now + timedelta(days=1), capacity=20,
-            base_price_minor=10000, status="public", publication_at=now - timedelta(days=1),
+            base_price=10000, status="public", publication_at=now - timedelta(days=1),
         )
         SalesStage.objects.create(performance=self.performance, position=0,
-                                  opens_at=now - timedelta(days=1), price_minor=10000, allocation=20)
+                                  opens_at=now - timedelta(days=1), price=10000, allocation=20)
         DoorAssignment.objects.create(user=self.worker, performance=self.performance,
                                       granted_at=now, granted_by=self.manager)
         token = "paper-test-token"
@@ -70,8 +70,8 @@ class PaperAdmissionTests(TestCase):
             performance=self.performance, stage_id_snapshot=uuid.uuid4(),
             idempotency_key=uuid.uuid4(), request_fingerprint="x" * 64,
             buyer_name=buyer, buyer_email="javi@example.com", status=status,
-            quantity=quantity, currency="ARS", unit_original_price_minor=10000,
-            original_price_minor=10000 * quantity, service_fee_minor=0, total_minor=10000 * quantity,
+            quantity=quantity, currency="ARS", unit_original_price=10000,
+            original_price=10000 * quantity, service_fee=0, total=10000 * quantity,
             fee_kind="fixed", fee_value=0, payment_required=True,
             expires_at=now + timedelta(minutes=15),
             issued_at=now if status == Order.Status.ISSUED else None,
@@ -116,7 +116,7 @@ class PaperAdmissionTests(TestCase):
         Ticket.objects.create(order=issued, position=1, human_code="ANA23457", qr_token="qr-ana-2", issued_at=timezone.now())
         pending = self._order(buyer="Pablo")
         attempt = PaymentAttempt.objects.create(
-            order=pending, destination=self.destination, amount_minor=pending.total_minor,
+            order=pending, destination=self.destination, amount=pending.total,
             credential_fingerprint=self.destination.credential_fingerprint,
             started_at=timezone.now(), status=PaymentAttempt.Status.REDIRECT_READY,
             checkout_url="https://www.mercadopago.com.ar/checkout/v1/redirect",

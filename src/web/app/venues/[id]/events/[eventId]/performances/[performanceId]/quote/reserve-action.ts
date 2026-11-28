@@ -3,7 +3,7 @@
 import { cookies } from "next/headers";
 import { apiBase } from "@/lib/api";
 
-export type HeldOrder = { id: string; status: "held" | "expired" | "issued"; expires_at: string; quantity: number; price: { total_minor: number; payment_required: boolean } };
+export type HeldOrder = { id: string; status: "held" | "expired" | "issued"; expires_at: string; quantity: number; price: { total: number; payment_required: boolean } };
 export type ReserveResult = { ok: true; order: HeldOrder } | { ok: false; code: string; message: string; fields?: Record<string, string> };
 
 export async function reserveOrder(performanceId: string, quoteToken: string, buyerName: string, buyerEmail: string, idempotencyKey: string): Promise<ReserveResult> {

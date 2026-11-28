@@ -33,10 +33,10 @@ def _parts(amount, quantity):
 def _totals(rows):
     return {
         "tickets": len(rows),
-        "original_price_minor": sum(row["original_price_minor"] for row in rows),
-        "discount_minor": sum(row["discount_minor"] for row in rows),
-        "service_fee_minor": sum(row["service_fee_minor"] for row in rows),
-        "total_minor": sum(row["total_minor"] for row in rows),
+        "original_price": sum(row["original_price"] for row in rows),
+        "discount": sum(row["discount"] for row in rows),
+        "service_fee": sum(row["service_fee"] for row in rows),
+        "total": sum(row["total"] for row in rows),
     }
 
 
@@ -69,9 +69,9 @@ def _ledger(event):
         order = order_tickets[0].order
         if len(order_tickets) != order.quantity:
             raise ReportIntegrityError("La cantidad de entradas emitidas no coincide con la venta.")
-        original = _parts(order.original_price_minor, order.quantity)
-        discount = _parts(order.discount_minor, order.quantity)
-        fee = _parts(order.service_fee_minor, order.quantity)
+        original = _parts(order.original_price, order.quantity)
+        discount = _parts(order.discount, order.quantity)
+        fee = _parts(order.service_fee, order.quantity)
         payment = _payment(order)
         payment_by_order[str(order.id)] = payment
         for index, ticket in enumerate(order_tickets):
@@ -84,12 +84,12 @@ def _ledger(event):
                 "sale_on": None, "recorded_at": None,
                 "channel": "online" if order.payment_required else "invitation",
                 "buyer_name": order.buyer_name, "buyer_email": order.buyer_email,
-                "original_price_minor": original[index], "discount_minor": discount[index],
-                "service_fee_minor": fee[index], "total_minor": total,
+                "original_price": original[index], "discount": discount[index],
+                "service_fee": fee[index], "total": total,
                 "payment_outcome": payment["outcome"],
                 "provenance": None,
             })
-        if sum(row["total_minor"] for row in rows if row["order_id"] == str(order.id)) != order.total_minor:
+        if sum(row["total"] for row in rows if row["order_id"] == str(order.id)) != order.total:
             raise ReportIntegrityError("Los importes de la venta no concilian.")
     cash_by_sale = {}
     for admission in CashAdmission.objects.filter(sale__performance__event=event).select_related("sale").order_by(
@@ -100,7 +100,7 @@ def _ledger(event):
         sale = admissions[0].sale
         if len(admissions) != sale.quantity:
             raise ReportIntegrityError("La cantidad de ingresos en efectivo no coincide con la venta.")
-        prices = _parts(sale.collected_minor, sale.quantity)
+        prices = _parts(sale.collected, sale.quantity)
         for index, admission in enumerate(admissions):
             rows.append({
                 "ticket_id": str(admission.id), "order_id": str(sale.id),
@@ -110,8 +110,8 @@ def _ledger(event):
                 "recorded_at": sale.recorded_at.isoformat(),
                 "channel": "cash", "provenance": sale.provenance,
                 "buyer_name": "", "buyer_email": "",
-                "original_price_minor": prices[index], "discount_minor": 0,
-                "service_fee_minor": 0, "total_minor": prices[index],
+                "original_price": prices[index], "discount": 0,
+                "service_fee": 0, "total": prices[index],
                 "payment_outcome": "cash_collected",
             })
     rows.sort(key=lambda item: (item["sale_on"] or item["sale_at"] or "", item["order_id"], item["ticket_id"]))
@@ -171,7 +171,7 @@ def _report(event, *, performance_id=None, channel=None, now=None):
         adjustment_scope = adjustment_scope.none()
     adjustments = [{
         "order_id": str(item.attempt.order_id), "kind": item.kind,
-        "amount_minor": item.amount_minor, "currency": item.currency,
+        "amount": item.amount, "currency": item.currency,
         "provider_status": item.provider_status or None,
         "observed_at": item.observed_at.isoformat(),
     } for item in adjustment_scope.select_related("attempt").order_by("observed_at", "id")]
@@ -197,7 +197,7 @@ def _report(event, *, performance_id=None, channel=None, now=None):
         "payment_exceptions": [{
             "order_id": str(case.order_id), "performance_id": str(case.order.performance_id),
             "reason": case.reason, "quantity": case.order.quantity,
-            "total_minor": case.order.total_minor,
+            "total": case.order.total,
             "created_at": case.created_at.isoformat(),
             "resolved_at": case.resolved_at.isoformat() if case.resolved_at else None,
         } for case in selected_exceptions],

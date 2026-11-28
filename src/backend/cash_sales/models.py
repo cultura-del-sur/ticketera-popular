@@ -3,6 +3,8 @@ import uuid
 from django.conf import settings
 from django.db import models
 
+from pricing.money import NONNEGATIVE
+
 
 class CashSale(models.Model):
     class Provenance(models.TextChoices):
@@ -15,7 +17,7 @@ class CashSale(models.Model):
     request_fingerprint = models.CharField(max_length=64)
     provenance = models.CharField(max_length=12, choices=Provenance.choices)
     quantity = models.PositiveIntegerField()
-    collected_minor = models.PositiveBigIntegerField()
+    collected = models.DecimalField(max_digits=12, decimal_places=2, validators=NONNEGATIVE)
     recorded_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT,
                                     related_name="cash_sales_recorded")
     recorded_at = models.DateTimeField()

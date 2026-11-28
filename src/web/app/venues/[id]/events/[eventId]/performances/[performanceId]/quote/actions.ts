@@ -7,11 +7,11 @@ export type Quote = {
   performance_id: string;
   stage_id: string;
   quantity: number;
-  unit_original_price_minor: number;
-  original_price_minor: number;
-  discount_minor: number;
-  service_fee_minor: number;
-  total_minor: number;
+  unit_original_price: number;
+  original_price: number;
+  discount: number;
+  service_fee: number;
+  total: number;
   fee_kind: "fixed" | "percent";
   fee_value: number;
   coupon_id: string | null;

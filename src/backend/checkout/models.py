@@ -3,6 +3,8 @@ import uuid
 
 from django.db import models
 
+from pricing.money import NONNEGATIVE
+
 
 def new_access_token():
     return secrets.token_urlsafe(32)
@@ -29,16 +31,16 @@ class Order(models.Model):
     status = models.CharField(max_length=20, choices=Status.choices, default=Status.HELD)
     quantity = models.PositiveIntegerField()
     currency = models.CharField(max_length=3, default="ARS")
-    unit_original_price_minor = models.PositiveBigIntegerField()
-    original_price_minor = models.PositiveBigIntegerField()
-    discount_minor = models.PositiveBigIntegerField(default=0)
-    service_fee_minor = models.PositiveBigIntegerField()
-    total_minor = models.PositiveBigIntegerField()
+    unit_original_price = models.DecimalField(max_digits=12, decimal_places=2, validators=NONNEGATIVE)
+    original_price = models.DecimalField(max_digits=12, decimal_places=2, validators=NONNEGATIVE)
+    discount = models.DecimalField(max_digits=12, decimal_places=2, validators=NONNEGATIVE, default=0)
+    service_fee = models.DecimalField(max_digits=12, decimal_places=2, validators=NONNEGATIVE)
+    total = models.DecimalField(max_digits=12, decimal_places=2, validators=NONNEGATIVE)
     fee_kind = models.CharField(max_length=10)
-    fee_value = models.PositiveIntegerField()
+    fee_value = models.DecimalField(max_digits=12, decimal_places=2, validators=NONNEGATIVE)
     coupon_code = models.CharField(max_length=32, blank=True)
     coupon_kind = models.CharField(max_length=7, blank=True)
-    coupon_value = models.PositiveIntegerField(null=True, blank=True)
+    coupon_value = models.DecimalField(max_digits=12, decimal_places=2, validators=NONNEGATIVE, null=True, blank=True)
     payment_required = models.BooleanField()
     created_at = models.DateTimeField(auto_now_add=True)
     expires_at = models.DateTimeField()

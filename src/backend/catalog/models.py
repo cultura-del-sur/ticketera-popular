@@ -3,6 +3,8 @@ import uuid
 from django.conf import settings
 from django.db import models
 
+from pricing.money import NONNEGATIVE
+
 
 class Event(models.Model):
     class FeeKind(models.TextChoices):
@@ -19,9 +21,9 @@ class Event(models.Model):
     publication_at = models.DateTimeField(null=True, blank=True)
     hidden_at = models.DateTimeField(null=True, blank=True)
     fee_kind = models.CharField(max_length=10, choices=FeeKind.choices, default=FeeKind.FIXED)
-    # Fixed: ARS minor units. Percent: basis points, e.g. 1000 = 10%.
-    fee_value = models.PositiveIntegerField(default=0)
-    default_price_minor = models.PositiveIntegerField(null=True, blank=True)
+    # Fixed: ARS. Percent: basis points, e.g. 1000 = 10%.
+    fee_value = models.DecimalField(max_digits=12, decimal_places=2, validators=NONNEGATIVE, default=0)
+    default_price = models.DecimalField(max_digits=12, decimal_places=2, validators=NONNEGATIVE, null=True, blank=True)
     max_tickets_per_order = models.PositiveIntegerField(default=1)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
@@ -60,7 +62,7 @@ class Performance(models.Model):
     event = models.ForeignKey(Event, on_delete=models.PROTECT, related_name="performances")
     starts_at = models.DateTimeField()
     capacity = models.PositiveIntegerField()
-    base_price_minor = models.PositiveIntegerField()
+    base_price = models.DecimalField(max_digits=12, decimal_places=2, validators=NONNEGATIVE)
     # Story 2.4 adds publication transitions. A new performance is always private.
     status = models.CharField(max_length=20, default="draft")
     publication_at = models.DateTimeField(null=True, blank=True)
@@ -83,7 +85,7 @@ class SalesStage(models.Model):
     performance = models.ForeignKey(Performance, on_delete=models.PROTECT, related_name="sales_stages")
     position = models.PositiveIntegerField()
     opens_at = models.DateTimeField()
-    price_minor = models.PositiveIntegerField()
+    price = models.DecimalField(max_digits=12, decimal_places=2, validators=NONNEGATIVE)
     allocation = models.PositiveIntegerField()
     # Checkout updates this under the performance lock; rollover can make it
     # larger than this stage's own allocation.

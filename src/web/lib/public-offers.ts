@@ -5,7 +5,7 @@ export type PublicPerformance = {
   venue_timezone: string;
   availability: {
     state: "not_configured" | "not_yet_open" | "available" | "paused" | "exhausted" | "closed";
-    price_minor: number | null;
+    price: number | null;
     available_quantity: number;
     next_opens_at: string | null;
   };

@@ -73,10 +73,10 @@ class DeliveryTests(TestCase):
             self.assertIn(f"cid:ticket-{ticket.id}", html)
             self.assertEqual(attachment.get_payload(decode=True), delivery._qr_png(ticket.qr_token))
             self.assertTrue(attachment.get_payload(decode=True).startswith(b"\x89PNG"))
-        for label, amount in (("Precio original", order.original_price_minor),
-                              ("Descuento", order.discount_minor),
-                              ("Cargo de servicio", order.service_fee_minor),
-                              ("Total", order.total_minor)):
+        for label, amount in (("Precio original", order.original_price),
+                              ("Descuento", order.discount),
+                              ("Cargo de servicio", order.service_fee),
+                              ("Total", order.total)):
             self.assertIn(f"{label}: {delivery._money(amount)}", message.body)
         buyer = NotificationOutbox.objects.get(order=order, kind="buyer_confirmation")
         self.assertEqual(buyer.state, "sent")

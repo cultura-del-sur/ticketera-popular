@@ -30,12 +30,12 @@ class CouponTests(TestCase):
         )
         self.performance = Performance.objects.create(
             event=self.event, starts_at=timezone.now() + timedelta(days=5),
-            capacity=20, base_price_minor=100000,
+            capacity=20, base_price=100000,
             status="public", publication_at=timezone.now() - timedelta(days=1),
         )
         SalesStage.objects.create(
             performance=self.performance, position=0,
-            opens_at=timezone.now() - timedelta(days=1), price_minor=100000, allocation=20,
+            opens_at=timezone.now() - timedelta(days=1), price=100000, allocation=20,
         )
         self.list_url = f"/api/v1/venues/{self.venue.id}/events/{self.event.id}/coupons/"
         self.quote_url = f"/api/v1/public/performances/{self.performance.id}/quote/"
@@ -91,28 +91,28 @@ class CouponTests(TestCase):
     def test_fixed_discount_floor_preserves_original_percentage_fee(self):
         self.assertEqual(self.coupon(kind="fixed", value=200000, code="BIGFIXED").status_code, 201)
         quote = self.post_json(self.quote_url, {"quantity": 2, "coupon_code": "bigfixed"}).json()
-        self.assertEqual(quote["original_price_minor"], 200000)
-        self.assertEqual(quote["discount_minor"], 200000)
-        self.assertEqual(quote["service_fee_minor"], 20000)
-        self.assertEqual(quote["total_minor"], 20000)
+        self.assertEqual(quote["original_price"], 200000)
+        self.assertEqual(quote["discount"], 200000)
+        self.assertEqual(quote["service_fee"], 20000)
+        self.assertEqual(quote["total"], 20000)
         self.assertTrue(quote["payment_required"])
         self.assertEqual(quote["coupon_code"], "BIGFIXED")
 
     def test_partial_percentage_and_invitation_have_distinct_fee_rules(self):
         self.assertEqual(self.coupon().status_code, 201)
         partial = self.post_json(self.quote_url, {"quantity": 3, "coupon_code": "PROMO500"}).json()
-        self.assertEqual(partial["original_price_minor"], 300000)
-        self.assertEqual(partial["discount_minor"], 150000)
-        self.assertEqual(partial["service_fee_minor"], 30000)
-        self.assertEqual(partial["total_minor"], 180000)
+        self.assertEqual(partial["original_price"], 300000)
+        self.assertEqual(partial["discount"], 150000)
+        self.assertEqual(partial["service_fee"], 30000)
+        self.assertEqual(partial["total"], 180000)
         self.assertTrue(partial["payment_required"])
         self.assertEqual(self.post_json(self.validate_url, {"quote_token": partial["quote_token"]}).status_code, 200)
         invitation_response = self.coupon(value=10000, code="INVITE100")
         self.assertEqual(invitation_response.status_code, 201)
         invite = self.post_json(self.quote_url, {"quantity": 2, "coupon_code": "INVITE100"}).json()
-        self.assertEqual(invite["discount_minor"], 200000)
-        self.assertEqual(invite["service_fee_minor"], 0)
-        self.assertEqual(invite["total_minor"], 0)
+        self.assertEqual(invite["discount"], 200000)
+        self.assertEqual(invite["service_fee"], 0)
+        self.assertEqual(invite["total"], 0)
         self.assertFalse(invite["payment_required"])
 
     def test_limit_counts_tickets_and_stale_quote_rechecks_coupon(self):
@@ -130,7 +130,7 @@ class CouponTests(TestCase):
         other_event = Event.objects.create(venue=self.venue, title="Otra obra", description="Otra")
         other_performance = Performance.objects.create(
             event=other_event, starts_at=timezone.now() + timedelta(days=5),
-            capacity=20, base_price_minor=100000,
+            capacity=20, base_price=100000,
             status="public", publication_at=timezone.now() - timedelta(days=1),
         )
         other_event.status = "public"
@@ -138,7 +138,7 @@ class CouponTests(TestCase):
         other_event.save(update_fields=["status", "publication_at"])
         SalesStage.objects.create(
             performance=other_performance, position=0,
-            opens_at=timezone.now() - timedelta(days=1), price_minor=100000, allocation=20,
+            opens_at=timezone.now() - timedelta(days=1), price=100000, allocation=20,
         )
         invalid = self.post_json(f"/api/v1/public/performances/{other_performance.id}/quote/", {
             "quantity": 1, "coupon_code": "PROMO500",

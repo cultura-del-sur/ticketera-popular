@@ -10,7 +10,7 @@ import type { PublicationStatus } from "./publication-controls";
 
 export type VenueEvent = EventInput & { id: string; status: string; publication_status: PublicationStatus };
 
-const empty: EventInput = { title: "", description: "", fee_kind: "fixed", fee_value: 0, default_price_minor: null, max_tickets_per_order: 1, artists: [{ name: "", email: "" }], images: [] };
+const empty: EventInput = { title: "", description: "", fee_kind: "fixed", fee_value: 0, default_price: null, max_tickets_per_order: 1, artists: [{ name: "", email: "" }], images: [] };
 
 export function EventForm({ venueId, initial }: { venueId: string; initial?: VenueEvent }) {
   const router = useRouter();
@@ -79,7 +79,7 @@ export function EventForm({ venueId, initial }: { venueId: string; initial?: Ven
       {errorText("fee_value")}
     </fieldset>
     <fieldset className="grid gap-4 sm:grid-cols-2"><legend className="font-medium">Precio inicial y límite por compra</legend>
-      <label className="block">Precio<input type="number" min="1" step="1" value={value.default_price_minor ?? ""} onChange={(e) => setValue({ ...value, default_price_minor: e.target.value ? Number(e.target.value) : null })} className="mt-1 block w-full rounded-md border px-3 py-2" {...errorOf("default_price_minor")} /><span className="workspace-field-hint">Opcional, en centavos de ARS. Se propone al crear una función; después podés cambiarlo para esa función.</span>{errorText("default_price_minor")}</label>
+      <label className="block">Precio<input type="number" min="1" step="1" value={value.default_price ?? ""} onChange={(e) => setValue({ ...value, default_price: e.target.value ? Number(e.target.value) : null })} className="mt-1 block w-full rounded-md border px-3 py-2" {...errorOf("default_price")} /><span className="workspace-field-hint">Opcional, en centavos de ARS. Se propone al crear una función; después podés cambiarlo para esa función.</span>{errorText("default_price")}</label>
       <label className="block">Máximo de entradas por pedido<input type="number" min="1" step="1" required value={value.max_tickets_per_order} onChange={(e) => setValue({ ...value, max_tickets_per_order: Number(e.target.value) })} className="mt-1 block w-full rounded-md border px-3 py-2" {...errorOf("max_tickets_per_order")} /><span className="workspace-field-hint">Cantidad que una persona puede comprar en un pedido.</span>{errorText("max_tickets_per_order")}</label>
     </fieldset>
     <div className="workspace-presale-guidance"><p className="workspace-eyebrow">POR FUNCIÓN</p><h3>Preventas y precios por etapa</h3><p>La preventa se arma en cada función: definí cuándo abre, su precio y el cupo. Podés agregar otra etapa para la venta general.</p>{initial ? <a href={`/workspace/venues/${venueId}/events/${initial.id}/performances`}>Ir a las funciones para configurar preventas ↗</a> : <p>Primero guardá el evento y agregá una función.</p>}</div>

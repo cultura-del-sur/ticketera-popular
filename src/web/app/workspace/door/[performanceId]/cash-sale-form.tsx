@@ -47,7 +47,7 @@ export function CashSaleForm({ performanceId, venueTimezone, recent }: { perform
     setMessage("");
     startTransition(async () => {
       const result = await recordCashSale(performanceId, {
-        idempotency_key: key, quantity: parsedQuantity, collected_minor: minor,
+        idempotency_key: key, quantity: parsedQuantity, collected: minor,
       });
       if (!result.ok) {
         setUncertain(result.retryable);
@@ -71,7 +71,7 @@ export function CashSaleForm({ performanceId, venueTimezone, recent }: { perform
       {uncertain && <Alert>El resultado todavía no está confirmado. Conservamos los importes y la clave; reintentá este mismo guardado antes de iniciar otra venta.</Alert>}
       {message && <p role="status">{message}</p>}
     </form>
-    {saved && <Alert>Guardado: {saved.quantity} entrada{saved.quantity === 1 ? "" : "s"} ingresada{saved.quantity === 1 ? "" : "s"} · {money(saved.collected_minor)} · referencia {saved.id}. No se requiere QR.</Alert>}
-    {recent.length > 0 && <section className="space-y-2"><h3 className="font-semibold">Últimas ventas en efectivo de esta función</h3><ul className="space-y-2">{recent.map((sale) => <li key={sale.id} className="rounded-md border p-3"><p>{sale.quantity} entrada{sale.quantity === 1 ? "" : "s"} · {money(sale.collected_minor)}</p><p className="text-sm">Guardado: {new Date(sale.recorded_at).toLocaleString("es-AR", { timeZone: venueTimezone })} ({venueTimezone}) · referencia {sale.id}</p></li>)}</ul></section>}
+    {saved && <Alert>Guardado: {saved.quantity} entrada{saved.quantity === 1 ? "" : "s"} ingresada{saved.quantity === 1 ? "" : "s"} · {money(saved.collected)} · referencia {saved.id}. No se requiere QR.</Alert>}
+    {recent.length > 0 && <section className="space-y-2"><h3 className="font-semibold">Últimas ventas en efectivo de esta función</h3><ul className="space-y-2">{recent.map((sale) => <li key={sale.id} className="rounded-md border p-3"><p>{sale.quantity} entrada{sale.quantity === 1 ? "" : "s"} · {money(sale.collected)}</p><p className="text-sm">Guardado: {new Date(sale.recorded_at).toLocaleString("es-AR", { timeZone: venueTimezone })} ({venueTimezone}) · referencia {sale.id}</p></li>)}</ul></section>}
   </div>;
 }

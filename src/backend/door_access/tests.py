@@ -27,12 +27,12 @@ class DoorAccessTests(TestCase):
         self.event = Event.objects.create(venue=self.venue, title="Noche de música", description="En vivo")
         self.performance = Performance.objects.create(
             event=self.event, starts_at=datetime(2026, 12, 6, 0, 30, tzinfo=timezone.utc),
-            capacity=100, base_price_minor=100000,
+            capacity=100, base_price=100000,
         )
         self.unrelated = Performance.objects.create(
             event=Event.objects.create(venue=self.other_venue, title="Otra función", description="Otra"),
             starts_at=datetime(2026, 12, 7, 0, 30, tzinfo=timezone.utc),
-            capacity=50, base_price_minor=80000,
+            capacity=50, base_price=80000,
         )
         self.assignment_url = f"/api/v1/venues/{self.venue.id}/events/{self.event.id}/performances/{self.performance.id}/door-assignments/"
         self.worker_url = "/api/v1/door/performances/"

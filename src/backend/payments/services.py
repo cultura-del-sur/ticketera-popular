@@ -152,7 +152,7 @@ def _authorized_order(*, order_id, access_token):
 
 
 def _live_paid_hold(order, now):
-    if not order.payment_required or order.total_minor <= 0:
+    if not order.payment_required or order.total <= 0:
         raise PaymentError("payment_not_required", "Este pedido no requiere pago.")
     if order.status != Order.Status.HELD or order.expires_at <= now:
         raise PaymentError("hold_expired", "La reserva venció. Iniciá un pedido nuevo.")
@@ -190,7 +190,7 @@ def _claim_attempt(*, order_id, access_token):
             attempt.save(update_fields=["status", "started_at", "last_error_code", "updated_at"])
         else:
             attempt = PaymentAttempt.objects.create(
-                order=order, destination=destination, amount_minor=order.total_minor,
+                order=order, destination=destination, amount=order.total,
                 currency=order.currency, started_at=now,
                 credential_fingerprint=destination.credential_fingerprint,
             )
@@ -205,7 +205,7 @@ def start_payment(*, order_id, access_token, provider=None):
     try:
         result = provider.create_checkout_order(
             access_token=token, idempotency_key=attempt.provider_idempotency_key,
-            order_id=order.id, amount_minor=attempt.amount_minor,
+            order_id=order.id, amount=attempt.amount,
             buyer_email=order.buyer_email, title=order.performance.event.title,
             return_base_url=settings.PAYMENT_RETURN_BASE_URL,
         )

@@ -68,7 +68,7 @@ def _current(*, performance_id, quantity, coupon_code=None, now=None, expire_hol
             "offer_unavailable", message,
             availability=_availability_payload(availability), status=409,
         )
-    unit_price = availability["price_minor"]
+    unit_price = availability["price"]
     if event.fee_kind == "fixed":
         fee_per_ticket = event.fee_value
     elif event.fee_kind == "percent":
@@ -99,11 +99,11 @@ def _current(*, performance_id, quantity, coupon_code=None, now=None, expire_hol
         "performance_id": str(performance.id),
         "stage_id": str(availability["active_stage_id"]),
         "quantity": quantity,
-        "unit_original_price_minor": unit_price,
-        "original_price_minor": original,
-        "discount_minor": discount,
-        "service_fee_minor": fee,
-        "total_minor": total,
+        "unit_original_price": unit_price,
+        "original_price": original,
+        "discount": discount,
+        "service_fee": fee,
+        "total": total,
         "fee_kind": event.fee_kind,
         "fee_value": event.fee_value,
         "coupon_id": str(coupon.id) if coupon else None,

@@ -28,11 +28,11 @@ class InvitationIssuanceTests(TestCase):
         )
         self.performance = Performance.objects.create(
             event=event, starts_at=now + timedelta(days=3), capacity=5,
-            base_price_minor=10000, status="public", publication_at=now - timedelta(days=1),
+            base_price=10000, status="public", publication_at=now - timedelta(days=1),
         )
         self.stage = SalesStage.objects.create(
             performance=self.performance, position=0, opens_at=now - timedelta(days=1),
-            price_minor=10000, allocation=5,
+            price=10000, allocation=5,
         )
         self.coupon = Coupon.objects.create(
             event=event, code="FREE100", kind="percent", value=10000, max_ticket_uses=5,
@@ -56,7 +56,7 @@ class InvitationIssuanceTests(TestCase):
 
     def test_free_confirmation_issues_one_ticket_per_admission_once(self):
         order = self.reserve(3)
-        self.assertEqual(order.total_minor, 0)
+        self.assertEqual(order.total, 0)
         self.assertFalse(order.payment_required)
         first = self.confirm(order)
         self.assertEqual(first.status_code, 200)
@@ -101,7 +101,7 @@ class InvitationIssuanceTests(TestCase):
             value=20000, max_ticket_uses=2,
         )
         order = self.reserve(2, coupon_code=fixed.code)
-        self.assertEqual(order.total_minor, 0)
+        self.assertEqual(order.total, 0)
         self.assertFalse(order.payment_required)
         self.assertEqual(PaymentDestination.objects.count(), 0)
         issued = self.confirm(order)

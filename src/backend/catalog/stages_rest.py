@@ -18,7 +18,7 @@ def stage_data(stage):
         "id": str(stage.id), "position": stage.position,
         "opens_at": stage.opens_at.isoformat(),
         "opens_at_local": stage.opens_at.astimezone(zone).strftime("%Y-%m-%dT%H:%M"),
-        "price_minor": stage.price_minor, "allocation": stage.allocation,
+        "price": stage.price, "allocation": stage.allocation,
         "claimed_quantity": stage.claimed_quantity,
     }
 

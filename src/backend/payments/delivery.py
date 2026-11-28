@@ -62,10 +62,10 @@ def buyer_message(item):
     event_name = order.performance.event.title
     subject_name = " ".join(event_name.split())
     breakdown = [
-        ("Precio original", order.original_price_minor),
-        ("Descuento", order.discount_minor),
-        ("Cargo de servicio", order.service_fee_minor),
-        ("Total", order.total_minor),
+        ("Precio original", order.original_price),
+        ("Descuento", order.discount),
+        ("Cargo de servicio", order.service_fee),
+        ("Total", order.total),
     ]
     text_lines = [f"Tus entradas para {event_name}", f"Pedido {order.id}", "",
                   "Presentá el QR adjunto o el código de cada entrada:"]

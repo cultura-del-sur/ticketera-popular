@@ -75,8 +75,8 @@ class MercadoPagoOrdersProvider:
         return str(seller_id)
 
     def create_checkout_order(self, *, access_token, idempotency_key, order_id,
-                              amount_minor, buyer_email, title, return_base_url):
-        amount = f"{amount_minor // 100}.{amount_minor % 100:02d}"
+                              amount, buyer_email, title, return_base_url):
+        amount = f"{amount // 100}.{amount % 100:02d}"
         return_root = return_base_url.rstrip("/") + f"/orders/{order_id}"
         body = {
             "type": "online", "processing_mode": "manual",

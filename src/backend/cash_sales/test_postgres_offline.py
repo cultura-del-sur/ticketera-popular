@@ -29,7 +29,7 @@ class PostgreSQLOfflineRaces(TransactionTestCase):
         grant_venue_admin(actor=platform, user=self.manager, venue=venue)
         event = Event.objects.create(venue=venue, title="Obra", description="Obra")
         self.performance = Performance.objects.create(event=event, starts_at=timezone.now() - timedelta(days=1),
-                                                      capacity=1, base_price_minor=100)
+                                                      capacity=1, base_price=100)
         self.scope = {"actor": self.manager, "venue_id": venue.id, "event_id": event.id,
                       "performance_id": self.performance.id, "active_venue_id": str(venue.id)}
         self.day = self.performance.starts_at.date().isoformat()
@@ -39,7 +39,7 @@ class PostgreSQLOfflineRaces(TransactionTestCase):
         try:
             barrier.wait(timeout=10)
             return record_offline_sale(**self.scope, data={"idempotency_key": str(key),
-                "quantity": 1, "collected_minor": 100, "occurred_on": self.day})
+                "quantity": 1, "collected": 100, "occurred_on": self.day})
         finally:
             connections.close_all()
 

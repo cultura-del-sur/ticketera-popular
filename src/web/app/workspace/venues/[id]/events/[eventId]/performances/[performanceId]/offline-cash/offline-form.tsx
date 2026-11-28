@@ -49,7 +49,7 @@ export function OfflineForm({ venueId, eventId, performanceId, performanceDay, v
     setMessage("");
     startTransition(async () => {
       const result = await recordOfflineSale(venueId, eventId, performanceId, {
-        idempotency_key: key, quantity: count, collected_minor: collected, occurred_on: day,
+        idempotency_key: key, quantity: count, collected: collected, occurred_on: day,
       });
       if (!result.ok) {
         setUncertain(result.retryable);
@@ -70,7 +70,7 @@ export function OfflineForm({ venueId, eventId, performanceId, performanceDay, v
       {uncertain && <Alert>El resultado es incierto. Conservamos los datos y la clave. Reintentá el mismo registro antes de iniciar otro.</Alert>}
       {message && <p role="status">{message}</p>}
     </form>
-    {saved && <Alert>Guardado: referencia {saved.id} · {saved.quantity} ingresos · ARS {(saved.collected_minor / 100).toFixed(2)}. {saved.warning && `Advertencia: el registro supera la capacidad configurada por ${saved.warning.over_capacity_by}. Se guardó como hecho histórico; no implica que el sistema haya decidido la admisión.`}</Alert>}
-    {recent.length > 0 && <section className="space-y-2"><h2 className="font-semibold">Últimos registros offline</h2><ul className="space-y-2">{recent.map(sale => <li key={sale.id} className="rounded-md border p-3">Fecha real {sale.occurred_on} · {sale.quantity} ingresos · ARS {(sale.collected_minor / 100).toFixed(2)} · cargado {new Date(sale.recorded_at).toLocaleString("es-AR", { timeZone: venueTimezone })} · referencia {sale.id}{sale.warning && ` · sobrecupo registrado: ${sale.warning.over_capacity_by}`}</li>)}</ul></section>}
+    {saved && <Alert>Guardado: referencia {saved.id} · {saved.quantity} ingresos · ARS {(saved.collected / 100).toFixed(2)}. {saved.warning && `Advertencia: el registro supera la capacidad configurada por ${saved.warning.over_capacity_by}. Se guardó como hecho histórico; no implica que el sistema haya decidido la admisión.`}</Alert>}
+    {recent.length > 0 && <section className="space-y-2"><h2 className="font-semibold">Últimos registros offline</h2><ul className="space-y-2">{recent.map(sale => <li key={sale.id} className="rounded-md border p-3">Fecha real {sale.occurred_on} · {sale.quantity} ingresos · ARS {(sale.collected / 100).toFixed(2)} · cargado {new Date(sale.recorded_at).toLocaleString("es-AR", { timeZone: venueTimezone })} · referencia {sale.id}{sale.warning && ` · sobrecupo registrado: ${sale.warning.over_capacity_by}`}</li>)}</ul></section>}
   </div>;
 }

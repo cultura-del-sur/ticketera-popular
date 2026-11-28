@@ -9,7 +9,7 @@ import { performanceInput, type PerformanceInput } from "./performance-payload";
 
 export function PerformanceForm({ venueId, eventId, timezone, defaultPrice, minimumCapacity = 1, initial }: { venueId: string; eventId: string; timezone: string; defaultPrice: number | null; minimumCapacity?: number; initial?: Performance }) {
   const router = useRouter();
-  const [value, setValue] = useState<PerformanceInput>(initial ? performanceInput(initial) : { starts_at_local: "", capacity: Math.max(50, minimumCapacity), base_price_minor: defaultPrice ?? 0 });
+  const [value, setValue] = useState<PerformanceInput>(initial ? performanceInput(initial) : { starts_at_local: "", capacity: Math.max(50, minimumCapacity), base_price: defaultPrice ?? 0 });
   const [fields, setFields] = useState<Record<string, string>>({});
   const [message, setMessage] = useState("");
   const [saving, setSaving] = useState(false);
@@ -30,7 +30,7 @@ export function PerformanceForm({ venueId, eventId, timezone, defaultPrice, mini
     <label>Fecha y hora de la función<input type="datetime-local" required value={value.starts_at_local} onChange={(e) => setValue({ ...value, starts_at_local: e.target.value })} aria-invalid={Boolean(fields.starts_at_local)} />{fields.starts_at_local && <span className="block text-sm text-destructive">{fields.starts_at_local}</span>}</label>
     <div className="performance-field-grid">
       <label>Capacidad<input type="number" min={minimumCapacity} step="1" required value={value.capacity} onChange={(e) => setValue({ ...value, capacity: Number(e.target.value) })} aria-invalid={Boolean(fields.capacity)} /><span className="performance-field-hint">Cantidad máxima de entradas para esta función.</span>{fields.capacity && <span className="block text-sm text-destructive">{fields.capacity}</span>}</label>
-      <label>Precio base por entrada<input type="number" min="1" step="1" required value={value.base_price_minor} onChange={(e) => setValue({ ...value, base_price_minor: Number(e.target.value) })} aria-invalid={Boolean(fields.base_price_minor)} /><span className="performance-field-hint">En centavos de ARS. Ejemplo: 500000 = ARS 5.000.</span>{fields.base_price_minor && <span className="block text-sm text-destructive">{fields.base_price_minor}</span>}</label>
+      <label>Precio base por entrada<input type="number" min="1" step="1" required value={value.base_price} onChange={(e) => setValue({ ...value, base_price: Number(e.target.value) })} aria-invalid={Boolean(fields.base_price)} /><span className="performance-field-hint">En centavos de ARS. Ejemplo: 500000 = ARS 5.000.</span>{fields.base_price && <span className="block text-sm text-destructive">{fields.base_price}</span>}</label>
     </div>
     <div className="performance-form-footer"><p>{initial ? "Estos cambios no modifican las etapas de venta ni la publicación." : "Se guardará como borrador privado. Después podés configurar etapas y publicarla."}</p><Button type="submit" disabled={saving}>{saving ? "Guardando…" : initial ? "Guardar cambios" : "Crear función"}</Button></div>
   </form>;

@@ -50,7 +50,7 @@ def offer_availability(*, performance, now=None):
     from door_access.paper import sales_closed
     if performance.starts_at <= now or sales_closed(performance.id):
         return {
-            "state": "closed", "active_stage_id": None, "price_minor": None,
+            "state": "closed", "active_stage_id": None, "price": None,
             "available_quantity": 0, "next_opens_at": None,
         }
     return stages.stage_availability(performance=performance, now=now)

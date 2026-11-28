@@ -45,7 +45,7 @@ def performance_data(performance):
         "starts_at_local": local.strftime("%Y-%m-%dT%H:%M"),
         "venue_timezone": zone_name,
         "capacity": performance.capacity,
-        "base_price_minor": performance.base_price_minor,
+        "base_price": performance.base_price,
         "status": publication_status["state"],
         "publication_status": publication_status,
     }
@@ -86,7 +86,7 @@ def save_performance(*, actor, venue_id, event_id, active_venue_id, data, perfor
         if performance is None:
             raise access_services.AccessDenied("No tenés acceso a esta función.")
     errors = {}
-    for key in data.keys() - {"starts_at_local", "capacity", "base_price_minor"}:
+    for key in data.keys() - {"starts_at_local", "capacity", "base_price"}:
         errors[key] = "Campo desconocido."
     if creating or "starts_at_local" in data:
         try:
@@ -100,12 +100,12 @@ def save_performance(*, actor, venue_id, event_id, active_venue_id, data, perfor
         errors["capacity"] = "Ingresá una capacidad positiva."
     elif capacity < event.max_tickets_per_order:
         errors["capacity"] = "La capacidad no puede ser menor que el máximo por pedido del evento."
-    price = data.get("base_price_minor", event.default_price_minor if creating else performance.base_price_minor)
+    price = data.get("base_price", event.default_price if creating else performance.base_price)
     if type(price) is not int or price <= 0:
-        errors["base_price_minor"] = "Ingresá un precio positivo en centavos."
+        errors["base_price"] = "Ingresá un precio positivo en centavos."
     if errors:
         raise EventValidationError(errors)
     performance.capacity = capacity
-    performance.base_price_minor = price
+    performance.base_price = price
     performance.save()
     return Performance.objects.select_related("event__venue").get(pk=performance.pk)
