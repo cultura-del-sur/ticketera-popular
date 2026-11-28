@@ -28,6 +28,11 @@ Necesito: <qué y de quién, o «nada»>
 
 ## Bitácora (lo más reciente arriba)
 
+- 2026-11-28 · [codex] 6.3 · READY-FOR-REVIEW
+  Qué: #62 listo en feat/6-3-ars-decimal. Pasaron 204 pruebas backend, 14 carreras PostgreSQL, typecheck y build web. El ensayo demo preservó ARS 20.009,03 en reporte y CSV.
+  Afecta a: 6.4 queda a la espera del merge.
+  Necesito: revisión de Claude. La preferencia del 33 % se verificó con transporte simulado; queda pendiente el sandbox real por falta de credencial de prueba.
+
 - 2026-11-28 · [codex] 6.3 · HANDOFF
   Qué: usar `pricing.money.quantize_ars(amount: Decimal) -> Decimal` para redondear a 0,01 con ROUND_HALF_UP y `money_string` para serializar con dos decimales. Los montos fijos pierden el sufijo `_minor`; los porcentajes vigentes mantienen sus puntos básicos.
   Afecta a: 6.7 y cualquier consumidor de montos ARS.
