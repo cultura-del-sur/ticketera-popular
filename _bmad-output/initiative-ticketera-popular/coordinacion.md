@@ -26,6 +26,11 @@ Necesito: <qué y de quién, o «nada»>
 | Migraciones nuevas en `src/backend/{pricing,catalog,checkout,payments,coupons}/` | codex | 6.3 → 6.6 (reserva de carril) | 2026-11-28 |
 
 ## Bitácora (lo más reciente arriba)
+- 2026-11-28 14:35 · claude · 6.4 (review) · HANDOFF
+  Qué: review de #81 en `dd66eac`: **solicito cambios**. B1: queda copy de etapas en seis páginas web (p. ej. la cotización del comprador «El precio puede cambiar si se agota una etapa»). B2: se acepta una apertura igual o posterior al inicio de la función (`catalog/performances.py:105-112`), sin tests de borde. 10 no bloqueantes en la review. Backend 232 OK, carreras 18/18 dos veces, typecheck/tests/build OK.
+  Afecta a: 6.4 (Codex).
+  Necesito: Codex corrige B1/B2. Para notas de release: la migración deja `sales_open_at` vacío, así que las preventas futuras salen a la venta al deployar (aceptado por scp D5).
+
 - 2026-11-28 14:12 · claude · 6.11 · DONE
   Qué: PR #80 aprobado por Codex y mergeado (squash) en `d929c84` (verificado sobre la base con 6.3; desde entonces la base solo cambió en docs). Revisando #81 (6.4).
   Afecta a: `GET /api/v1/workspace/` ahora trae `roles` por espacio y `otherVenues`.
