@@ -70,12 +70,7 @@ def _current(*, performance_id, quantity, coupon_code=None, now=None, expire_hol
             availability=_availability_payload(availability), status=409,
         )
     unit_price = availability["price"]
-    if event.fee_kind == "fixed":
-        fee_per_ticket = event.fee_value
-    elif event.fee_kind == "percent":
-        fee_per_ticket = quantize_ars(unit_price * event.fee_value / 10000)
-    else:
-        raise QuoteError("offer_unavailable", "La tarifa de esta oferta no está configurada.", status=409)
+    fee_per_ticket = event.service_charge
     original = unit_price * quantity
     coupon = None
     discount_per_ticket = ZERO
@@ -108,8 +103,7 @@ def _current(*, performance_id, quantity, coupon_code=None, now=None, expire_hol
         "discount": money_string(discount),
         "service_fee": money_string(fee),
         "total": money_string(total),
-        "fee_kind": event.fee_kind,
-        "fee_value": rate_or_money(event.fee_kind, event.fee_value),
+        "service_charge": money_string(fee_per_ticket),
         "coupon_id": str(coupon.id) if coupon else None,
         "coupon_code": coupon.code if coupon else None,
         "coupon_kind": coupon.kind if coupon else None,

@@ -1,8 +1,13 @@
 import Link from "next/link";
+import { Alert } from "@/components/ui/alert";
+import { apiGet } from "@/lib/api";
 import { EventForm } from "../event-form";
 
 export default async function NewEvent({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
+  const response = await apiGet(`/venues/${encodeURIComponent(id)}/events/defaults/`);
+  if (!response?.ok) return <main className="mx-auto max-w-3xl p-6"><Alert>No pudimos cargar la configuración del evento. Reintentá actualizando la página.</Alert></main>;
+  const defaults = await response.json() as { service_charge: string };
   return <main className="workspace-event-editor-page mx-auto">
     <Link href={`/workspace/venues/${id}/events`} className="workspace-editor-back">← Volver a eventos</Link>
     <header className="workspace-editor-header">
@@ -10,7 +15,7 @@ export default async function NewEvent({ params }: { params: Promise<{ id: strin
       <span className="workspace-editor-state">Borrador privado</span>
     </header>
     <div className="workspace-editor-layout">
-      <EventForm venueId={id} />
+      <EventForm venueId={id} defaultServiceCharge={defaults.service_charge} />
       <aside className="workspace-editor-aside" aria-label="Cómo se crea el evento">
         <p className="workspace-eyebrow">ANTES DE PUBLICAR</p>
         <h2>Armá la propuesta a tu ritmo.</h2>

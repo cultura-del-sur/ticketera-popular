@@ -7,7 +7,7 @@ const fromPreview = {
   id: "1f2e3d4c-5b6a-4987-a6b5-c4d3e2f1a0b9", venue_id: "7b0c9c1e-2f3a-4d5e-8f90-1a2b3c4d5e6f",
   status: "draft", private: true, is_active: true,
   title: "Noche de música II", description: "Encuentro en El Taller",
-  fee_kind: "fixed", fee_value: "250.00", default_price: "5000.00", max_tickets_per_order: 4,
+  service_charge: "250.00", default_price: "5000.00", max_tickets_per_order: 4,
   artists: [{ name: "Lula", email: "lula@example.com" }],
   images: [{ url: "https://example.com/cartel.jpg", alt: "Noche de música II" }],
   publication_status: { state: "draft", effective_at: null, effective_at_local: null, venue_timezone: "America/Argentina/Buenos_Aires" },
@@ -18,7 +18,7 @@ test("an edit sends only the editable fields, never the read-only keys the previ
   const body = JSON.parse(JSON.stringify(eventInput(fromPreview)));
   assert.deepEqual(body, {
     title: "Noche de música II", description: "Encuentro en El Taller",
-    fee_kind: "fixed", fee_value: "250.00", default_price: "5000.00", max_tickets_per_order: 4,
+    service_charge: "250.00", default_price: "5000.00", max_tickets_per_order: 4,
     artists: [{ name: "Lula", email: "lula@example.com" }],
     images: [{ url: "https://example.com/cartel.jpg", alt: "Noche de música II" }],
     is_active: true,
@@ -27,7 +27,7 @@ test("an edit sends only the editable fields, never the read-only keys the previ
 
 test("a new event sends no active flag and an empty default price stays null", () => {
   const body = JSON.parse(JSON.stringify(eventInput({
-    title: "Nueva", description: "Algo", fee_kind: "fixed", fee_value: "0.00", default_price: null,
+    title: "Nueva", description: "Algo", service_charge: "0.00", default_price: null,
     max_tickets_per_order: 1, artists: [{ name: "Lula", email: "" }], images: [],
   })));
   assert.equal("is_active" in body, false);

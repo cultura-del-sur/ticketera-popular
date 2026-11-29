@@ -27,6 +27,7 @@ class PublicOfferTests(TestCase):
     def make_event(self, title, *, venue=None, published=True):
         return Event.objects.create(
             venue=venue or self.venue, title=title, description=f"Descripción {title}",
+            service_charge="1000.00",
             status="public" if published else "draft",
             publication_at=self.now - timedelta(days=1) if published else None,
         )
@@ -67,6 +68,7 @@ class PublicOfferTests(TestCase):
         self.assertNotIn(str(hidden_performance.id), str(payload))
         self.assertNotIn("private@example.com", str(payload))
         self.assertEqual(payload["events"][0]["images"][0]["alt"], "Afiche")
+        self.assertEqual(payload["events"][0]["service_charge"], "1000.00")
         self.assertEqual(payload["events"][0]["performances"][0]["availability"]["price"], "8000.00")
         self.assertEqual(self.client.get(f"{self.venue_url}events/").json(), payload["events"])
 

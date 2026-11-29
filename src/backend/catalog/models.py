@@ -7,10 +7,6 @@ from pricing.money import NONNEGATIVE
 
 
 class Event(models.Model):
-    class FeeKind(models.TextChoices):
-        FIXED = "fixed", "Importe fijo"
-        PERCENT = "percent", "Porcentaje"
-
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     venue = models.ForeignKey("access.Venue", on_delete=models.PROTECT, related_name="events")
     title = models.CharField(max_length=200)
@@ -20,9 +16,7 @@ class Event(models.Model):
     status = models.CharField(max_length=20, default="draft")
     publication_at = models.DateTimeField(null=True, blank=True)
     hidden_at = models.DateTimeField(null=True, blank=True)
-    fee_kind = models.CharField(max_length=10, choices=FeeKind.choices, default=FeeKind.FIXED)
-    # Fixed: ARS. Percent: basis points, e.g. 1000 = 10%.
-    fee_value = models.DecimalField(max_digits=12, decimal_places=2, validators=NONNEGATIVE, default=0)
+    service_charge = models.DecimalField(max_digits=12, decimal_places=2, validators=NONNEGATIVE, default=0)
     default_price = models.DecimalField(max_digits=12, decimal_places=2, validators=NONNEGATIVE, null=True, blank=True)
     max_tickets_per_order = models.PositiveIntegerField(default=1)
     created_at = models.DateTimeField(auto_now_add=True)
@@ -32,7 +26,7 @@ class Event(models.Model):
         ordering = ["-created_at", "id"]
         constraints = [
             models.CheckConstraint(
-                condition=models.Q(fee_value__gte=0, default_price__gte=0), name="event_amounts_nonnegative",
+                condition=models.Q(service_charge__gte=0, default_price__gte=0), name="event_amounts_nonnegative",
             ),
         ]
 
