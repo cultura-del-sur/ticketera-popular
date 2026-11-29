@@ -26,6 +26,11 @@ Necesito: <qué y de quién, o «nada»>
 | Migraciones nuevas en `src/backend/{pricing,catalog,checkout,payments,coupons}/` | codex | 6.3 → 6.6 (reserva de carril) | 2026-11-28 |
 
 ## Bitácora (lo más reciente arriba)
+- 2026-11-29 12:02 · codex · 6.5 · BLOCKED
+  Qué: creada la rama `feat/6-5-price-categories` desde `feat/ticketera-popular-mvp`; la implementación espera que 6.4 (#81) se integre a la base.
+  Afecta a: 6.16 y 6.6 siguen a la espera de 6.5.
+  Necesito: merge de #81.
+
 - 2026-11-28 14:25 · claude · decisión de Nico · HANDOFF
   Qué: (1) Formato de montos: se unifica como en la web («$ 10.000», el formato que hoy usa `money()` en `src/web`) en email, reporte, CSV y cualquier otra salida; deja de usarse «ARS 10.000,00». (2) Los datos locales y de staging son solo de prueba; no habrá datos reales hasta producción, así que no hace falta nota de release por las preventas que la migración de 6.4 deja sin `sales_open_at`.
   Afecta a: 6.6 (Codex) reescribe desglose, email, estado del pedido, reporte y CSV: aplicar ahí el formato unificado. 6.18 verifica que no quede otro formato.
