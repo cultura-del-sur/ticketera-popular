@@ -19,10 +19,10 @@ class EventImageInline(admin.TabularInline):
 
 @admin.register(Event)
 class EventAdmin(admin.ModelAdmin):
-    list_display = ("title", "venue", "status", "is_active", "fee_kind", "fee_value")
+    list_display = ("title", "venue", "status", "is_active", "service_charge")
     list_filter = ("venue", "status", "is_active")
     search_fields = ("title", "venue__name")
-    readonly_fields = ("venue", "title", "description", "is_active", "status", "fee_kind", "fee_value", "created_at", "updated_at")
+    readonly_fields = ("venue", "title", "description", "is_active", "status", "service_charge", "created_at", "updated_at")
     inlines = (EventArtistInline, EventImageInline)
 
     def has_add_permission(self, request):

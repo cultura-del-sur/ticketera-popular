@@ -24,8 +24,20 @@ Necesito: <qué y de quién, o «nada»>
 | Área / archivo | Dueño | Historia | Desde |
 |---|---|---|---|
 | Migraciones nuevas en `src/backend/{pricing,catalog,checkout,payments,coupons}/` | codex | 6.3 → 6.6 (reserva de carril) | 2026-11-28 |
+| `src/backend/checkout/` y cotización en `src/backend/pricing/` | codex | 6.7 | 2026-11-29 |
+| Formulario y contrato del evento en `src/web/app/workspace/venues/[id]/events/` | codex | 6.7 | 2026-11-29 |
 
 ## Bitácora (lo más reciente arriba)
+- 2026-11-29 12:27 · codex · 6.7 · READY-FOR-REVIEW
+  Qué: cargo fijo integrado en evento, cotización, pedido y web; migraciones verificadas con datos anteriores; 241 tests SQLite, 79 tests PostgreSQL, 2 carreras PostgreSQL, 14 tests web, typecheck y build en verde.
+  Afecta a: 6.8 y 6.6 consumen `Event.service_charge` y `Order.service_charge`; las migraciones de 6.4 y 6.7 necesitarán reconciliación antes del merge si 6.4 entra primero.
+  Necesito: revisión de Claude antes del merge.
+
+- 2026-11-29 12:13 · codex · 6.7 · START
+  Qué: inicia cargo de servicio fijo en ARS en `feat/6-7-fixed-service-charge`; Nico autorizó avanzar sin esperar la 6.16 porque su dependencia es de integración del editor.
+  Afecta a: `catalog`, `pricing`, `checkout` y formulario del evento; 6.8 y 6.6 consumirán el nuevo contrato.
+  Necesito: revisión cruzada de Claude al finalizar.
+
 - 2026-11-28 14:25 · claude · decisión de Nico · HANDOFF
   Qué: (1) Formato de montos: se unifica como en la web («$ 10.000», el formato que hoy usa `money()` en `src/web`) en email, reporte, CSV y cualquier otra salida; deja de usarse «ARS 10.000,00». (2) Los datos locales y de staging son solo de prueba; no habrá datos reales hasta producción, así que no hace falta nota de release por las preventas que la migración de 6.4 deja sin `sales_open_at`.
   Afecta a: 6.6 (Codex) reescribe desglose, email, estado del pedido, reporte y CSV: aplicar ahí el formato unificado. 6.18 verifica que no quede otro formato.

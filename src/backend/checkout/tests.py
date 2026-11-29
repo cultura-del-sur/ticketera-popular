@@ -42,7 +42,7 @@ class ReserveOrderTests(TestCase):
             actor=manager, venue_id=venue.id, active_venue_id=venue.id,
             data={
                 "title": "Música", "description": "En vivo", "artists": [{"name": "Lula"}],
-                "images": [], "fee_kind": "fixed", "fee_value": "10.00",
+                "images": [], "service_charge": "10.00",
                 "max_tickets_per_order": 3,
             },
         )
@@ -89,17 +89,31 @@ class ReserveOrderTests(TestCase):
         self.assertEqual(data["price"]["original_price"], "200.00")
         self.assertEqual(data["price"]["discount"], "100.00")
         self.assertEqual(data["price"]["service_fee"], "20.00")
+        self.assertEqual(data["price"]["service_charge"], "10.00")
         self.assertEqual(data["price"]["total"], "120.00")
         self.assertEqual(response["Cache-Control"], "no-store")
         order = Order.objects.get(pk=data["id"])
         self.assertEqual(order.buyer_email, "javi@example.com")
         self.assertEqual(order.coupon_id, self.coupon.id)
         self.assertEqual(order.stage_id_snapshot, self.stage.id)
+        self.assertEqual(order.service_charge, 10)
         self.stage.refresh_from_db()
         self.coupon.refresh_from_db()
         self.assertEqual(self.stage.claimed_quantity, 2)
         self.assertEqual(self.coupon.reserved_uses, 2)
         self.assertEqual(self.coupon.redeemed_uses, 0)
+
+    def test_order_keeps_charge_after_event_changes(self):
+        first = self.post(self.payload(self.quote_token())).json()
+        self.event.service_charge = "25.00"
+        self.event.save(update_fields=["service_charge"])
+        second = self.post(self.payload(self.quote_token())).json()
+        self.assertEqual(first["price"]["service_charge"], "10.00")
+        self.assertEqual(first["price"]["service_fee"], "10.00")
+        self.assertEqual(first["price"]["total"], "110.00")
+        self.assertEqual(second["price"]["service_charge"], "25.00")
+        self.assertEqual(second["price"]["total"], "125.00")
+        self.assertEqual(Order.objects.get(pk=first["id"]).service_charge, 10)
 
     def test_idempotent_retry_returns_same_order_without_second_claim(self):
         token = self.quote_token(1)

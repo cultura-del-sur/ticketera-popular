@@ -62,7 +62,7 @@ class ArtistSalesReportTests(TestCase):
             buyer_name=buyer, buyer_email=email, status=Order.Status.ISSUED,
             quantity=quantity, unit_original_price=(original // (quantity * CENT)) * CENT,
             original_price=original, discount=discount,
-            service_fee=fee, total=paid, fee_kind="fixed", fee_value=(fee // (quantity * CENT)) * CENT,
+            service_fee=fee, total=paid, service_charge=(fee // (quantity * CENT)) * CENT,
             payment_required=payment_required, expires_at=now + timedelta(minutes=10), issued_at=now,
         )
         for index in range(quantity):
@@ -175,7 +175,7 @@ class ArtistSalesReportTests(TestCase):
             buyer_name="Pendiente", buyer_email="pendiente@example.com", quantity=1,
             unit_original_price="1.01", original_price="1.01",
             discount="0.00", service_fee="0.10", total="1.11",
-            fee_kind="fixed", fee_value="0.10", payment_required=True,
+            service_charge="0.10", payment_required=True,
             expires_at=now + timedelta(minutes=10),
         )
         PaymentAttempt.objects.create(order=order, destination=self.destination,
@@ -195,7 +195,7 @@ class ArtistSalesReportTests(TestCase):
             idempotency_key=uuid.uuid4(), request_fingerprint="x" * 64,
             buyer_name="Sin entrada", buyer_email="sin@example.com", quantity=1,
             unit_original_price="1.01", original_price="1.01", discount="0.00",
-            service_fee="0.10", total="1.11", fee_kind="fixed", fee_value="0.10",
+            service_fee="0.10", total="1.11", service_charge="0.10",
             payment_required=True, status=Order.Status.PAID_UNFULFILLED,
             expires_at=now - timedelta(minutes=1),
         )

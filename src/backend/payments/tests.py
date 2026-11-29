@@ -64,7 +64,7 @@ class PaymentStartTests(TestCase):
         self.event = save_event(
             actor=self.manager, venue_id=self.venue.id, active_venue_id=self.venue.id,
             data={"title": "Música", "description": "En vivo", "artists": [{"name": "Lula"}],
-                  "images": [], "max_tickets_per_order": 2},
+                  "images": [], "max_tickets_per_order": 2, "service_charge": "0.00"},
         )
         self.event.status = "public"
         self.event.publication_at = now - timedelta(days=1)

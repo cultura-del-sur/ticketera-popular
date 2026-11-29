@@ -24,7 +24,7 @@ class InvitationIssuanceTests(TestCase):
         venue = Venue.objects.create(name="El Taller")
         event = Event.objects.create(
             venue=venue, title="Invitaciones", description="Función",
-            fee_kind="fixed", fee_value="10.00", max_tickets_per_order=3,
+            service_charge="10.00", max_tickets_per_order=3,
             status="public", publication_at=now - timedelta(days=1),
         )
         self.performance = Performance.objects.create(
@@ -95,8 +95,8 @@ class InvitationIssuanceTests(TestCase):
         self.assertEqual((self.coupon.reserved_uses, self.coupon.redeemed_uses), (1, 0))
 
     def test_fixed_coupon_with_zero_fee_reserves_and_issues_without_payment_destination(self):
-        self.performance.event.fee_value = 0
-        self.performance.event.save(update_fields=["fee_value"])
+        self.performance.event.service_charge = 0
+        self.performance.event.save(update_fields=["service_charge"])
         fixed = Coupon.objects.create(
             event=self.performance.event, code="FIJOGRATIS", kind="fixed",
             value="200.00", max_ticket_uses=2,
