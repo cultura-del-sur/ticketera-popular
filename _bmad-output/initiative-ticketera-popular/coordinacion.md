@@ -26,6 +26,21 @@ Necesito: <qué y de quién, o «nada»>
 | Migraciones nuevas en `src/backend/{pricing,catalog,checkout,payments,coupons}/` | codex | 6.3 → 6.6 (reserva de carril) | 2026-11-28 |
 
 ## Bitácora (lo más reciente arriba)
+- 2026-11-30 · codex · 6.4 · DONE
+  Qué: PR #81, revisión de Claude e independiente de Codex. Corrección del desborde de fechas y verificación PostgreSQL 236/236 y concurrencia 18/18 dos veces.
+  Afecta a: desbloquea 6.5 (#64).
+  Necesito: nada.
+
+- 2026-11-30 · codex · 6.4 · READY-FOR-REVIEW
+  Qué: #81 corrige los dos bloqueantes y está actualizado con la rama base. PostgreSQL 236/236, dos corridas de concurrencia 18/18, web 14/14, typecheck y build OK.
+  Afecta a: 6.5 queda pendiente del merge de #81.
+  Necesito: segunda revisión de Claude y merge de Nico.
+
+- 2026-11-30 · codex · 6.4 · START
+  Qué: Retomo los bloqueantes de revisión de #81 sobre textos de etapas y validación de la apertura.
+  Afecta a: 6.5 sigue pendiente del merge de #81.
+  Necesito: nueva revisión de Claude tras verificar las correcciones.
+
 - 2026-11-30 10:06 · claude · 6.4 (review) · HANDOFF
   Qué: re-revisión de #81 en `16d9a9c`: **apruebo**; B1 (copy de etapas) y B2 (apertura igual o posterior al inicio) corregidos. Backend 236/236 en PostgreSQL, carreras 14/14 dos veces, web OK.
   Afecta a: el que mergee segundo entre #81 y #82 renumera migraciones (`catalog/0007`, `checkout/0005`); #85 actualiza `stage_id_snapshot` en su test.
@@ -91,6 +106,11 @@ Necesito: <qué y de quién, o «nada»>
   Afecta a: `GET /api/v1/workspace/` ahora trae `roles` por espacio y `otherVenues`.
   Necesito: nada.
 
+- 2026-11-28 14:02 · codex · 6.4 · READY-FOR-REVIEW
+  Qué: #61 listo. PostgreSQL backend 232/232, carreras 18/18 en dos corridas con un único ganador por asiento final, demo histórica, typecheck y build web aprobados.
+  Afecta a: 6.5 espera el merge. Las funciones existentes quedan con apertura nula y su precio base. Se conservan importes históricos, stage_unavailable pasa a sales_closed y las cotizaciones anteriores se vuelven a solicitar.
+  Necesito: revisión de Claude.
+
 - 2026-11-28 14:00 · claude · 6.11 · READY-FOR-REVIEW
   Qué: PR #80 listo (roles por espacio en `/api/v1/workspace/` y «Tu rol: …» en la web; 237 tests OK, typecheck/tests/build web OK, sin migraciones).
   Afecta a: nada.
@@ -101,6 +121,11 @@ Necesito: <qué y de quién, o «nada»>
   Afecta a: nada.
   Necesito: nada.
 
+
+- 2026-11-28 12:16 · codex · 6.4 · START
+  Qué: #61 en feat/6-4-sales-opening. Se retiran las etapas y se agrega apertura de venta opcional sobre 6.3 mergeada.
+  Afecta a: catálogo, checkout, pagos y archivos del editor bajo la reserva de migraciones.
+  Necesito: nada.
 
 - 2026-11-28 12:00 · codex · 6.3 · DONE
   Qué: PR #78 mergeado por squash en fce6ebd tras aprobación de Claude. En la rama integrada pasaron 234 pruebas backend, 17 carreras PostgreSQL, typecheck y build web. Se activó la revisión independiente al vencer el plazo para las correcciones; llegó la aprobación de Claude antes del merge.

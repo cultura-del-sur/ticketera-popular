@@ -10,7 +10,7 @@ from django.utils import timezone
 
 from access import services as access_services
 from access.models import Venue
-from catalog.models import Event, Performance, SalesStage
+from catalog.models import Event, Performance
 from checkout import services as checkout_services
 from checkout.models import Order, Ticket
 from payments.models import PaymentAttempt, PaymentDestination
@@ -39,8 +39,6 @@ class PaperAdmissionTests(TestCase):
             event=self.event, starts_at=now + timedelta(days=1), capacity=20,
             base_price="100.00", status="public", publication_at=now - timedelta(days=1),
         )
-        SalesStage.objects.create(performance=self.performance, position=0,
-                                  opens_at=now - timedelta(days=1), price="100.00", allocation=20)
         DoorAssignment.objects.create(user=self.worker, performance=self.performance,
                                       granted_at=now, granted_by=self.manager)
         token = "paper-test-token"
@@ -67,7 +65,7 @@ class PaperAdmissionTests(TestCase):
     def _order(self, *, status=Order.Status.HELD, buyer="Javi", quantity=1):
         now = timezone.now()
         return Order.objects.create(
-            performance=self.performance, stage_id_snapshot=uuid.uuid4(),
+            performance=self.performance,
             idempotency_key=uuid.uuid4(), request_fingerprint="x" * 64,
             buyer_name=buyer, buyer_email="javi@example.com", status=status,
             quantity=quantity, currency="ARS", unit_original_price="100.00",

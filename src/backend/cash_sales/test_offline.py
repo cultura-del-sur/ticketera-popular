@@ -13,7 +13,7 @@ from django.utils import timezone
 from access.services import grant_venue_admin
 from access.models import Venue
 from artist_access.models import ArtistAssignment
-from catalog.models import Event, Performance, SalesStage
+from catalog.models import Event, Performance
 from checkout.models import Order
 from door_access.models import (PaperSnapshot, PendingBuyerDecision,
                                 PendingBuyerDoorAdmission)
@@ -116,11 +116,8 @@ class OfflineCashSaleTests(TestCase):
                             and row["procedencia"] == "offline" for row in admissions))
 
     def test_manual_pending_admission_is_separate_from_sales(self):
-        stage = SalesStage.objects.create(performance=self.performance, position=0,
-                                          opens_at=timezone.now() - timedelta(days=2),
-                                          price="1.00", allocation=2)
         order = Order.objects.create(
-            performance=self.performance, stage=stage, stage_id_snapshot=stage.id,
+            performance=self.performance,
             idempotency_key=uuid.uuid4(), request_fingerprint="x" * 64,
             buyer_name="Pendiente", buyer_email="pending@example.com",
             status=Order.Status.EXPIRED, quantity=1, unit_original_price="1.00",

@@ -6,7 +6,7 @@ from django.utils import timezone
 
 from access.models import Venue
 
-from .models import Event, EventArtist, EventImage, Performance, SalesStage
+from .models import Event, EventArtist, EventImage, Performance
 from .public import offer_availability, venue_offers
 
 
@@ -19,8 +19,6 @@ class PublicOfferTests(TestCase):
         EventArtist.objects.create(event=self.event, name="Lula", email="private@example.com", position=0)
         EventImage.objects.create(event=self.event, url="https://example.com/afiche.jpg", alt="Afiche", position=0)
         self.performance = self.make_performance(self.event, self.now + timedelta(days=2))
-        self.stage(self.performance, self.now - timedelta(hours=1), 25, "8000.00", 0)
-        self.stage(self.performance, self.now + timedelta(hours=1), 75, "10000.00", 1)
         self.venue_url = f"/api/v1/public/venues/{self.venue.slug}/"
         self.detail_url = f"/api/v1/public/venues/{self.venue.slug}/events/{self.event.id}/"
 
@@ -38,19 +36,12 @@ class PublicOfferTests(TestCase):
             publication_at=self.now - timedelta(days=1) if published else None,
         )
 
-    def stage(self, performance, opens_at, allocation, price, position):
-        return SalesStage.objects.create(
-            performance=performance, opens_at=opens_at, allocation=allocation,
-            price=price, position=position,
-        )
-
     def test_public_grid_filters_private_records_and_orders_upcoming_offers(self):
         later = self.make_event("Segunda obra")
         self.make_performance(later, self.now + timedelta(days=8))
         no_upcoming = self.make_event("Sin función visible")
         private_event = self.make_event("Borrador secreto", published=False)
         hidden_performance = self.make_performance(self.event, self.now + timedelta(days=1), published=False)
-        self.stage(hidden_performance, self.now - timedelta(hours=1), 10, "1000.00", 0)
 
         response = self.client.get(self.venue_url)
         self.assertEqual(response.status_code, 200)
@@ -67,7 +58,7 @@ class PublicOfferTests(TestCase):
         self.assertNotIn(str(hidden_performance.id), str(payload))
         self.assertNotIn("private@example.com", str(payload))
         self.assertEqual(payload["events"][0]["images"][0]["alt"], "Afiche")
-        self.assertEqual(payload["events"][0]["performances"][0]["availability"]["price"], "8000.00")
+        self.assertEqual(payload["events"][0]["performances"][0]["availability"]["price"], "10000.00")
         self.assertEqual(self.client.get(f"{self.venue_url}events/").json(), payload["events"])
 
     def test_private_direct_link_matches_unknown_and_other_venue(self):
@@ -94,25 +85,25 @@ class PublicOfferTests(TestCase):
         for missing in ("no-existe", "El-Taller", "el-taller-x"):
             self.assertEqual(self.client.get(f"/api/v1/public/venues/{missing}/").status_code, 404)
 
-    def test_detail_and_individual_availability_share_price_and_pause(self):
+    def test_detail_and_individual_availability_share_price_without_a_scheduled_opening(self):
         detail = self.client.get(self.detail_url).json()
         offer = detail["performances"][0]
         self.assertEqual(offer["availability"]["state"], "available")
-        self.assertEqual(offer["availability"]["price"], "8000.00")
+        self.assertEqual(offer["availability"]["price"], "10000.00")
         self.assertEqual(offer["venue_timezone"], self.venue.timezone)
         availability_url = f"/api/v1/public/performances/{self.performance.id}/availability/"
         self.assertEqual(self.client.get(availability_url).json(), offer["availability"])
-        SalesStage.objects.filter(performance=self.performance, position=0).update(claimed_quantity=25)
-        paused = self.client.get(self.detail_url).json()["performances"][0]["availability"]
-        self.assertEqual(paused["state"], "paused")
-        self.assertIsNone(paused["price"])
-        self.assertIsNotNone(paused["next_opens_at_local"])
-        self.assertEqual(self.client.get(availability_url).json(), paused)
+        self.assertIsNone(offer["availability"]["next_opens_at"])
+        self.assertEqual(offer["availability"]["available_quantity"], 100)
 
     def test_closed_and_not_yet_open_offer_states(self):
         upcoming = self.make_event("Futura")
         upcoming_performance = self.make_performance(upcoming, self.now + timedelta(days=4))
-        self.stage(upcoming_performance, self.now + timedelta(days=1), 10, "7000.00", 0)
+        upcoming_performance.sales_open_at = self.now + timedelta(days=1)
+        upcoming_performance.save(update_fields=["sales_open_at"])
+        self.assertEqual(offer_availability(
+            performance=upcoming_performance, now=upcoming_performance.sales_open_at,
+        )["state"], "available")
         not_yet = self.client.get(f"{self.venue_url}events/{upcoming.id}/").json()["performances"][0]["availability"]
         self.assertEqual(not_yet["state"], "not_yet_open")
         self.assertIsNone(not_yet["price"])
@@ -120,7 +111,6 @@ class PublicOfferTests(TestCase):
 
         past = self.make_event("Pasada")
         past_performance = self.make_performance(past, self.now - timedelta(minutes=1))
-        self.stage(past_performance, self.now - timedelta(days=1), 10, 500000, 0)
         closed = self.client.get(f"{self.venue_url}events/{past.id}/").json()["performances"][0]["availability"]
         self.assertEqual(closed["state"], "closed")
         self.assertIsNone(closed["price"])

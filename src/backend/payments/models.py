@@ -107,7 +107,6 @@ class NotificationOutbox(models.Model):
 class PaymentException(models.Model):
     class Reason(models.TextChoices):
         CAPACITY_UNAVAILABLE = "capacity_unavailable", "Sin capacidad"
-        STAGE_UNAVAILABLE = "stage_unavailable", "Etapa no disponible"
         COUPON_UNAVAILABLE = "coupon_unavailable", "Cupón no disponible"
         SALES_CLOSED = "sales_closed", "Venta cerrada"
 

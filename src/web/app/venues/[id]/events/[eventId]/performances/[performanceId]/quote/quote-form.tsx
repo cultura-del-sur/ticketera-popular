@@ -48,11 +48,9 @@ export function QuoteForm({ performanceId, maxQuantity }: { performanceId: strin
       setConfirmed(false);
       setQuote(null);
       setErrorCode(result.code);
-      setMessage(result.availability?.state === "paused"
-        ? "Esta etapa agotó sus entradas. La venta se reanudará cuando abra la siguiente etapa."
-        : result.code === "quote_changed"
-          ? "La etapa, el precio o el cupón cambió. Pedí una nueva cotización para revisarla antes de continuar."
-          : result.message);
+      setMessage(result.code === "quote_changed"
+        ? "La disponibilidad, el precio o el cupón cambió. Pedí una nueva cotización para revisarla antes de continuar."
+        : result.message);
       return;
     }
     setQuote(result.quote);
