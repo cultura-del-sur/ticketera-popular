@@ -5,15 +5,15 @@ status: final
 colors:
   # Tema HUD del espacio de trabajo web (src/web/app/workspace/hud.css). Oscuro por defecto; claro con el selector de tema.
   workspace-dark:
-    background: '#000000'
-    surface-raised: '#0c0c0c'
+    background: '#141416'
+    surface-raised: '#1d1d21'
     foreground: '#ededed'
-    text-soft: '#a6a6a6'
-    line: '#333333'
-    input-border: '#8c8c8c'
-    accent: '#ff4433'
+    text-soft: '#a8a8ae'
+    line: '#3a3a40'
+    input-border: '#8e8e94'
+    accent: '#ff5544'
     accent-foreground: '#000000'
-    ring: '#ff4433'
+    ring: '#ff5544'
   workspace-light:
     background: '#ffffff'
     surface-raised: '#f5f5f5'
@@ -67,7 +67,9 @@ updated: 2026-11-30
 
 [ASSUMPTION] Until the collective defines a brand, the pilot inherits shadcn/ui defaults on the Next.js public and management surfaces and native platform conventions in Expo. Event imagery can express the culture of each show, while transactional controls keep a consistent appearance. This is a usable visual baseline, not a proposed logo or brand direction.
 
-**Espacio de trabajo web (desde 2026-11-30).** El panel de gestión usa una estética HUD, según la [referencia de Nico](references/estetica-hud-2026-11-30/README.md): fondo negro con una retícula fina y grano estático, monocromo blanco y gris, y un único acento rojo. Los paneles tienen línea fina y esquinas en corchete. Los títulos van en grotesca condensada y pesada, en mayúsculas. Las etiquetas y los datos van en monoespaciada chica y en mayúsculas. Los botones son bloques cuadrados con corchetes. Los marcadores numerados son bloques blancos con texto negro. La implementación vive en `src/web/app/workspace/hud.css` y solo se aplica dentro de `#workspace-hud`. Las páginas para compradores no cambian.
+**Espacio de trabajo web (desde 2026-11-30).** El panel de gestión usa una estética HUD, según la [referencia de Nico](references/estetica-hud-2026-11-30/README.md): fondo gris muy oscuro con una retícula fina, grano estático y luces de ambiente difusas, monocromo blanco y gris, y un único acento rojo. Los paneles tienen línea fina y esquinas en corchete. Los títulos van en grotesca condensada y pesada, en mayúsculas. Las etiquetas y los datos van en monoespaciada chica y en mayúsculas. Los botones son bloques cuadrados con corchetes. Los marcadores numerados son bloques blancos con texto negro. La implementación vive en `src/web/app/workspace/hud.css` y solo se aplica dentro de `#workspace-hud`. Las páginas para compradores no cambian.
+
+La intención es que esta estética pase a ser la apariencia general de Ticketera Popular, incluidas las páginas para compradores, en una etapa posterior. La aprobación final la dan Nico y Tatán juntos.
 
 ## Colors
 
@@ -77,11 +79,23 @@ Tokens del espacio de trabajo web (frontmatter `colors`). Los tokens de shadcn (
 
 | Par | Oscuro | Claro |
 | --- | --- | --- |
-| Texto sobre fondo | `#ededed` / `#000000`: 17,9:1 | `#000000` / `#ffffff`: 21:1 |
-| Texto secundario sobre fondo | `#a6a6a6` / `#000000`: 8,6:1 | `#555555` / `#ffffff`: 7,5:1 |
-| Acento sobre fondo, como texto o anillo de foco | `#ff4433` / `#000000`: 6,1:1 | `#c8102e` / `#ffffff`: 5,9:1 |
-| Texto sobre el botón de acento | `#000000` / `#ff4433`: 6,1:1 | `#ffffff` / `#c8102e`: 5,9:1 |
-| Borde de campo sobre fondo | `#8c8c8c` / `#000000`: 6,3:1 | `#6b6b6b` / `#ffffff`: 5,3:1 |
+| Texto sobre fondo | `#ededed` / `#141416`: 15,7:1 | `#000000` / `#ffffff`: 21:1 |
+| Texto sobre panel | `#ededed` / `#1d1d21`: 14,4:1 | `#000000` / `#f5f5f5`: 19,3:1 |
+| Texto secundario sobre fondo | `#a8a8ae` / `#141416`: 7,8:1 | `#555555` / `#ffffff`: 7,5:1 |
+| Texto secundario sobre panel | `#a8a8ae` / `#1d1d21`: 7,1:1 | `#555555` / `#f5f5f5`: 6,9:1 |
+| Acento sobre fondo, como texto o anillo de foco | `#ff5544` / `#141416`: 5,8:1 | `#c8102e` / `#ffffff`: 5,9:1 |
+| Acento sobre panel | `#ff5544` / `#1d1d21`: 5,3:1 | `#c8102e` / `#f5f5f5`: 5,4:1 |
+| Texto sobre el botón de acento | `#000000` / `#ff5544`: 6,6:1 | `#ffffff` / `#c8102e`: 5,9:1 |
+| Borde de campo sobre fondo | `#8e8e94` / `#141416`: 5,7:1 | `#6b6b6b` / `#ffffff`: 5,3:1 |
+| Peor caso bajo las luces de ambiente (dos manchas superpuestas en su pico) | texto secundario 6,1:1; acento 4,6:1 | texto secundario 6,6:1; acento 5,2:1 |
+
+**Luces de ambiente.** Detrás del contenido hay cuatro manchas de luz difusa, como los tachos de un escenario: ámbar, magenta, azul profundo y el rojo del acento, apagado.
+
+- Cada mancha es un `radial-gradient` que se desvanece solo, sin `filter: blur()`.
+- Solo se animan `transform` y `opacity`, en ciclos de 52 a 83 s. Los colores se cruzan y el tono del ambiente cambia despacio, sin destellos.
+- Los paneles y los campos son opacos, así que la luz nunca queda debajo del texto de un formulario.
+- Con `prefers-reduced-motion: reduce` las manchas quedan fijas. Con `prefers-contrast: more`, `forced-colors` o impresión, desaparecen.
+- En el tema claro, la capa baja al 45 % de opacidad.
 
 El rojo se reserva para:
 
