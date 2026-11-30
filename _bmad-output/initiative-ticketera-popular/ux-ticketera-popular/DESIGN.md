@@ -6,17 +6,17 @@ colors:
   # Tema HUD del espacio de trabajo web (src/web/app/workspace/hud.css). Oscuro por defecto; claro con el selector de tema.
   workspace-dark:
     background: '#141416'
-    surface-raised: '#1d1d21'
+    surface: '#24242a'  # --hud-surface: tarjetas, paneles, filas, tabla, campos y barra de tabs
     foreground: '#ededed'
     text-soft: '#a8a8ae'
-    line: '#3a3a40'
-    input-border: '#8e8e94'
+    line: '#4a4a52'
+    input-border: '#96969c'
     accent: '#ff5544'
     accent-foreground: '#000000'
     ring: '#ff5544'
   workspace-light:
-    background: '#ffffff'
-    surface-raised: '#f5f5f5'
+    background: '#f2f2f4'
+    surface: '#ffffff'  # --hud-surface
     foreground: '#000000'
     text-soft: '#555555'
     line: '#cfcfcf'
@@ -75,19 +75,21 @@ La intención es que esta estética pase a ser la apariencia general de Ticketer
 
 Web background, foreground, border, focus, primary, and destructive colors inherit the installed shadcn/ui theme. Expo uses platform semantic colors. No custom brand color is defined. Status meanings must be legible in text and iconography as well as color. Verify contrast of the actual installed theme and event-image overlays before implementation.
 
-Tokens del espacio de trabajo web (frontmatter `colors`). Los tokens de shadcn (`--background`, `--foreground`, `--accent`, `--ring`, etc.) se redefinen en `body:has(#workspace-hud)`. Además, `--hud-line`, `--hud-corner`, `--hud-grid` y `--hud-zebra` dibujan las líneas, los corchetes, la retícula y las filas alternas.
+Tokens del espacio de trabajo web (frontmatter `colors`). Los tokens de shadcn (`--background`, `--foreground`, `--accent`, `--ring`, etc.) se redefinen en `body:has(#workspace-hud)`. `--hud-surface` es la superficie de los componentes: tarjetas, paneles, filas de lista, tabla, campos y barra de tabs. Queda un escalón por encima del fondo de la página para que los componentes se despeguen, según la sugerencia de Tatán. Además, `--hud-line`, `--hud-corner`, `--hud-grid` y `--hud-zebra` dibujan las líneas, los corchetes, la retícula y las filas alternas. Lo que está anidado dentro de un panel, como la tarjeta de función del calendario o los grupos de etapas, usa el tono del fondo como hundido.
 
 | Par | Oscuro | Claro |
 | --- | --- | --- |
-| Texto sobre fondo | `#ededed` / `#141416`: 15,7:1 | `#000000` / `#ffffff`: 21:1 |
-| Texto sobre panel | `#ededed` / `#1d1d21`: 14,4:1 | `#000000` / `#f5f5f5`: 19,3:1 |
-| Texto secundario sobre fondo | `#a8a8ae` / `#141416`: 7,8:1 | `#555555` / `#ffffff`: 7,5:1 |
-| Texto secundario sobre panel | `#a8a8ae` / `#1d1d21`: 7,1:1 | `#555555` / `#f5f5f5`: 6,9:1 |
-| Acento sobre fondo, como texto o anillo de foco | `#ff5544` / `#141416`: 5,8:1 | `#c8102e` / `#ffffff`: 5,9:1 |
-| Acento sobre panel | `#ff5544` / `#1d1d21`: 5,3:1 | `#c8102e` / `#f5f5f5`: 5,4:1 |
+| Superficie sobre fondo | `#24242a` / `#141416`: 1,2:1, más línea `#4a4a52` y corchetes | `#ffffff` / `#f2f2f4`: 1,1:1, más línea `#cfcfcf` y corchetes |
+| Texto sobre fondo | `#ededed` / `#141416`: 15,7:1 | `#000000` / `#f2f2f4`: 18,8:1 |
+| Texto sobre superficie | `#ededed` / `#24242a`: 13,2:1 | `#000000` / `#ffffff`: 21:1 |
+| Texto secundario sobre fondo | `#a8a8ae` / `#141416`: 7,8:1 | `#555555` / `#f2f2f4`: 6,7:1 |
+| Texto secundario sobre superficie | `#a8a8ae` / `#24242a`: 6,5:1 | `#555555` / `#ffffff`: 7,5:1 |
+| Acento sobre fondo, como texto o anillo de foco | `#ff5544` / `#141416`: 5,8:1 | `#c8102e` / `#f2f2f4`: 5,3:1 |
+| Acento sobre superficie | `#ff5544` / `#24242a`: 4,9:1 | `#c8102e` / `#ffffff`: 5,9:1 |
 | Texto sobre el botón de acento | `#000000` / `#ff5544`: 6,6:1 | `#ffffff` / `#c8102e`: 5,9:1 |
-| Borde de campo sobre fondo | `#8e8e94` / `#141416`: 5,7:1 | `#6b6b6b` / `#ffffff`: 5,3:1 |
-| Peor caso bajo las luces de ambiente (dos manchas superpuestas en su pico) | texto secundario 6,1:1; acento 4,6:1 | texto secundario 6,6:1; acento 5,2:1 |
+| Borde de campo sobre superficie | `#96969c` / `#24242a`: 5,3:1 | `#6b6b6b` / `#ffffff`: 5,3:1 |
+| Borde de campo sobre fondo | `#96969c` / `#141416`: 6,3:1 | `#6b6b6b` / `#f2f2f4`: 4,8:1 |
+| Peor caso bajo las luces de ambiente (dos manchas superpuestas en su pico, sobre el fondo) | texto secundario 6,1:1; acento 4,6:1 | texto secundario 5,8:1; acento 4,6:1 |
 
 **Luces de ambiente.** Detrás del contenido hay cuatro manchas de luz difusa, como los tachos de un escenario: ámbar, magenta, azul profundo y el rojo del acento, apagado.
 
