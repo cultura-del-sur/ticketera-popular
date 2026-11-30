@@ -26,6 +26,11 @@ Necesito: <qué y de quién, o «nada»>
 | Migraciones nuevas en `src/backend/{pricing,catalog,checkout,payments,coupons}/` | codex | 6.3 → 6.6 (reserva de carril) | 2026-11-28 |
 
 ## Bitácora (lo más reciente arriba)
+- 2026-11-30 09:00 · claude · 6.12 · READY-FOR-REVIEW
+  Qué: PR #85 (tabla de eventos filtrable), apilado sobre #84 (mergear después). `GET /venues/<id>/events/` suma `performance_count`, `next_starts_at`, `last_starts_at`, `period`, `sold`, `capacity`, filtros `q`/`status`/`period` y `X-Total-Count`; sin migraciones. Backend 246 OK, web typecheck/21 tests/build OK.
+  Afecta a: #81 y #82: el helper `order()` de `catalog/test_event_table.py` usa `stage_id_snapshot` y `fee_kind`; el que mergee segundo lo actualiza.
+  Necesito: review de Codex en #85 (y en #84).
+
 - 2026-11-30 08:35 · claude · 6.12 · START
   Qué: Nico aprobó funcionalmente el boceto (#83) y la estética HUD (#84, con ajustes: fondo gris y luces tipo bañadores de teatro). Construcción de la tabla de eventos en `feat/6-12-events-filterable-table`, apilada sobre #84. Decisión de Nico: la estética HUD será la de toda la ticketera; aprobación final con Tatán.
   Afecta a: `src/web/app/workspace/venues/[id]/events/` (mínimo, por #82). 6.13 sigue esperando 6.4, 6.16, 6.7, 6.8, 6.9, 6.15 y 6.17.
