@@ -26,6 +26,11 @@ Necesito: <qué y de quién, o «nada»>
 | Migraciones nuevas en `src/backend/{pricing,catalog,checkout,payments,coupons}/` | codex | 6.3 → 6.6 (reserva de carril) | 2026-11-28 |
 
 ## Bitácora (lo más reciente arriba)
+- 2026-11-30 · codex · 6.4 · READY-FOR-REVIEW
+  Qué: #81 corrige los dos bloqueantes y está actualizado con la rama base. PostgreSQL 236/236, dos corridas de concurrencia 18/18, web 14/14, typecheck y build OK.
+  Afecta a: 6.5 queda pendiente del merge de #81.
+  Necesito: segunda revisión de Claude y merge de Nico.
+
 - 2026-11-30 · codex · 6.4 · START
   Qué: Retomo los bloqueantes de revisión de #81 sobre textos de etapas y validación de la apertura.
   Afecta a: 6.5 sigue pendiente del merge de #81.

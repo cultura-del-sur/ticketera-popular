@@ -11,3 +11,5 @@
 - Al crear o editar una función, si la apertura coincide con el inicio o lo supera, devolver un error en `sales_open_at_local` y conservar los datos guardados. Validar el estado final de ambos campos también en PATCH parciales.
 - Actualizar los seis textos de la web que todavía mencionan etapas.
 - Repetir suite backend y dos corridas de concurrencia en PostgreSQL, más pruebas, typecheck y build web.
+
+Verificación: 236/236 en PostgreSQL, 18/18 carreras PostgreSQL en cada una de dos corridas, 14/14 pruebas web, typecheck y build correctos. La búsqueda de `etapa|preventa` en la web no arrojó coincidencias. La integración posterior de la base solo cambió documentación.
