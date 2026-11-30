@@ -1,3 +1,4 @@
+from django.utils import timezone
 from rest_framework import permissions, viewsets
 from rest_framework.response import Response
 
@@ -43,15 +44,17 @@ class EventViewSet(viewsets.ViewSet):
     permission_classes = [permissions.IsAuthenticated]
 
     def list(self, request, venue_pk=None):
+        # One instant for filtering and for every row's publication status, so «Programado» never lists a public row.
+        now = timezone.now()
         result = _run(lambda: event_table.list_event_rows(
             actor=request.user, venue_id=venue_pk, active_venue_id=request.session.get("active_venue_id"),
-            query=request.query_params,
+            query=request.query_params, now=now,
         ))
         if isinstance(result, Response):
             return result
         rows, total = result
         return Response(
-            [{**event_data(event), **event_table.event_summary(event)} for event in rows],
+            [{**event_data(event), **event_table.event_summary(event, now=now)} for event in rows],
             headers={"Cache-Control": "no-store", "X-Total-Count": str(total)},
         )
 

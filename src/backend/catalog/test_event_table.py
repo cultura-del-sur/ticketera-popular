@@ -1,4 +1,7 @@
+import sys
 import uuid
+from pathlib import Path
+from unittest.mock import patch
 from datetime import date, timedelta, timezone as dt_timezone
 
 from django.contrib.auth import get_user_model
@@ -131,7 +134,7 @@ class EventTableTests(TestCase):
         past_row = next(row for row in event_table.list_event_rows(
             actor=self.manager, venue_id=self.venue.id, active_venue_id=self.venue.id, now=self.now,
         )[0] if row.title == "Pasado")
-        summary = event_table.event_summary(past_row)
+        summary = event_table.event_summary(past_row, now=self.now)
         self.assertIsNone(summary["next_starts_at"])
         self.assertIsNotNone(summary["last_starts_at"])
         self.assertEqual(summary["period"], "past")
@@ -151,6 +154,29 @@ class EventTableTests(TestCase):
             self.assertEqual(sorted(self.titles(response)), titles, status)
             self.assertTrue(all(row["status"] == status for row in response.json()))
             self.assertEqual(response["X-Total-Count"], "5")
+
+    def test_scheduled_filter_and_row_status_share_one_instant(self):
+        publication_at = self.now + timedelta(minutes=5)
+        self.event("Programado justo", status="public", publication_at=publication_at)
+        filter_time = publication_at - timedelta(milliseconds=1)
+        here = Path(__file__).resolve().parent
+
+        def frozen_now():
+            # Reads from the table code (the filter's instant) see 1 ms before publication; every other read,
+            # such as a serializer reading its own clock, sees the publication instant itself.
+            frame = sys._getframe(1)
+            while frame is not None and Path(frame.f_code.co_filename).name == "mock.py":
+                frame = frame.f_back
+            caller = Path(frame.f_code.co_filename).resolve() if frame is not None else None
+            return filter_time if caller in {here / "rest.py", here / "event_table.py"} else publication_at
+
+        with patch("django.utils.timezone.now", side_effect=frozen_now):
+            response = self.client.get(self.url, {"status": "scheduled"})
+        self.assertEqual(response.status_code, 200, response.content)
+        rows = response.json()
+        self.assertEqual([row["title"] for row in rows], ["Programado justo"])
+        self.assertTrue(all(row["status"] == "scheduled" for row in rows))
+        self.assertTrue(all(row["publication_status"]["state"] == "scheduled" for row in rows))
 
     def test_search_ignores_case_and_accents(self):
         self.event("Peña de fin de año")

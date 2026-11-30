@@ -12,6 +12,7 @@ from cash_sales.models import CashAdmission
 from checkout.models import Order, Ticket
 
 from .models import Event, Performance
+from .publication import event_publication
 from .services import EventValidationError, _scoped_venue
 
 STATUSES = ("draft", "scheduled", "public", "hidden")
@@ -102,8 +103,12 @@ def _instant(value):
     return value.astimezone(dt_timezone.utc).isoformat().replace("+00:00", "Z") if value else None
 
 
-def event_summary(event):
+def event_summary(event, *, now):
+    """The table fields of one row; its publication status is read at `now`, the instant the filters used."""
+    publication_status = event_publication(event, now=now)
     return {
+        "status": publication_status["state"],
+        "publication_status": publication_status,
         "performance_count": event.performance_count,
         "next_starts_at": _instant(event.next_start),
         "last_starts_at": _instant(event.last_start),
