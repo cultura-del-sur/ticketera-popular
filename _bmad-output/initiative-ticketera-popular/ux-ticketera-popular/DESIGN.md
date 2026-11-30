@@ -2,6 +2,43 @@
 name: Ticketera Popular
 description: Visual contract for the pilot's public, management, and admission surfaces.
 status: final
+colors:
+  # Tema HUD del espacio de trabajo web (src/web/app/workspace/hud.css). Oscuro por defecto; claro con el selector de tema.
+  workspace-dark:
+    background: '#000000'
+    surface-raised: '#0c0c0c'
+    foreground: '#ededed'
+    text-soft: '#a6a6a6'
+    line: '#333333'
+    input-border: '#8c8c8c'
+    accent: '#ff4433'
+    accent-foreground: '#000000'
+    ring: '#ff4433'
+  workspace-light:
+    background: '#ffffff'
+    surface-raised: '#f5f5f5'
+    foreground: '#000000'
+    text-soft: '#555555'
+    line: '#cfcfcf'
+    input-border: '#6b6b6b'
+    accent: '#c8102e'
+    accent-foreground: '#ffffff'
+    ring: '#c8102e'
+typography:
+  workspace-display:
+    fontFamily: 'Archivo (next/font/google), ancho 62 %'
+    fontWeight: 800
+    textTransform: uppercase
+    lineHeight: 0.9
+  workspace-body:
+    fontFamily: 'Archivo (next/font/google), ancho 100 %'
+    fontWeight: 400
+  workspace-label:
+    fontFamily: 'JetBrains Mono (next/font/google)'
+    fontSize: 11px
+    fontWeight: 500
+    letterSpacing: 0.12em
+    textTransform: uppercase
 components:
   offer-card:
     base: 'shadcn/ui Card on web; native platform container in Expo'
@@ -21,7 +58,7 @@ sources:
   - ../../planning-artifacts/prds/prd-ticketera-popular-2026-11-10/prd.md
   - ../architecture-ticketera-popular/architecture-ticketera-popular.md
 created: 2026-11-11
-updated: 2026-11-11
+updated: 2026-11-30
 ---
 
 # Ticketera Popular — Design Spine
@@ -30,13 +67,43 @@ updated: 2026-11-11
 
 [ASSUMPTION] Until the collective defines a brand, the pilot inherits shadcn/ui defaults on the Next.js public and management surfaces and native platform conventions in Expo. Event imagery can express the culture of each show, while transactional controls keep a consistent appearance. This is a usable visual baseline, not a proposed logo or brand direction.
 
+**Espacio de trabajo web (desde 2026-11-30).** El panel de gestión usa una estética HUD, según la [referencia de Nico](references/estetica-hud-2026-11-30/README.md): fondo negro con una retícula fina y grano estático, monocromo blanco y gris, y un único acento rojo. Los paneles tienen línea fina y esquinas en corchete. Los títulos van en grotesca condensada y pesada, en mayúsculas. Las etiquetas y los datos van en monoespaciada chica y en mayúsculas. Los botones son bloques cuadrados con corchetes. Los marcadores numerados son bloques blancos con texto negro. La implementación vive en `src/web/app/workspace/hud.css` y solo se aplica dentro de `#workspace-hud`. Las páginas para compradores no cambian.
+
 ## Colors
 
 Web background, foreground, border, focus, primary, and destructive colors inherit the installed shadcn/ui theme. Expo uses platform semantic colors. No custom brand color is defined. Status meanings must be legible in text and iconography as well as color. Verify contrast of the actual installed theme and event-image overlays before implementation.
 
+Tokens del espacio de trabajo web (frontmatter `colors`). Los tokens de shadcn (`--background`, `--foreground`, `--accent`, `--ring`, etc.) se redefinen en `body:has(#workspace-hud)`. Además, `--hud-line`, `--hud-corner`, `--hud-grid` y `--hud-zebra` dibujan las líneas, los corchetes, la retícula y las filas alternas.
+
+| Par | Oscuro | Claro |
+| --- | --- | --- |
+| Texto sobre fondo | `#ededed` / `#000000`: 17,9:1 | `#000000` / `#ffffff`: 21:1 |
+| Texto secundario sobre fondo | `#a6a6a6` / `#000000`: 8,6:1 | `#555555` / `#ffffff`: 7,5:1 |
+| Acento sobre fondo, como texto o anillo de foco | `#ff4433` / `#000000`: 6,1:1 | `#c8102e` / `#ffffff`: 5,9:1 |
+| Texto sobre el botón de acento | `#000000` / `#ff4433`: 6,1:1 | `#ffffff` / `#c8102e`: 5,9:1 |
+| Borde de campo sobre fondo | `#8c8c8c` / `#000000`: 6,3:1 | `#6b6b6b` / `#ffffff`: 5,3:1 |
+
+El rojo se reserva para:
+
+- la acción que confirma cada formulario, como guardar, publicar o aplicar;
+- el anillo de foco;
+- la tab activa;
+- el día elegido en el calendario;
+- el total registrado;
+- el punto final de los títulos.
+
+Los enlaces y los estados son blancos o grises. El estado nunca depende solo del color: «Publicado» es un bloque blanco, «Programado» lleva borde punteado y los demás estados llevan borde fino, siempre con el texto del estado.
+
 ## Typography
 
-Web type inherits the installed shadcn/ui and Tailwind typography. Expo uses platform text styles and dynamic type. Event title, performance date and time, available price, and primary action form the public reading hierarchy. Numeric price details in `price-breakdown` and `sales-table` align for comparison; QR and human codes use a legible, selectable style rather than decorative display type.
+Web type inherits the installed shadcn/ui and Tailwind typography. Expo uses platform text styles and dynamic type.
+
+En el espacio de trabajo web, las fuentes se autoalojan con `next/font/google`:
+
+- **Archivo** (licencia OFL, eje de ancho variable). Al 62 % de ancho, en peso 800 y mayúsculas, se usa para los títulos `h1` a `h3` y las cifras grandes. Al 100 % de ancho y peso 400, se usa para el texto corrido y la ayuda de los campos.
+- **JetBrains Mono** (licencia OFL). Se usa en 11 o 12 px y mayúsculas para las etiquetas, las tabs, los estados, los botones, los encabezados de tabla y los importes, con cifras tabulares.
+
+La monoespaciada en mayúsculas nunca se usa para párrafos. La lista en papel conserva Arial y no usa mayúsculas forzadas. Event title, performance date and time, available price, and primary action form the public reading hierarchy. Numeric price details in `price-breakdown` and `sales-table` align for comparison; QR and human codes use a legible, selectable style rather than decorative display type.
 
 ## Layout & Spacing
 
