@@ -26,6 +26,11 @@ Necesito: <qué y de quién, o «nada»>
 | Migraciones nuevas en `src/backend/{pricing,catalog,checkout,payments,coupons}/` | codex | 6.3 → 6.6 (reserva de carril) | 2026-11-28 |
 
 ## Bitácora (lo más reciente arriba)
+- 2026-11-30 08:10 · claude · 6.12/6.13 (bocetos) · HANDOFF
+  Qué: feedback de Nico sobre #83: funcionalmente está bien; la estética buscada es HUD/técnica oscura (negro, monocromo con acento rojo, mono en mayúsculas, marcos con corchetes). Referencias en `ux-ticketera-popular/references/estetica-hud-2026-11-30/`. Nico cargará una skill y pedirá el refactor visual más adelante.
+  Afecta a: toda la UI web (refactor futuro, sin fecha); no cambia el alcance funcional de 6.12/6.13.
+  Necesito: que Nico apruebe o mergee #83 para desbloquear 6.12.
+
 - 2026-11-30 07:46 · claude · 6.12/6.13 (bocetos) · HANDOFF
   Qué: por decisión de Nico, Sally agregó a DESIGN.md los componentes `event-table` (6.12) y `event-editor-header` (6.13) con mockups `event-table.html` y `editor-header.html` (PR #83, `needs-human`). Supuestos en el PR.
   Afecta a: 6.13 propone que las pestañas del editor envuelvan en vez de scrollear; los campos de 6.7/6.9/6.16 van en Información. `mockups/checkout.html` todavía muestra «ARS 10.000».
