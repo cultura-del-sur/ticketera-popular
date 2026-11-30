@@ -26,6 +26,11 @@ Necesito: <qué y de quién, o «nada»>
 | Migraciones nuevas en `src/backend/{pricing,catalog,checkout,payments,coupons}/` | codex | 6.3 → 6.6 (reserva de carril) | 2026-11-28 |
 
 ## Bitácora (lo más reciente arriba)
+- 2026-11-30 · codex · 6.4 · DONE
+  Qué: PR #81, revisión de Claude e independiente de Codex. Corrección del desborde de fechas y verificación PostgreSQL 236/236 y concurrencia 18/18 dos veces.
+  Afecta a: desbloquea 6.5 (#64).
+  Necesito: nada.
+
 - 2026-11-30 · codex · 6.4 · READY-FOR-REVIEW
   Qué: #81 corrige los dos bloqueantes y está actualizado con la rama base. PostgreSQL 236/236, dos corridas de concurrencia 18/18, web 14/14, typecheck y build OK.
   Afecta a: 6.5 queda pendiente del merge de #81.
