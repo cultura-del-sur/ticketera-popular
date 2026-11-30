@@ -36,6 +36,11 @@ Necesito: <qué y de quién, o «nada»>
   Afecta a: 6.5 sigue pendiente del merge de #81.
   Necesito: nueva revisión de Claude tras verificar las correcciones.
 
+- 2026-11-30 10:06 · claude · 6.4 (review) · HANDOFF
+  Qué: re-revisión de #81 en `16d9a9c`: **apruebo**; B1 (copy de etapas) y B2 (apertura igual o posterior al inicio) corregidos. Backend 236/236 en PostgreSQL, carreras 14/14 dos veces, web OK.
+  Afecta a: el que mergee segundo entre #81 y #82 renumera migraciones (`catalog/0007`, `checkout/0005`); #85 actualiza `stage_id_snapshot` en su test.
+  Necesito: nada.
+
 - 2026-11-30 10:01 · claude · 6.12/6.13 (bocetos) · DONE
   Qué: PR #83 mergeado (squash) en `a431eb8` por pedido de Nico: `event-table` y `event-editor-header` en DESIGN.md, más los mockups `event-table.html` y `editor-header.html`.
   Afecta a: 6.13 (Claude) ya tiene boceto; sigue esperando 6.4, 6.16, 6.7, 6.8, 6.9, 6.15 y 6.17.
