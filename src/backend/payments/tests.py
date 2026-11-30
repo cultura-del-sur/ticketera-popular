@@ -19,7 +19,7 @@ from cash_sales.services import occupied_capacity
 from catalog.models import Performance
 from catalog.services import save_event
 from checkout.models import Order, Ticket
-from checkout.services import reserve_order
+from checkout.services import OrderError, reserve_order
 from coupons.models import Coupon
 from pricing.services import quote
 
@@ -108,7 +108,6 @@ class PaymentStartTests(TestCase):
         self.assertEqual(status.status_code, 200)
         self.assertEqual(status.json()["reason"], "not_configured")
         self.assertNotIn("private-test-token", str(status.json()))
-        from checkout.services import OrderError
         with self.assertRaises(OrderError) as context:
             self.reserve()
         self.assertEqual(context.exception.code, "payment_not_ready")
@@ -706,7 +705,7 @@ class ConcurrentPaymentReconciliationTests(TransactionTestCase):
                     "quote_token": token, "buyer_name": "Otra persona",
                     "buyer_email": "otra@example.com", "idempotency_key": str(uuid.uuid4()),
                 })
-            except Exception as error:
+            except OrderError as error:
                 return error
             finally:
                 close_old_connections()
@@ -719,6 +718,7 @@ class ConcurrentPaymentReconciliationTests(TransactionTestCase):
         if isinstance(new_result, Order):
             self.assertEqual(late_result["order_status"], "paid_unfulfilled")
         else:
+            self.assertEqual(new_result.code, "quote_changed")
             self.assertEqual(late_result["order_status"], "issued")
         self.assertEqual(occupied_capacity(self.performance), 5)
         self.assertEqual(Ticket.objects.filter(order=late_order).count() + int(isinstance(new_result, Order)), 1)

@@ -208,8 +208,8 @@ class PerformanceEditTests(PerformanceTestBase):
         self.assertEqual(saved["starts_at_local"], "2026-12-20T21:00")
         self.assertEqual(saved["sales_open_at_local"], opening)
 
-    def test_cannot_reduce_capacity_below_current_claims(self):
-        Order.objects.create(
+    def test_capacity_reduction_counts_only_current_claims(self):
+        order = Order.objects.create(
             performance=self.performance, idempotency_key=uuid.uuid4(),
             request_fingerprint="x" * 64, buyer_name="Lula", buyer_email="lula@example.com",
             quantity=6, unit_original_price="5000.00", original_price="30000.00",
@@ -221,6 +221,13 @@ class PerformanceEditTests(PerformanceTestBase):
         self.assertEqual(response.status_code, 400)
         self.assertIn("capacity", response.json()["fields"])
         self.assertEqual(self.client.get(self.url).json()["capacity"], 80)
+
+        Order.objects.filter(pk=order.pk).update(expires_at=timezone.now() - timedelta(minutes=1))
+        response = self.patch(self.url, {"capacity": 5})
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual(response.json()["capacity"], 5)
+        order.refresh_from_db()
+        self.assertEqual(order.status, Order.Status.EXPIRED)
 
     def test_each_invalid_edit_is_a_field_error_and_saves_nothing(self):
         saved = self.client.get(self.url).json()
@@ -234,6 +241,7 @@ class PerformanceEditTests(PerformanceTestBase):
             ("starts_at_local", "2026-12-20 21:00"),
             ("starts_at_local", "2026-02-30T21:00"),
             ("sales_open_at_local", "2026-02-30T21:00"),
+            ("sales_open_at_local", "9999-12-31T23:59"),
             ("sales_open_at_local", "2026-12-20T21:00"),
             ("sales_open_at_local", "2026-12-20T22:00"),
         ):

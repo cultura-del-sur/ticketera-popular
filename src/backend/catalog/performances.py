@@ -18,16 +18,16 @@ def _local_instant(raw, timezone_name, *, field="starts_at_local"):
     try:
         local = datetime.strptime(raw, "%Y-%m-%dT%H:%M")
         zone = ZoneInfo(timezone_name)
-    except ValueError:
+        candidates = []
+        for fold in (0, 1):
+            aware = local.replace(tzinfo=zone, fold=fold)
+            utc = aware.astimezone(dt_timezone.utc)
+            if utc.astimezone(zone).replace(tzinfo=None) == local and utc not in candidates:
+                candidates.append(utc)
+    except (ValueError, OverflowError):
         raise EventValidationError({field: "Ingresá una fecha y hora válida."}) from None
     except ZoneInfoNotFoundError:
         raise EventValidationError({field: "La zona horaria del espacio no es válida."}) from None
-    candidates = []
-    for fold in (0, 1):
-        aware = local.replace(tzinfo=zone, fold=fold)
-        utc = aware.astimezone(dt_timezone.utc)
-        if utc.astimezone(zone).replace(tzinfo=None) == local and utc not in candidates:
-            candidates.append(utc)
     if len(candidates) != 1:
         raise EventValidationError({field: "Esa hora local es ambigua o no existe en el espacio."})
     return candidates[0]
