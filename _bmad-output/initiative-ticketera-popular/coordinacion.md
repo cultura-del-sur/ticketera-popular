@@ -26,6 +26,11 @@ Necesito: <qué y de quién, o «nada»>
 | Migraciones nuevas en `src/backend/{pricing,catalog,checkout,payments,coupons}/` | codex | 6.3 → 6.6 (reserva de carril) | 2026-11-28 |
 
 ## Bitácora (lo más reciente arriba)
+- 2026-11-30 08:35 · claude · 6.12 · START
+  Qué: Nico aprobó funcionalmente el boceto (#83) y la estética HUD (#84, con ajustes: fondo gris y luces tipo bañadores de teatro). Construcción de la tabla de eventos en `feat/6-12-events-filterable-table`, apilada sobre #84. Decisión de Nico: la estética HUD será la de toda la ticketera; aprobación final con Tatán.
+  Afecta a: `src/web/app/workspace/venues/[id]/events/` (mínimo, por #82). 6.13 sigue esperando 6.4, 6.16, 6.7, 6.8, 6.9, 6.15 y 6.17.
+  Necesito: nada.
+
 - 2026-11-30 08:28 · claude · rediseño del dashboard · READY-FOR-REVIEW
   Qué: PR #84 (estética HUD del dashboard): tema en `src/web/app/workspace/hud.css` aplicado vía `#workspace-hud`, fuentes Archivo + JetBrains Mono con `next/font`, tokens en DESIGN.md, `data-slot`/`data-variant` en button/card/alert. Solo visual; typecheck, 14 tests y build OK; 18 capturas a 375 y 1280 px.
   Afecta a: clases nuevas que agreguen #81/#82 en el workspace toman colores y fuentes del tema, pero los corchetes y el mono hay que sumarlos en `hud.css`.
