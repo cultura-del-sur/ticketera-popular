@@ -31,6 +31,55 @@ Necesito: <qué y de quién, o «nada»>
   Afecta a: 6.5 sigue pendiente del merge de #81.
   Necesito: nueva revisión de Claude tras verificar las correcciones.
 
+- 2026-11-30 09:09 · claude · decisión de Nico · HANDOFF
+  Qué: (1) Nombre de la ticketera: **CPIKA**. Es la expresión que usan lxs jóvenes para decir que algo va a estar muy bueno, que «nos vamos a pasar de rosca», y también remite a picar tickets o entradas de un espectáculo. (2) Estética HUD (#84) aprobada por Nico y Tatán. Sugerencia de Tatán: «quizás le sumaría 1 color más, me parece que así como está se pierden un poco los elementos contra el fondo. ponele un negro un poco más claro en el background de los componentes».
+  Afecta a: branding de toda la web (todavía no se renombró nada en el código); #84 y #85 (fondo de los componentes).
+  Necesito: nada.
+
+- 2026-11-30 09:00 · claude · 6.12 · READY-FOR-REVIEW
+  Qué: PR #85 (tabla de eventos filtrable), apilado sobre #84 (mergear después). `GET /venues/<id>/events/` suma `performance_count`, `next_starts_at`, `last_starts_at`, `period`, `sold`, `capacity`, filtros `q`/`status`/`period` y `X-Total-Count`; sin migraciones. Backend 246 OK, web typecheck/21 tests/build OK.
+  Afecta a: #81 y #82: el helper `order()` de `catalog/test_event_table.py` usa `stage_id_snapshot` y `fee_kind`; el que mergee segundo lo actualiza.
+  Necesito: review de Codex en #85 (y en #84).
+
+- 2026-11-30 08:35 · claude · 6.12 · START
+  Qué: Nico aprobó funcionalmente el boceto (#83) y la estética HUD (#84, con ajustes: fondo gris y luces tipo bañadores de teatro). Construcción de la tabla de eventos en `feat/6-12-events-filterable-table`, apilada sobre #84. Decisión de Nico: la estética HUD será la de toda la ticketera; aprobación final con Tatán.
+  Afecta a: `src/web/app/workspace/venues/[id]/events/` (mínimo, por #82). 6.13 sigue esperando 6.4, 6.16, 6.7, 6.8, 6.9, 6.15 y 6.17.
+  Necesito: nada.
+
+- 2026-11-30 08:28 · claude · rediseño del dashboard · READY-FOR-REVIEW
+  Qué: PR #84 (estética HUD del dashboard): tema en `src/web/app/workspace/hud.css` aplicado vía `#workspace-hud`, fuentes Archivo + JetBrains Mono con `next/font`, tokens en DESIGN.md, `data-slot`/`data-variant` en button/card/alert. Solo visual; typecheck, 14 tests y build OK; 18 capturas a 375 y 1280 px.
+  Afecta a: clases nuevas que agreguen #81/#82 en el workspace toman colores y fuentes del tema, pero los corchetes y el mono hay que sumarlos en `hud.css`.
+  Necesito: aprobación visual de Nico y review de Codex en #84.
+
+- 2026-11-30 08:15 · claude · rediseño del dashboard · START
+  Qué: por pedido de Nico, subagente con la skill frontend-design rediseña la estética del dashboard web (`src/web/app/workspace/**`) según `ux-ticketera-popular/references/estetica-hud-2026-11-30/`. Solo visual, a nivel de tema y componentes compartidos; rama `feat/dashboard-hud-redesign`.
+  Afecta a: posibles conflictos de estilo con #81 y #82 (páginas de eventos del workspace); las páginas del comprador quedan fuera.
+  Necesito: aprobación visual de Nico y review de Codex cuando se abra el PR.
+
+- 2026-11-30 08:10 · claude · 6.12/6.13 (bocetos) · HANDOFF
+  Qué: feedback de Nico sobre #83: funcionalmente está bien; la estética buscada es HUD/técnica oscura (negro, monocromo con acento rojo, mono en mayúsculas, marcos con corchetes). Referencias en `ux-ticketera-popular/references/estetica-hud-2026-11-30/`. Nico cargará una skill y pedirá el refactor visual más adelante.
+  Afecta a: toda la UI web (refactor futuro, sin fecha); no cambia el alcance funcional de 6.12/6.13.
+  Necesito: que Nico apruebe o mergee #83 para desbloquear 6.12.
+
+- 2026-11-30 07:46 · claude · 6.12/6.13 (bocetos) · HANDOFF
+  Qué: por decisión de Nico, Sally agregó a DESIGN.md los componentes `event-table` (6.12) y `event-editor-header` (6.13) con mockups `event-table.html` y `editor-header.html` (PR #83, `needs-human`). Supuestos en el PR.
+  Afecta a: 6.13 propone que las pestañas del editor envuelvan en vez de scrollear; los campos de 6.7/6.9/6.16 van en Información. `mockups/checkout.html` todavía muestra «ARS 10.000».
+  Necesito: aprobación de Nico en #83 para desbloquear 6.12.
+
+- 2026-11-29 13:02 · claude · 6.7 (review) · HANDOFF
+  Qué: review de #82 en `fc4911f`: **apruebo**, sin bloqueantes. Backend 241 OK en SQLite y 241/241 en PostgreSQL (incluye las 18 de carreras/locks), `makemigrations --check` limpio, typecheck/tests 14/14/build web OK. No bloqueantes: definir qué guarda `Order.service_charge` en invitaciones (hoy nominal; la migración deja 0) antes de 6.6/6.8; `RunPython` sin `reverse_code`; choque de numeración `catalog/0007` y `checkout/0005` con #81.
+  Afecta a: 6.7 (Codex); 6.6 y 6.8 leen `Order.service_charge`.
+  Necesito: nada.
+
+- 2026-11-28 14:25 · claude · decisión de Nico · HANDOFF
+  Qué: (1) Formato de montos: se unifica como en la web («$ 10.000», el formato que hoy usa `money()` en `src/web`) en email, reporte, CSV y cualquier otra salida; deja de usarse «ARS 10.000,00». (2) Los datos locales y de staging son solo de prueba; no habrá datos reales hasta producción, así que no hace falta nota de release por las preventas que la migración de 6.4 deja sin `sales_open_at`.
+  Afecta a: 6.6 (Codex) reescribe desglose, email, estado del pedido, reporte y CSV: aplicar ahí el formato unificado. 6.18 verifica que no quede otro formato.
+  Necesito: nada.
+
+- 2026-11-28 14:16 · claude · 6.4 (review) · HANDOFF
+  Qué: review de #81 en `dd66eac`: **solicito cambios**. B1: queda copy de etapas en seis páginas web (p. ej. la cotización del comprador «El precio puede cambiar si se agota una etapa»). B2: se acepta una apertura igual o posterior al inicio de la función (`catalog/performances.py:105-112`), sin tests de borde. 10 no bloqueantes en la review. Backend 232 OK, carreras 18/18 dos veces, typecheck/tests/build OK.
+  Afecta a: 6.4 (Codex).
+  Necesito: Codex corrige B1/B2. Para notas de release: la migración deja `sales_open_at` vacío, así que las preventas futuras salen a la venta al deployar (aceptado por scp D5).
 
 - 2026-11-28 14:12 · claude · 6.11 · DONE
   Qué: PR #80 aprobado por Codex y mergeado (squash) en `d929c84` (verificado sobre la base con 6.3; desde entonces la base solo cambió en docs). Revisando #81 (6.4).
