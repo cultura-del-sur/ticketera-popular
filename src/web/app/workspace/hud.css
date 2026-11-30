@@ -15,8 +15,9 @@ body:has(#workspace-hud) {
   --background: #141416;
   --foreground: #ededed;
   --surface: #141416;
-  --surface-raised: #1d1d21;
-  --card: #1d1d21;
+  --hud-surface: #24242a;
+  --surface-raised: var(--hud-surface);
+  --card: var(--hud-surface);
   --card-foreground: #ededed;
   --primary: #ededed;
   --primary-foreground: #000000;
@@ -25,8 +26,8 @@ body:has(#workspace-hud) {
   --muted: #26262b;
   --muted-foreground: #a8a8ae;
   --text-soft: #a8a8ae;
-  --border: #3a3a40;
-  --input: #8e8e94;
+  --border: #4a4a52;
+  --input: #96969c;
   --accent: #ff5544;
   --accent-foreground: #000000;
   --accent-ink: #ff5544;
@@ -34,7 +35,7 @@ body:has(#workspace-hud) {
   --destructive-foreground: #000000;
   --ring: #ff5544;
 
-  --hud-line: #3a3a40;
+  --hud-line: #4a4a52;
   --hud-corner: #ededed;
   --hud-grid: rgb(255 255 255 / .035);
   --hud-zebra: rgb(255 255 255 / .03);
@@ -53,11 +54,12 @@ body:has(#workspace-hud) {
 html[data-theme="light"] body:has(#workspace-hud),
 body:has(#workspace-hud .paper-list) {
   color-scheme: light;
-  --background: #ffffff;
+  --background: #f2f2f4;
   --foreground: #000000;
-  --surface: #ffffff;
-  --surface-raised: #f5f5f5;
-  --card: #f5f5f5;
+  --surface: #f2f2f4;
+  --hud-surface: #ffffff;
+  --surface-raised: var(--hud-surface);
+  --card: var(--hud-surface);
   --card-foreground: #000000;
   --primary: #000000;
   --primary-foreground: #ffffff;
@@ -83,7 +85,7 @@ body:has(#workspace-hud .paper-list) {
 }
 
 html:has(#workspace-hud) { background: #141416; }
-html[data-theme="light"]:has(#workspace-hud) { background: #ffffff; }
+html[data-theme="light"]:has(#workspace-hud) { background: #f2f2f4; }
 
 /* ── Surface: grid and grain ────────────────────────────────────────────── */
 
@@ -279,7 +281,10 @@ body:has(#workspace-hud) :is(.app-chrome-link, .app-theme-toggle):focus-visible 
     linear-gradient(var(--hud-corner) 0 0) right bottom / 2px var(--hud-tick) no-repeat border-box,
     var(--surface-raised);
 }
-#workspace-hud :is(.event-calendar-function-card, .stage-form fieldset, .workspace-editor-active) { --hud-tick: 8px; background-color: var(--background); }
+#workspace-hud :is(.event-calendar-function-card, .stage-form fieldset, .workspace-editor-active) { --hud-tick: 8px; }
+/* Nested inside a panel: an inset well in the page tone. Standalone: the component surface. */
+#workspace-hud :is(.event-calendar-function-card, .stage-form fieldset) { background-color: var(--background); }
+#workspace-hud .workspace-editor-active { background-color: var(--hud-surface); }
 #workspace-hud .event-calendar-function-card { border-left-color: var(--hud-line); }
 #workspace-hud .workspace-venue-card::before { content: "✳"; top: 18px; right: 20px; color: var(--accent-ink); font-size: 18px; }
 #workspace-hud .workspace-publication-aside > section { background: transparent; }
@@ -436,7 +441,7 @@ body:has(#workspace-hud) :is(.app-chrome-link, .app-theme-toggle):focus-visible 
 #workspace-hud :is(input:not([type="checkbox"], [type="radio"], [type="hidden"]), select, textarea) {
   border: 1px solid var(--input);
   border-radius: 0;
-  background-color: var(--background);
+  background-color: var(--hud-surface);
   color: var(--foreground);
 }
 #workspace-hud :is(input, select, textarea):hover:not(:disabled, [type="checkbox"], [type="radio"]) { border-color: var(--foreground); }
@@ -456,7 +461,7 @@ body:has(#workspace-hud) :is(.app-chrome-link, .app-theme-toggle):focus-visible 
 
 /* ── Event editor tabs ──────────────────────────────────────────────────── */
 
-#workspace-hud .event-tabs-shell { border-bottom: 1px solid var(--hud-line); background: var(--background); }
+#workspace-hud .event-tabs-shell { border-bottom: 1px solid var(--hud-line); background: var(--hud-surface); }
 #workspace-hud .event-tab {
   min-height: 56px;
   border-bottom: 3px solid transparent;
