@@ -26,6 +26,11 @@ Necesito: <qué y de quién, o «nada»>
 | Migraciones nuevas en `src/backend/{pricing,catalog,checkout,payments,coupons}/` | codex | 6.3 → 6.6 (reserva de carril) | 2026-11-28 |
 
 ## Bitácora (lo más reciente arriba)
+- 2026-11-30 09:09 · claude · decisión de Nico · HANDOFF
+  Qué: (1) Nombre de la ticketera: **CPIKA**. Es la expresión que usan lxs jóvenes para decir que algo va a estar muy bueno, que «nos vamos a pasar de rosca», y también remite a picar tickets o entradas de un espectáculo. (2) Estética HUD (#84) aprobada por Nico y Tatán. Sugerencia de Tatán: «quizás le sumaría 1 color más, me parece que así como está se pierden un poco los elementos contra el fondo. ponele un negro un poco más claro en el background de los componentes».
+  Afecta a: branding de toda la web (todavía no se renombró nada en el código); #84 y #85 (fondo de los componentes).
+  Necesito: nada.
+
 - 2026-11-30 09:00 · claude · 6.12 · READY-FOR-REVIEW
   Qué: PR #85 (tabla de eventos filtrable), apilado sobre #84 (mergear después). `GET /venues/<id>/events/` suma `performance_count`, `next_starts_at`, `last_starts_at`, `period`, `sold`, `capacity`, filtros `q`/`status`/`period` y `X-Total-Count`; sin migraciones. Backend 246 OK, web typecheck/21 tests/build OK.
   Afecta a: #81 y #82: el helper `order()` de `catalog/test_event_table.py` usa `stage_id_snapshot` y `fee_kind`; el que mergee segundo lo actualiza.
