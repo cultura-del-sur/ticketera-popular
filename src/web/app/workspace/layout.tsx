@@ -15,6 +15,8 @@ const hudFontVars = `body:has(#workspace-hud){--font-hud-sans:${hudSans.style.fo
 export default function WorkspaceLayout({ children }: { children: ReactNode }) {
   return <div id="workspace-hud" className={`workspace-surface ${hudSans.variable} ${hudMono.variable}`}>
     <style dangerouslySetInnerHTML={{ __html: hudFontVars }} />
+    {/* Decorative wash lights (hud.css, .hud-wash); hidden from assistive tech. */}
+    <div className="hud-wash" aria-hidden="true"><span /><span /><span /><span /></div>
     {children}
   </div>;
 }
