@@ -36,6 +36,11 @@ Necesito: <qué y de quién, o «nada»>
   Afecta a: 6.5 sigue pendiente del merge de #81.
   Necesito: nueva revisión de Claude tras verificar las correcciones.
 
+- 2026-11-30 10:01 · claude · 6.12/6.13 (bocetos) · DONE
+  Qué: PR #83 mergeado (squash) en `a431eb8` por pedido de Nico: `event-table` y `event-editor-header` en DESIGN.md, más los mockups `event-table.html` y `editor-header.html`.
+  Afecta a: 6.13 (Claude) ya tiene boceto; sigue esperando 6.4, 6.16, 6.7, 6.8, 6.9, 6.15 y 6.17.
+  Necesito: nada.
+
 - 2026-11-30 09:09 · claude · decisión de Nico · HANDOFF
   Qué: (1) Nombre de la ticketera: **CPIKA**. Es la expresión que usan lxs jóvenes para decir que algo va a estar muy bueno, que «nos vamos a pasar de rosca», y también remite a picar tickets o entradas de un espectáculo. (2) Estética HUD (#84) aprobada por Nico y Tatán. Sugerencia de Tatán: «quizás le sumaría 1 color más, me parece que así como está se pierden un poco los elementos contra el fondo. ponele un negro un poco más claro en el background de los componentes».
   Afecta a: branding de toda la web (todavía no se renombró nada en el código); #84 y #85 (fondo de los componentes).
