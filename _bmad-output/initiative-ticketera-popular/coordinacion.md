@@ -26,6 +26,11 @@ Necesito: <qué y de quién, o «nada»>
 | Migraciones nuevas en `src/backend/{pricing,catalog,checkout,payments,coupons}/` | codex | 6.3 → 6.6 (reserva de carril) | 2026-11-28 |
 
 ## Bitácora (lo más reciente arriba)
+- 2026-11-30 07:46 · claude · 6.12/6.13 (bocetos) · HANDOFF
+  Qué: por decisión de Nico, Sally agregó a DESIGN.md los componentes `event-table` (6.12) y `event-editor-header` (6.13) con mockups `event-table.html` y `editor-header.html` (PR #83, `needs-human`). Supuestos en el PR.
+  Afecta a: 6.13 propone que las pestañas del editor envuelvan en vez de scrollear; los campos de 6.7/6.9/6.16 van en Información. `mockups/checkout.html` todavía muestra «ARS 10.000».
+  Necesito: aprobación de Nico en #83 para desbloquear 6.12.
+
 - 2026-11-29 13:02 · claude · 6.7 (review) · HANDOFF
   Qué: review de #82 en `fc4911f`: **apruebo**, sin bloqueantes. Backend 241 OK en SQLite y 241/241 en PostgreSQL (incluye las 18 de carreras/locks), `makemigrations --check` limpio, typecheck/tests 14/14/build web OK. No bloqueantes: definir qué guarda `Order.service_charge` en invitaciones (hoy nominal; la migración deja 0) antes de 6.6/6.8; `RunPython` sin `reverse_code`; choque de numeración `catalog/0007` y `checkout/0005` con #81.
   Afecta a: 6.7 (Codex); 6.6 y 6.8 leen `Order.service_charge`.
