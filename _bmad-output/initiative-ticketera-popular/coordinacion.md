@@ -26,6 +26,11 @@ Necesito: <qué y de quién, o «nada»>
 | Migraciones nuevas en `src/backend/{pricing,catalog,checkout,payments,coupons}/` | codex | 6.3 → 6.6 (reserva de carril) | 2026-11-28 |
 
 ## Bitácora (lo más reciente arriba)
+- 2026-11-30 · codex · 6.5 · START
+  Qué: Desbloqueada por #81, mergeado en 1de6664. Inicio el modelo de categorías por función y la migración de precios existentes en feat/6-5-price-categories.
+  Afecta a: modelos y migraciones de catálogo, editor de funciones y oferta pública.
+  Necesito: revisión de Claude al abrir el PR.
+
 - 2026-11-30 · codex · 6.4 · DONE
   Qué: PR #81, revisión de Claude e independiente de Codex. Corrección del desborde de fechas y verificación PostgreSQL 236/236 y concurrencia 18/18 dos veces.
   Afecta a: desbloquea 6.5 (#64).
