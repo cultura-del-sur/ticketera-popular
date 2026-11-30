@@ -92,7 +92,7 @@ Tokens del espacio de trabajo web (frontmatter `colors`). Los tokens de shadcn (
 **Luces de ambiente.** Detrás del contenido hay cuatro manchas de luz difusa, como los tachos de un escenario: ámbar, magenta, azul profundo y el rojo del acento, apagado.
 
 - Cada mancha es un `radial-gradient` que se desvanece solo, sin `filter: blur()`.
-- Solo se animan `transform` y `opacity`, en ciclos de 52 a 83 s. Los colores se cruzan y el tono del ambiente cambia despacio, sin destellos.
+- Solo se animan `transform` y `opacity`, en ciclos de 34 a 54 s. Los colores se cruzan y el tono del ambiente cambia despacio, sin destellos.
 - Los paneles y los campos son opacos, así que la luz nunca queda debajo del texto de un formulario.
 - Con `prefers-reduced-motion: reduce` las manchas quedan fijas. Con `prefers-contrast: more`, `forced-colors` o impresión, desaparecen.
 - En el tema claro, la capa baja al 45 % de opacidad.

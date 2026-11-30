@@ -115,7 +115,7 @@ html[data-theme="light"] #workspace-hud::before { filter: invert(1); }
  * Wash lights: four soft blobs that evoke theatre wash fixtures, behind everything.
  * Each blob is a radial gradient that already fades to transparent, so no filter: blur() is needed.
  * Only transform and opacity animate (compositor-only). Blobs of different colors drift and
- * cross-fade over 50–90 s, so the room's tint changes slowly; there is no flashing.
+ * cross-fade over 34 a 54 s, so the room's tint changes slowly; there is no flashing.
  * Panels and fields keep opaque surfaces, so the light never sits under form text.
  * Peak tint per blob stays at or below 13.5 %; with two blobs overlapping, red text still reaches 4.5:1 (DESIGN.md).
  */
@@ -137,10 +137,10 @@ html[data-theme="light"] #workspace-hud::before { filter: invert(1); }
   will-change: transform, opacity;
   animation: hud-wash-drift var(--hud-wash-duration) ease-in-out var(--hud-wash-delay) infinite alternate;
 }
-#workspace-hud .hud-wash span:nth-child(1) { --hud-wash-color: rgb(255 168 64 / .1); --hud-wash-duration: 61s; --hud-wash-delay: -12s; top: -38vmax; left: -22vmax; }
-#workspace-hud .hud-wash span:nth-child(2) { --hud-wash-color: rgb(214 52 160 / .08); --hud-wash-duration: 83s; --hud-wash-delay: -40s; top: -30vmax; right: -34vmax; }
-#workspace-hud .hud-wash span:nth-child(3) { --hud-wash-color: rgb(46 72 210 / .15); --hud-wash-duration: 74s; --hud-wash-delay: -25s; bottom: -44vmax; left: 8vmax; }
-#workspace-hud .hud-wash span:nth-child(4) { --hud-wash-color: rgb(255 85 68 / .07); --hud-wash-duration: 52s; --hud-wash-delay: -5s; bottom: -40vmax; right: -30vmax; }
+#workspace-hud .hud-wash span:nth-child(1) { --hud-wash-color: rgb(255 168 64 / .1); --hud-wash-duration: 40s; --hud-wash-delay: -8s; top: -38vmax; left: -22vmax; }
+#workspace-hud .hud-wash span:nth-child(2) { --hud-wash-color: rgb(214 52 160 / .08); --hud-wash-duration: 54s; --hud-wash-delay: -26s; top: -30vmax; right: -34vmax; }
+#workspace-hud .hud-wash span:nth-child(3) { --hud-wash-color: rgb(46 72 210 / .15); --hud-wash-duration: 48s; --hud-wash-delay: -16s; bottom: -44vmax; left: 8vmax; }
+#workspace-hud .hud-wash span:nth-child(4) { --hud-wash-color: rgb(255 85 68 / .07); --hud-wash-duration: 34s; --hud-wash-delay: -3s; bottom: -40vmax; right: -30vmax; }
 
 @keyframes hud-wash-drift {
   0%   { transform: translate3d(0, 0, 0) scale(1); opacity: .25; }
