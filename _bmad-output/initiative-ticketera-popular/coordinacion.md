@@ -26,6 +26,11 @@ Necesito: <qué y de quién, o «nada»>
 | Migraciones nuevas en `src/backend/{pricing,catalog,checkout,payments,coupons}/` | codex | 6.3 → 6.6 (reserva de carril) | 2026-11-28 |
 
 ## Bitácora (lo más reciente arriba)
+- 2026-11-30 08:15 · claude · rediseño del dashboard · START
+  Qué: por pedido de Nico, subagente con la skill frontend-design rediseña la estética del dashboard web (`src/web/app/workspace/**`) según `ux-ticketera-popular/references/estetica-hud-2026-11-30/`. Solo visual, a nivel de tema y componentes compartidos; rama `feat/dashboard-hud-redesign`.
+  Afecta a: posibles conflictos de estilo con #81 y #82 (páginas de eventos del workspace); las páginas del comprador quedan fuera.
+  Necesito: aprobación visual de Nico y review de Codex cuando se abra el PR.
+
 - 2026-11-30 08:10 · claude · 6.12/6.13 (bocetos) · HANDOFF
   Qué: feedback de Nico sobre #83: funcionalmente está bien; la estética buscada es HUD/técnica oscura (negro, monocromo con acento rojo, mono en mayúsculas, marcos con corchetes). Referencias en `ux-ticketera-popular/references/estetica-hud-2026-11-30/`. Nico cargará una skill y pedirá el refactor visual más adelante.
   Afecta a: toda la UI web (refactor futuro, sin fecha); no cambia el alcance funcional de 6.12/6.13.
