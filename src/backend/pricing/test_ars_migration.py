@@ -153,3 +153,16 @@ class DecimalArsMigrationTests(SimpleTestCase):
         self.assertEqual(open_sales_apps.get_model("payments", "PaymentException").objects.using(alias).get(
             order_id=fixed.pk,
         ).reason, "sales_closed")
+
+        open_performance.base_price = Decimal("10000.01")
+        open_performance.save(update_fields=["base_price"])
+        open_performances = open_sales_apps.get_model("catalog", "Performance").objects.using(alias)
+        free_performance = open_performances.create(
+            event_id=open_performance.event_id, starts_at=open_performance.starts_at,
+            capacity=5, base_price=Decimal("0.00"),
+        )
+        category_apps = MigrationExecutor(connection).migrate([("catalog", "0010_price_categories")]).apps
+        categories = category_apps.get_model("catalog", "PriceCategory").objects.using(alias)
+        general = categories.get(performance_id=performance.pk)
+        self.assertEqual((general.name, general.amount, general.position), ("General", Decimal("10000.01"), 0))
+        self.assertFalse(categories.filter(performance_id=free_performance.pk).exists())

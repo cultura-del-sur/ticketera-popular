@@ -66,6 +66,11 @@ Necesito: <qué y de quién, o «nada»>
   Afecta a: #82, #87 y el editor del evento; no se modificaron otros worktrees.
   Necesito: verificar migraciones, suites y diff antes de actualizar el PR.
 
+- 2026-11-30 · codex · 6.5 · START
+  Qué: Desbloqueada por #81, mergeado en 1de6664. Inicio el modelo de categorías por función y la migración de precios existentes en feat/6-5-price-categories.
+  Afecta a: modelos y migraciones de catálogo, editor de funciones y oferta pública.
+  Necesito: revisión de Claude al abrir el PR.
+
 - 2026-11-29 12:02 · codex · 6.5 · BLOCKED
   Qué: creada la rama `feat/6-5-price-categories` desde `feat/ticketera-popular-mvp`; la implementación espera que 6.4 (#81) se integre a la base.
   Afecta a: 6.16 y 6.6 siguen a la espera de 6.5.
