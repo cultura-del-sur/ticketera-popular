@@ -110,6 +110,13 @@ def save_performance(*, actor, venue_id, event_id, active_venue_id, data, perfor
             )
         except EventValidationError as error:
             errors.update(error.fields)
+    if (
+        "starts_at_local" not in errors
+        and "sales_open_at_local" not in errors
+        and performance.sales_open_at is not None
+        and performance.sales_open_at >= performance.starts_at
+    ):
+        errors["sales_open_at_local"] = "La apertura de venta debe ser antes de la función."
     capacity = data.get("capacity", None if creating else performance.capacity)
     if type(capacity) is not int or capacity <= 0:
         errors["capacity"] = "Ingresá una capacidad positiva."

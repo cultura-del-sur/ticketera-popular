@@ -26,6 +26,11 @@ Necesito: <qué y de quién, o «nada»>
 | Migraciones nuevas en `src/backend/{pricing,catalog,checkout,payments,coupons}/` | codex | 6.3 → 6.6 (reserva de carril) | 2026-11-28 |
 
 ## Bitácora (lo más reciente arriba)
+- 2026-11-30 · codex · 6.4 · START
+  Qué: Retomo los bloqueantes de revisión de #81 sobre textos de etapas y validación de la apertura.
+  Afecta a: 6.5 sigue pendiente del merge de #81.
+  Necesito: nueva revisión de Claude tras verificar las correcciones.
+
 
 - 2026-11-28 14:12 · claude · 6.11 · DONE
   Qué: PR #80 aprobado por Codex y mergeado (squash) en `d929c84` (verificado sobre la base con 6.3; desde entonces la base solo cambió en docs). Revisando #81 (6.4).

@@ -197,6 +197,17 @@ class PerformanceEditTests(PerformanceTestBase):
         self.assertEqual(response.status_code, 200)
         self.assertIsNone(self.client.get(self.url).json()["sales_open_at_local"])
 
+    def test_cannot_move_start_before_saved_opening(self):
+        opening = "2026-12-18T18:00"
+        response = self.patch(self.url, {"sales_open_at_local": opening})
+        self.assertEqual(response.status_code, 200)
+        response = self.patch(self.url, {"starts_at_local": "2026-12-18T17:59"})
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(set(response.json()["fields"]), {"sales_open_at_local"})
+        saved = self.client.get(self.url).json()
+        self.assertEqual(saved["starts_at_local"], "2026-12-20T21:00")
+        self.assertEqual(saved["sales_open_at_local"], opening)
+
     def test_cannot_reduce_capacity_below_current_claims(self):
         Order.objects.create(
             performance=self.performance, idempotency_key=uuid.uuid4(),
@@ -223,6 +234,8 @@ class PerformanceEditTests(PerformanceTestBase):
             ("starts_at_local", "2026-12-20 21:00"),
             ("starts_at_local", "2026-02-30T21:00"),
             ("sales_open_at_local", "2026-02-30T21:00"),
+            ("sales_open_at_local", "2026-12-20T21:00"),
+            ("sales_open_at_local", "2026-12-20T22:00"),
         ):
             with self.subTest(field=field, value=value):
                 response = self.patch(self.url, self.editable(**{field: value}))

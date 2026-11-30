@@ -38,7 +38,7 @@ export function PublicationControls({ venueId, eventId, performanceId, timezone,
       ? "Este evento está desactivado. Activá el evento en la ficha y guardá los cambios antes de publicarlo."
       : published
         ? isPerformance
-          ? "La función puede verse en la página pública del evento. La venta de entradas depende de sus etapas y disponibilidad."
+          ? "La función puede verse en la página pública del evento. La venta de entradas depende de la apertura y del cupo disponible."
           : "La ficha del evento se ve en la cartelera. Las funciones se publican por separado."
         : scheduled
           ? `${subjectWithArticleCap} se hará ${publicAdjective} automáticamente en la fecha indicada. Hasta entonces sigue ${privateAdjective}.`
