@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import localFont from "next/font/local";
+import { HudWash } from "./hud-wash";
 import "./workspace.css";
 import "./workspace-operations.css";
 import "./management.css";
@@ -27,8 +28,7 @@ const hudFontVars = `body:has(#workspace-hud){--font-hud-sans:${hudSans.style.fo
 export default function WorkspaceLayout({ children }: { children: ReactNode }) {
   return <div id="workspace-hud" className={`workspace-surface ${hudSans.variable} ${hudMono.variable}`}>
     <style dangerouslySetInnerHTML={{ __html: hudFontVars }} />
-    {/* Decorative wash lights (hud.css, .hud-wash); hidden from assistive tech. */}
-    <div className="hud-wash" aria-hidden="true"><span /><span /><span /><span /></div>
+    <HudWash />
     {children}
   </div>;
 }

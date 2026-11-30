@@ -144,6 +144,8 @@ html[data-theme="light"] #workspace-hud::before { filter: invert(1); }
 #workspace-hud .hud-wash span:nth-child(3) { --hud-wash-color: rgb(46 72 210 / .15); --hud-wash-duration: 48s; --hud-wash-delay: -16s; bottom: -44vmax; left: 8vmax; }
 #workspace-hud .hud-wash span:nth-child(4) { --hud-wash-color: rgb(255 85 68 / .07); --hud-wash-duration: 34s; --hud-wash-delay: -3s; bottom: -40vmax; right: -30vmax; }
 
+#workspace-hud .hud-wash[data-wash="paused"] span { animation-play-state: paused; }
+
 @keyframes hud-wash-drift {
   0%   { transform: translate3d(0, 0, 0) scale(1); opacity: .25; }
   50%  { transform: translate3d(9vmax, 6vmax, 0) scale(1.12); opacity: .9; }
@@ -164,7 +166,7 @@ body:has(#workspace-hud) .app-brand strong { font-family: var(--hud-sans); font-
 body:has(#workspace-hud) .app-brand-mark { width: 38px; height: 38px; border-radius: 0; background: var(--accent); color: var(--accent-foreground); font-family: var(--hud-sans); font-stretch: var(--hud-condensed); font-size: 28px; font-weight: 800; transform: none; }
 body:has(#workspace-hud) .app-brand-mark span { right: 3px; top: 1px; font-size: 10px; }
 body:has(#workspace-hud) .app-chrome-tagline { font-family: var(--hud-mono); font-size: 10px; font-weight: 500; letter-spacing: .16em; }
-body:has(#workspace-hud) :is(.app-chrome-link, .app-theme-toggle) {
+body:has(#workspace-hud) :is(.app-chrome-link, .app-theme-toggle, .hud-wash-toggle) {
   display: inline-grid;
   place-items: center;
   min-height: 44px;
@@ -178,9 +180,21 @@ body:has(#workspace-hud) :is(.app-chrome-link, .app-theme-toggle) {
   color: var(--foreground);
 }
 body:has(#workspace-hud) .app-chrome-link { padding: 0 16px; font-family: var(--hud-mono); font-size: 11px; font-weight: 600; letter-spacing: .1em; text-decoration: none; text-transform: uppercase; }
-body:has(#workspace-hud) .app-theme-toggle { flex-basis: 44px; width: 44px; height: 44px; }
-body:has(#workspace-hud) :is(.app-chrome-link, .app-theme-toggle):hover { border-color: var(--foreground); background-color: transparent; transform: none; }
-body:has(#workspace-hud) :is(.app-chrome-link, .app-theme-toggle):focus-visible { outline: 2px solid var(--ring); outline-offset: 3px; }
+body:has(#workspace-hud) :is(.app-theme-toggle, .hud-wash-toggle) { flex-basis: 44px; width: 44px; height: 44px; }
+body:has(#workspace-hud) :is(.app-chrome-link, .app-theme-toggle, .hud-wash-toggle):hover { border-color: var(--foreground); background-color: transparent; transform: none; }
+body:has(#workspace-hud) :is(.app-chrome-link, .app-theme-toggle, .hud-wash-toggle):focus-visible { outline: 2px solid var(--ring); outline-offset: 3px; }
+
+/* Wash-lights pause (WCAG 2.2.2): two bars; pressed = paused, shown as a filled block. */
+body:has(#workspace-hud) .hud-wash-toggle-slot { display: contents; }
+body:has(#workspace-hud) .hud-wash-toggle { flex: 0 0 44px; cursor: pointer; }
+body:has(#workspace-hud) .hud-wash-toggle > span { width: 10px; height: 12px; border-inline: 3px solid currentColor; }
+body:has(#workspace-hud) .hud-wash-toggle[aria-pressed="true"],
+body:has(#workspace-hud) .hud-wash-toggle[aria-pressed="true"]:hover { border-color: var(--foreground); background-color: var(--foreground); color: var(--background); }
+
+@media (max-width: 420px) {
+  body:has(#workspace-hud) .app-chrome-inner { gap: 8px; }
+  body:has(#workspace-hud) .app-chrome-link { padding: 0 10px; letter-spacing: .06em; }
+}
 
 /* ── Typography ─────────────────────────────────────────────────────────── */
 

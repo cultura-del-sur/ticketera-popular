@@ -26,15 +26,15 @@ colors:
     ring: '#c8102e'
 typography:
   workspace-display:
-    fontFamily: 'Archivo (next/font/google), ancho 62 %'
+    fontFamily: 'Archivo (next/font/local), ancho 62 %'
     fontWeight: 800
     textTransform: uppercase
     lineHeight: 0.9
   workspace-body:
-    fontFamily: 'Archivo (next/font/google), ancho 100 %'
+    fontFamily: 'Archivo (next/font/local), ancho 100 %'
     fontWeight: 400
   workspace-label:
-    fontFamily: 'JetBrains Mono (next/font/google)'
+    fontFamily: 'JetBrains Mono (next/font/local)'
     fontSize: 11px
     fontWeight: 500
     letterSpacing: 0.12em
@@ -97,6 +97,7 @@ Tokens del espacio de trabajo web (frontmatter `colors`). Los tokens de shadcn (
 - Solo se animan `transform` y `opacity`, en ciclos de 34 a 54 s. Los colores se cruzan y el tono del ambiente cambia despacio, sin destellos.
 - Los paneles y los campos son opacos, así que la luz nunca queda debajo del texto de un formulario.
 - Con `prefers-reduced-motion: reduce` las manchas quedan fijas. Con `prefers-contrast: more`, `forced-colors` o impresión, desaparecen.
+- Un botón en el encabezado, junto al selector de tema, pausa y reanuda las luces (WCAG 2.2.2). Es un `<button>` de 44 px con `aria-pressed`. La elección se guarda en el navegador. Con movimiento reducido, el botón no aparece porque las luces ya están fijas.
 - En el tema claro, la capa baja al 45 % de opacidad.
 
 El rojo se reserva para:
@@ -114,7 +115,7 @@ Los enlaces y los estados son blancos o grises. El estado nunca depende solo del
 
 Web type inherits the installed shadcn/ui and Tailwind typography. Expo uses platform text styles and dynamic type.
 
-En el espacio de trabajo web, las fuentes se autoalojan con `next/font/google`:
+En el espacio de trabajo web, las fuentes se sirven con `next/font/local` desde `src/web/app/fonts/` (subconjunto latino, con su licencia OFL al lado), así que el build no necesita red:
 
 - **Archivo** (licencia OFL, eje de ancho variable). Al 62 % de ancho, en peso 800 y mayúsculas, se usa para los títulos `h1` a `h3` y las cifras grandes. Al 100 % de ancho y peso 400, se usa para el texto corrido y la ayuda de los campos.
 - **JetBrains Mono** (licencia OFL). Se usa en 11 o 12 px y mayúsculas para las etiquetas, las tabs, los estados, los botones, los encabezados de tabla y los importes, con cifras tabulares.
