@@ -13,8 +13,8 @@ from django.utils import timezone
 from access import services as access_services
 from access.models import Venue
 from artist_access.models import ArtistAssignment
-from catalog.models import Event, Performance, SalesStage
-from catalog.stages import stage_availability
+from cash_sales.services import occupied_capacity
+from catalog.models import Event, Performance
 from checkout.models import Order
 from door_access.models import (DoorAssignment, DoorControl, PaperSnapshot,
                                 PendingBuyerDecision, PendingBuyerDoorAdmission)
@@ -39,8 +39,6 @@ class ConnectedCashSaleTests(TestCase):
         now = timezone.now()
         self.performance = Performance.objects.create(event=self.event, starts_at=now + timedelta(hours=2),
                                                       capacity=3, base_price="1.00")
-        self.stage = SalesStage.objects.create(performance=self.performance, position=0,
-                                               opens_at=now - timedelta(days=1), price="1.00", allocation=3)
         DoorAssignment.objects.create(user=self.worker, performance=self.performance,
                                       granted_at=now, granted_by=self.manager)
         ArtistAssignment.objects.create(user=self.artist, event=self.event,
@@ -52,9 +50,9 @@ class ConnectedCashSaleTests(TestCase):
     def post(self, data):
         return self.client.post(self.url, data=json.dumps(data), content_type="application/json")
 
-    def _manual_pending_admission(self, *, status):
-        order = Order.objects.create(
-            performance=self.performance, stage=self.stage, stage_id_snapshot=self.stage.id,
+    def _online_order(self, *, status):
+        return Order.objects.create(
+            performance=self.performance,
             idempotency_key=uuid.uuid4(), request_fingerprint="x" * 64,
             buyer_name="Pendiente", buyer_email="pendiente@example.com",
             status=status, quantity=1, unit_original_price="1.00",
@@ -63,6 +61,9 @@ class ConnectedCashSaleTests(TestCase):
             expires_at=self.today - timedelta(hours=1),
             released_at=self.today - timedelta(minutes=30) if status == Order.Status.EXPIRED else None,
         )
+
+    def _manual_pending_admission(self, *, status):
+        order = self._online_order(status=status)
         snapshot = PaperSnapshot.objects.create(performance=self.performance,
                                                 generated_at=self.today - timedelta(hours=2),
                                                 generated_by=self.manager, document={})
@@ -76,9 +77,6 @@ class ConnectedCashSaleTests(TestCase):
             order=order, decision=decision, admitted_quantity=1,
             admitted_by=self.manager, admitted_at=self.today,
         )
-        if status == Order.Status.HELD:
-            self.stage.claimed_quantity = 1
-            self.stage.save(update_fields=["claimed_quantity"])
         return order
 
     def test_live_hold_and_manual_admission_share_one_place(self):
@@ -107,8 +105,6 @@ class ConnectedCashSaleTests(TestCase):
         self.performance.status = "public"
         self.performance.publication_at = timezone.now() - timedelta(days=1)
         self.performance.save(update_fields=["capacity", "starts_at", "status", "publication_at"])
-        self.stage.allocation = 1
-        self.stage.save(update_fields=["allocation"])
         self.event.status = "public"
         self.event.publication_at = timezone.now() - timedelta(days=1)
         self.event.save(update_fields=["status", "publication_at"])
@@ -119,10 +115,9 @@ class ConnectedCashSaleTests(TestCase):
             locked = Performance.objects.select_for_update().get(pk=self.performance.pk)
             _reacquire_or_except(order=order, performance=locked, now=approval_time)
         order.refresh_from_db()
-        self.stage.refresh_from_db()
         self.assertEqual(order.status, Order.Status.ISSUED)
         self.assertEqual(order.tickets.count(), 1)
-        self.assertEqual(self.stage.claimed_quantity, 1)
+        self.assertEqual(occupied_capacity(self.performance), 1)
         self.assertEqual(occupied_capacity(self.performance), 1)
         self.assertEqual(PendingBuyerDoorAdmission.objects.filter(order=order).count(), 1)
 
@@ -145,8 +140,7 @@ class ConnectedCashSaleTests(TestCase):
         self.assertEqual(CashSale.objects.count(), 1)
 
     def test_online_and_cash_share_physical_capacity(self):
-        self.stage.claimed_quantity = 1
-        self.stage.save(update_fields=["claimed_quantity"])
+        self._online_order(status=Order.Status.HELD)
         with patch("cash_sales.services.timezone.now", return_value=self.today):
             self.assertEqual(self.post({"idempotency_key": str(uuid.uuid4()), "quantity": 2,
                                         "collected": "2.01"}).status_code, 201)
@@ -155,11 +149,11 @@ class ConnectedCashSaleTests(TestCase):
         self.assertEqual(denied.status_code, 409)
         self.assertEqual(denied.json()["code"], "capacity_exhausted")
         self.assertEqual(CashAdmission.objects.count(), 2)
-        self.assertEqual(stage_availability(performance=self.performance, now=self.today)["available_quantity"], 0)
+        self.assertEqual(occupied_capacity(self.performance), self.performance.capacity)
 
     def test_pending_buyer_admission_also_occupies_physical_capacity(self):
         order = Order.objects.create(
-            performance=self.performance, stage=self.stage, stage_id_snapshot=self.stage.id,
+            performance=self.performance,
             idempotency_key=uuid.uuid4(), request_fingerprint="x" * 64,
             buyer_name="Pendiente", buyer_email="pendiente@example.com",
             status=Order.Status.EXPIRED, quantity=1, unit_original_price="1.00",
@@ -188,7 +182,7 @@ class ConnectedCashSaleTests(TestCase):
         self.assertEqual(created.status_code, 201)
         self.assertEqual(denied.status_code, 409)
         self.assertEqual(denied.json()["code"], "capacity_exhausted")
-        self.assertEqual(stage_availability(performance=self.performance, now=self.today)["available_quantity"], 0)
+        self.assertEqual(occupied_capacity(self.performance), self.performance.capacity)
 
     def test_wrong_date_revoked_assignment_and_other_performance_are_denied(self):
         # The test's performance is two hours in the future; use a definite
@@ -255,7 +249,7 @@ class ConnectedCashSaleTests(TestCase):
             self.assertEqual(self.post({"idempotency_key": str(uuid.uuid4()), "quantity": 3,
                                         "collected": "3.00"}).status_code, 201)
         order = Order.objects.create(
-            performance=self.performance, stage=self.stage, stage_id_snapshot=self.stage.id,
+            performance=self.performance,
             idempotency_key=uuid.uuid4(), request_fingerprint="x" * 64,
             buyer_name="Pago tardío", buyer_email="tardio@example.com",
             status=Order.Status.EXPIRED, quantity=1, unit_original_price="1.00",
@@ -270,8 +264,7 @@ class ConnectedCashSaleTests(TestCase):
         self.assertEqual(order.status, Order.Status.PAID_UNFULFILLED)
         self.assertEqual(PaymentException.objects.get(order=order).reason, "capacity_unavailable")
         self.assertEqual(order.tickets.count(), 0)
-        self.stage.refresh_from_db()
-        self.assertEqual(self.stage.claimed_quantity, 0)
+        self.assertEqual(occupied_capacity(self.performance), self.performance.capacity)
 
     def test_shared_report_and_csv_include_cash_without_buyer_data(self):
         with patch("cash_sales.services.timezone.now", return_value=self.today):

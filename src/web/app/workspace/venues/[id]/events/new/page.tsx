@@ -14,7 +14,7 @@ export default async function NewEvent({ params }: { params: Promise<{ id: strin
       <aside className="workspace-editor-aside" aria-label="Cómo se crea el evento">
         <p className="workspace-eyebrow">ANTES DE PUBLICAR</p>
         <h2>Armá la propuesta a tu ritmo.</h2>
-        <ol><li><strong>Contá de qué se trata.</strong><span>El título y la descripción presentan el evento en la cartelera.</span></li><li><strong>Sumá artistas e imágenes.</strong><span>Podés editarlos después de guardar.</span></li><li><strong>Configurá las entradas.</strong><span>El precio final se define para cada función y etapa de venta.</span></li></ol>
+        <ol><li><strong>Contá de qué se trata.</strong><span>El título y la descripción presentan el evento en la cartelera.</span></li><li><strong>Sumá artistas e imágenes.</strong><span>Podés editarlos después de guardar.</span></li><li><strong>Configurá las entradas.</strong><span>El precio base se define para cada función.</span></li></ol>
         <p>Al guardar, el evento queda privado. Luego vas a poder agregar funciones y decidir cuándo publicarlo.</p>
       </aside>
     </div>

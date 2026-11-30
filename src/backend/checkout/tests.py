@@ -10,7 +10,8 @@ from django.utils import timezone
 
 from access import services as access_services
 from access.models import Venue
-from catalog.models import Performance, SalesStage
+from cash_sales.services import occupied_capacity
+from catalog.models import Performance
 from catalog.services import save_event
 from coupons.models import Coupon
 from pricing import services as pricing_services
@@ -54,10 +55,6 @@ class ReserveOrderTests(TestCase):
             base_price="100.00", status="public",
             publication_at=now - timedelta(days=1),
         )
-        self.stage = SalesStage.objects.create(
-            performance=self.performance, position=0,
-            opens_at=now - timedelta(days=1), price="100.00", allocation=5,
-        )
         self.coupon = Coupon.objects.create(
             event=self.event, code="LULA50", kind="percent", value=5000,
             max_ticket_uses=2,
@@ -78,14 +75,13 @@ class ReserveOrderTests(TestCase):
     def post(self, body):
         return self.client.post(self.url, data=json.dumps(body), content_type="application/json")
 
-    def test_hold_snapshots_price_stage_coupon_and_contact(self):
+    def test_hold_snapshots_price_coupon_and_contact(self):
         token = self.quote_token(2, "LULA50")
         response = self.post(self.payload(token))
         self.assertEqual(response.status_code, 201)
         data = response.json()
         self.assertEqual(data["status"], "held")
         self.assertEqual(data["quantity"], 2)
-        self.assertEqual(data["price"]["stage_id"], str(self.stage.id))
         self.assertEqual(data["price"]["original_price"], "200.00")
         self.assertEqual(data["price"]["discount"], "100.00")
         self.assertEqual(data["price"]["service_fee"], "20.00")
@@ -94,10 +90,8 @@ class ReserveOrderTests(TestCase):
         order = Order.objects.get(pk=data["id"])
         self.assertEqual(order.buyer_email, "javi@example.com")
         self.assertEqual(order.coupon_id, self.coupon.id)
-        self.assertEqual(order.stage_id_snapshot, self.stage.id)
-        self.stage.refresh_from_db()
         self.coupon.refresh_from_db()
-        self.assertEqual(self.stage.claimed_quantity, 2)
+        self.assertEqual(occupied_capacity(self.performance), 2)
         self.assertEqual(self.coupon.reserved_uses, 2)
         self.assertEqual(self.coupon.redeemed_uses, 0)
 
@@ -110,13 +104,12 @@ class ReserveOrderTests(TestCase):
         self.assertEqual(second.status_code, 201)
         self.assertEqual(first.json(), second.json())
         self.assertEqual(Order.objects.count(), 1)
-        self.stage.refresh_from_db()
-        self.assertEqual(self.stage.claimed_quantity, 1)
+        self.assertEqual(occupied_capacity(self.performance), 1)
         conflicting = self.post({**body, "buyer_name": "Otra persona"})
         self.assertEqual(conflicting.status_code, 409)
         self.assertEqual(conflicting.json()["code"], "idempotency_conflict")
 
-    def test_expiry_releases_stage_and_coupon_once_then_returns_expired_retry(self):
+    def test_expiry_releases_capacity_and_coupon_once_then_returns_expired_retry(self):
         token = self.quote_token(2, "LULA50")
         body = self.payload(token)
         response = self.post(body)
@@ -129,10 +122,9 @@ class ReserveOrderTests(TestCase):
             performance_id=self.performance.id, now=at_expiry,
         ), 0)
         order.refresh_from_db()
-        self.stage.refresh_from_db()
         self.coupon.refresh_from_db()
         self.assertEqual(order.status, "expired")
-        self.assertEqual(self.stage.claimed_quantity, 0)
+        self.assertEqual(occupied_capacity(self.performance), 0)
         self.assertEqual(self.coupon.reserved_uses, 0)
         retry = self.post(body)
         self.assertEqual(retry.json()["id"], str(order.id))
@@ -155,20 +147,20 @@ class ReserveOrderTests(TestCase):
         again.refresh_from_db()
         self.assertEqual(again.status, "expired")
 
-    def test_last_stage_tickets_and_coupon_uses_reject_next_order(self):
-        self.stage.allocation = 2
-        self.stage.save(update_fields=["allocation"])
+    def test_last_capacity_and_coupon_uses_reject_next_order(self):
+        self.performance.capacity = 2
+        self.performance.save(update_fields=["capacity"])
         first = self.quote_token(2)
         second = self.quote_token(1)
         self.assertEqual(self.post(self.payload(first)).status_code, 201)
         unavailable = self.post(self.payload(second))
         self.assertEqual(unavailable.status_code, 409)
         self.assertEqual(unavailable.json()["code"], "quote_changed")
-        self.stage.refresh_from_db()
-        self.assertEqual(self.stage.claimed_quantity, 2)
-        self.stage.allocation = 5
-        self.stage.claimed_quantity = 0
-        self.stage.save(update_fields=["allocation", "claimed_quantity"])
+        self.assertEqual(occupied_capacity(self.performance), 2)
+        availability = self.client.get(f"/api/v1/public/performances/{self.performance.id}/availability/")
+        self.assertEqual(availability.json()["state"], "exhausted")
+        self.performance.capacity = 5
+        self.performance.save(update_fields=["capacity"])
         Order.objects.all().delete()
         coupon_first = self.quote_token(2, "LULA50")
         coupon_second = self.quote_token(1, "LULA50")

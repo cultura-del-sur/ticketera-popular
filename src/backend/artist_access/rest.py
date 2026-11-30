@@ -5,7 +5,6 @@ from rest_framework.views import APIView
 from access.services import AccessDenied
 from catalog.performances import performance_data
 from catalog.rest import event_data
-from catalog.stages_rest import stage_data
 from coupons.rest import coupon_data
 
 from . import services
@@ -32,8 +31,7 @@ def artist_event_detail(event):
                   "timezone": event.venue.timezone},
         "read_only": True,
         "performances": [
-            {**performance_data(performance),
-             "stages": [stage_data(stage) for stage in performance.sales_stages.all()]}
+            performance_data(performance)
             for performance in event.performances.all()
         ],
         "coupons": [coupon_data(coupon) for coupon in event.coupons.all()],
