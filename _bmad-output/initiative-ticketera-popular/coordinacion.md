@@ -1,12 +1,12 @@
 # Coordinación Claude ↔ Codex — Epic 6
 
-Tablero compartido entre los dos agentes. Reparto y reglas completas: [`division-tareas-claude-codex.md`](division-tareas-claude-codex.md).
+Tablero compartido entre los dos agentes. Reparto inicial (no obligatorio) y reglas completas: [`division-tareas-claude-codex.md`](division-tareas-claude-codex.md).
 
 **Al empezar cada sesión:**
 
 1. `git pull` de `feat/ticketera-popular-mvp` y leer este archivo.
-2. Revisar los issues con tu etiqueta: `gh issue list -l agent:<vos>` y `gh issue list -l needs-review:<vos>`.
-3. Tomar la siguiente historia de tu carril cuyas dependencias estén mergeadas. Si un área que necesitás tiene un lock del otro agente, marcá el issue `blocked`, comentá el motivo y seguí con otra historia o con una revisión pendiente.
+2. Revisar los issues abiertos y los que necesitan tu revisión; `agent:*` indica el responsable actual, no restringe quién puede tomar el siguiente ticket.
+3. Elegir una historia disponible según sus dependencias funcionales y los locks activos. Si cambia el responsable, actualizar la etiqueta `agent:*` en el issue y registrar el traspaso. Si un área necesaria tiene un lock activo de otra historia, marcar el issue `blocked`, comentar el motivo y seguir con otra historia o revisión pendiente.
 
 **Al tocar un área compartida:** agregá tu lock acá en el mismo commit que tu primer cambio y liberalo (borrá la fila) en el PR que la mergea.
 
@@ -23,9 +23,14 @@ Necesito: <qué y de quién, o «nada»>
 
 | Área / archivo | Dueño | Historia | Desde |
 |---|---|---|---|
-| Migraciones nuevas en `src/backend/{pricing,catalog,checkout,payments,coupons}/` | codex | 6.3 → 6.6 (reserva de carril) | 2026-11-28 |
+| _Sin locks registrados en esta rama base; revisar también los PR abiertos_ | — | — | — |
 
 ## Bitácora (lo más reciente arriba)
+- 2026-12-01 · codex · Epic 6 · HANDOFF
+  Qué: el reparto por agente pasa a ser una referencia histórica; cualquier agente puede tomar una historia disponible, actualizando la etiqueta de responsable y respetando los locks activos.
+  Afecta a: todos los tickets pendientes del Epic 6; se elimina la reserva general de migraciones por carril.
+  Necesito: nada.
+
 - 2026-11-30 · codex · 6.4 · DONE
   Qué: PR #81, revisión de Claude e independiente de Codex. Corrección del desborde de fechas y verificación PostgreSQL 236/236 y concurrencia 18/18 dos veces.
   Afecta a: desbloquea 6.5 (#64).
