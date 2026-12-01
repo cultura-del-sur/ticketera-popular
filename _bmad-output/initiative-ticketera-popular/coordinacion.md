@@ -1,12 +1,12 @@
 # Coordinación Claude ↔ Codex — Epic 6
 
-Tablero compartido entre los dos agentes. Reparto y reglas completas: [`division-tareas-claude-codex.md`](division-tareas-claude-codex.md).
+Tablero compartido entre los dos agentes. Reparto inicial (no obligatorio) y reglas completas: [`division-tareas-claude-codex.md`](division-tareas-claude-codex.md).
 
 **Al empezar cada sesión:**
 
 1. Actualizar `development` y leer este archivo.
-2. Revisar los issues con tu etiqueta: `gh issue list -l agent:<vos>` y `gh issue list -l needs-review:<vos>`.
-3. Tomar la siguiente historia de tu carril cuyas dependencias estén mergeadas. Si un área que necesitás tiene un lock del otro agente, marcá el issue `blocked`, comentá el motivo y seguí con otra historia o con una revisión pendiente.
+2. Revisar los issues abiertos y los que necesitan tu revisión; `agent:*` indica el responsable actual, no restringe quién puede tomar el siguiente ticket.
+3. Elegir una historia disponible según sus dependencias funcionales y los locks activos. Si cambia el responsable, actualizar la etiqueta `agent:*` en el issue y registrar el traspaso. Si un área necesaria tiene un lock activo de otra historia, marcar el issue `blocked`, comentar el motivo y seguir con otra historia o revisión pendiente.
 
 **Al tocar un área compartida:** agregá tu lock acá en el mismo commit que tu primer cambio y liberalo (borrá la fila) en el PR que la mergea.
 
@@ -45,6 +45,11 @@ Necesito: <qué y de quién, o «nada»>
   Qué: #82 ya está mergeado en `development` (`a92fa75`); reconcilio #87 con esa base mediante merge, conservando los cambios propios de 6.8 y el historial de ambas ramas.
   Afecta a: `catalog`, `pricing`, `checkout`, editor del evento y compra pública.
   Necesito: verificar migraciones, pruebas y diff antes de actualizar #87.
+
+- 2026-12-01 · codex · Epic 6 · HANDOFF
+  Qué: el reparto por agente pasa a ser una referencia histórica; cualquier agente puede tomar una historia disponible, actualizando la etiqueta de responsable y respetando los locks activos.
+  Afecta a: todos los tickets pendientes del Epic 6; se elimina la reserva general de migraciones por carril.
+  Necesito: nada.
 
 - 2026-12-01 · codex · 6.8 · READY-FOR-REVIEW
   Qué: PR #87 abierto desde `feat/6-8-global-order-limit`; PostgreSQL 245/245, carreras 14/14, web 15/15, typecheck, build y migraciones OK.
