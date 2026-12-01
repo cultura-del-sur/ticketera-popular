@@ -33,7 +33,7 @@ class PaperAdmissionTests(TestCase):
         now = timezone.now()
         self.event = Event.objects.create(
             venue=self.venue, title="Concierto", description="En vivo", status="public",
-            publication_at=now - timedelta(days=1), max_tickets_per_order=4,
+            publication_at=now - timedelta(days=1),
         )
         self.performance = Performance.objects.create(
             event=self.event, starts_at=now + timedelta(days=1), capacity=20,
@@ -70,7 +70,7 @@ class PaperAdmissionTests(TestCase):
             buyer_name=buyer, buyer_email="javi@example.com", status=status,
             quantity=quantity, currency="ARS", unit_original_price="100.00",
             original_price=100 * quantity, service_fee="0.00", total=100 * quantity,
-            fee_kind="fixed", fee_value="0.00", payment_required=True,
+            service_charge="0.00", payment_required=True,
             expires_at=now + timedelta(minutes=15),
             issued_at=now if status == Order.Status.ISSUED else None,
         )

@@ -23,9 +23,24 @@ Necesito: <qué y de quién, o «nada»>
 
 | Área / archivo | Dueño | Historia | Desde |
 |---|---|---|---|
-| Migraciones nuevas en `src/backend/{pricing,catalog,checkout,payments,coupons}/` | codex | 6.3 → 6.6 (reserva de carril) | 2026-11-28 |
+| `catalog` (modelo y migraciones), `pricing`, `checkout` y editor del evento | codex | 6.8 | 2026-12-01 |
 
 ## Bitácora (lo más reciente arriba)
+- 2026-12-01 · codex · 6.8 · HANDOFF
+  Qué: CR formal sobre 55 archivos detectó y corrigió edición bloqueada tras subir el máximo global, mínimo inconsistente en formulario, spinner de cotización, prueba temporal y cobertura 6/7 en web. PostgreSQL 245/245, carreras 14/14, web 15/15, typecheck y build OK.
+  Afecta a: `catalog`, editor de funciones y compra pública; #82 sigue como dependencia de integración.
+  Necesito: autorización de Nico antes de commit y push.
+
+- 2026-12-01 · codex · 6.8 · READY-FOR-REVIEW
+  Qué: implementación y merge local de #82 verificados: PostgreSQL 245/245, carreras 14/14, web 15/15, typecheck, build y migraciones OK. Sin commit ni push por instrucción de Nico.
+  Afecta a: `catalog`, `pricing`, `checkout`, editor y checkout público; #82 debe integrarse antes del merge de 6.8.
+  Necesito: autorización de Nico para commit y push; luego abrir PR y revisión cruzada.
+
+- 2026-12-01 · codex · 6.8 · START
+  Qué: worktree `feat/6-8-global-order-limit` desde 6.4 integrada; integra #82 localmente con merge sin commit, reconcilia migraciones y aplica el máximo global. No se modifica la rama de #82.
+  Afecta a: `catalog`, `pricing`, `checkout`, editor del evento; 6.6 y 6.9 dependen del contrato.
+  Necesito: #82 mergeado o coordinación de la integración antes de fusionar 6.8.
+
 - 2026-11-30 · codex · 6.4 · DONE
   Qué: PR #81, revisión de Claude e independiente de Codex. Corrección del desborde de fechas y verificación PostgreSQL 236/236 y concurrencia 18/18 dos veces.
   Afecta a: desbloquea 6.5 (#64).

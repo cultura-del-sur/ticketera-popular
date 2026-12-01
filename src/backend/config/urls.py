@@ -7,6 +7,7 @@ from artist_access.urls import managed_urlpatterns as artist_managed_urls, artis
 from door_access.urls import venue_urlpatterns as door_venue_urls, door_urlpatterns
 from cash_sales import urls as cash_sales_urls
 from .health import live, ready
+from platform_config.public import public_config
 
 urlpatterns = [
     path("health/live/", live),
@@ -25,6 +26,7 @@ urlpatterns = [
     path("api/v1/artists/", include(artist_urlpatterns)),
     path("api/v1/door/", include(door_urlpatterns)),
     path("api/v1/door/", include(cash_sales_urls)),
+    path("api/v1/public/config/", public_config),
     path("api/v1/public/performances/<uuid:performance_pk>/availability/", PublicAvailabilityView.as_view()),
     path("api/v1/public/venues/<str:venue_ref>/", PublicVenueView.as_view()),
     path("api/v1/public/venues/<str:venue_ref>/events/", PublicEventListView.as_view()),

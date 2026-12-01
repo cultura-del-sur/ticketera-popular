@@ -122,7 +122,7 @@ class OfflineCashSaleTests(TestCase):
             buyer_name="Pendiente", buyer_email="pending@example.com",
             status=Order.Status.EXPIRED, quantity=1, unit_original_price="1.00",
             original_price="1.00", discount="0.00", service_fee="0.00",
-            total="1.00", fee_kind="fixed", fee_value="0.00", payment_required=True,
+            total="1.00", service_charge="0.00", payment_required=True,
             expires_at=timezone.now() - timedelta(days=1),
         )
         snapshot = PaperSnapshot.objects.create(performance=self.performance,

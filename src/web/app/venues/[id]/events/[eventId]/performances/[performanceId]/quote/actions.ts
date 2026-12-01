@@ -11,8 +11,7 @@ export type Quote = {
   discount: string;
   service_fee: string;
   total: string;
-  fee_kind: "fixed" | "percent";
-  fee_value: string | number;
+  service_charge: string;
   coupon_id: string | null;
   coupon_code: string | null;
   coupon_kind: "fixed" | "percent" | null;

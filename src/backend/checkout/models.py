@@ -33,8 +33,8 @@ class Order(models.Model):
     discount = models.DecimalField(max_digits=12, decimal_places=2, validators=NONNEGATIVE, default=0)
     service_fee = models.DecimalField(max_digits=12, decimal_places=2, validators=NONNEGATIVE)
     total = models.DecimalField(max_digits=12, decimal_places=2, validators=NONNEGATIVE)
-    fee_kind = models.CharField(max_length=10)
-    fee_value = models.DecimalField(max_digits=12, decimal_places=2, validators=NONNEGATIVE)
+    # Per-ticket amount captured when the order was placed, independent of later event edits.
+    service_charge = models.DecimalField(max_digits=12, decimal_places=2, validators=NONNEGATIVE)
     coupon_code = models.CharField(max_length=32, blank=True)
     coupon_kind = models.CharField(max_length=7, blank=True)
     coupon_value = models.DecimalField(max_digits=12, decimal_places=2, validators=NONNEGATIVE, null=True, blank=True)
@@ -50,7 +50,7 @@ class Order(models.Model):
             models.UniqueConstraint(fields=["performance", "idempotency_key"], name="order_unique_performance_idempotency"),
             models.CheckConstraint(
                 condition=models.Q(unit_original_price__gte=0, original_price__gte=0, discount__gte=0,
-                                   service_fee__gte=0, total__gte=0, fee_value__gte=0, coupon_value__gte=0),
+                                   service_fee__gte=0, total__gte=0, service_charge__gte=0, coupon_value__gte=0),
                 name="order_amounts_nonnegative",
             ),
         ]

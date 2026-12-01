@@ -57,7 +57,7 @@ class ConnectedCashSaleTests(TestCase):
             buyer_name="Pendiente", buyer_email="pendiente@example.com",
             status=status, quantity=1, unit_original_price="1.00",
             original_price="1.00", discount="0.00", service_fee="0.00",
-            total="1.00", fee_kind="fixed", fee_value="0.00", payment_required=True,
+            total="1.00", service_charge="0.00", payment_required=True,
             expires_at=self.today - timedelta(hours=1),
             released_at=self.today - timedelta(minutes=30) if status == Order.Status.EXPIRED else None,
         )
@@ -158,7 +158,7 @@ class ConnectedCashSaleTests(TestCase):
             buyer_name="Pendiente", buyer_email="pendiente@example.com",
             status=Order.Status.EXPIRED, quantity=1, unit_original_price="1.00",
             original_price="1.00", discount="0.00", service_fee="0.00",
-            total="1.00", fee_kind="fixed", fee_value="0.00", payment_required=True,
+            total="1.00", service_charge="0.00", payment_required=True,
             expires_at=self.today - timedelta(minutes=1),
         )
         snapshot = PaperSnapshot.objects.create(performance=self.performance,
@@ -254,7 +254,7 @@ class ConnectedCashSaleTests(TestCase):
             buyer_name="Pago tardío", buyer_email="tardio@example.com",
             status=Order.Status.EXPIRED, quantity=1, unit_original_price="1.00",
             original_price="1.00", discount="0.00", service_fee="0.00",
-            total="1.00", fee_kind="fixed", fee_value="0.00", payment_required=True,
+            total="1.00", service_charge="0.00", payment_required=True,
             expires_at=sale_time - timedelta(hours=1),
         )
         with transaction.atomic():

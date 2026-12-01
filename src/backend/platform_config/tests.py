@@ -29,6 +29,15 @@ class SeedTests(TestCase):
         self.assertEqual(services.get_max_tickets_per_order(), 9)
         self.assertEqual(ConfigEntry.objects.count(), 2)
 
+    def test_public_order_limit_reflects_current_config(self):
+        url = "/api/v1/public/config/"
+        response = self.client.get(url)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json(), {"max_tickets_per_order": 6})
+        self.assertEqual(response["Cache-Control"], "no-store")
+        ConfigEntry.objects.filter(key=registry.MAX_TICKETS_PER_ORDER).update(value="8")
+        self.assertEqual(self.client.get(url).json(), {"max_tickets_per_order": 8})
+
     def test_seed_values_match_the_code_defaults(self):
         for key, value_type, value, _ in seed_migration.SEED:
             known = registry.KNOWN_KEYS[key]

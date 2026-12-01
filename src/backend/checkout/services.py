@@ -16,6 +16,7 @@ from pricing.money import money_string, rate_or_money
 from catalog.models import Performance
 from coupons.models import Coupon
 from pricing import services as pricing_services
+from platform_config.services import get_max_tickets_per_order
 
 from .models import Order
 
@@ -99,8 +100,7 @@ def order_data(order):
             "discount": money_string(order.discount),
             "service_fee": money_string(order.service_fee),
             "total": money_string(order.total),
-            "fee_kind": order.fee_kind,
-            "fee_value": rate_or_money(order.fee_kind, order.fee_value),
+            "service_charge": money_string(order.service_charge),
             "coupon_code": order.coupon_code or None,
             "coupon_kind": order.coupon_kind or None,
             "coupon_value": rate_or_money(order.coupon_kind, order.coupon_value),
@@ -165,10 +165,11 @@ def reserve_order(*, performance_id, data):
             raise OrderError("sales_closed", "La venta online para esta función cerró.", status=409)
         previous = _decoded_quote(quote_token=quote_token, performance_id=identifier)
         quantity = previous.get("quantity")
-        if type(quantity) is not int or quantity <= 0 or quantity > event.max_tickets_per_order:
+        max_quantity = get_max_tickets_per_order()
+        if type(quantity) is not int or quantity <= 0 or quantity > max_quantity:
             raise OrderError(
-                "invalid_quantity", f"El máximo por pedido es {event.max_tickets_per_order} entradas.",
-                fields={"quantity": f"Elegí entre 1 y {event.max_tickets_per_order}."},
+                "invalid_quantity", f"El máximo por pedido es {max_quantity} entradas.",
+                fields={"quantity": f"Elegí entre 1 y {max_quantity}."},
             )
         coupon = None
         coupon_id = previous.get("coupon_id")
@@ -207,7 +208,7 @@ def reserve_order(*, performance_id, data):
             discount=Decimal(validated["discount"]),
             service_fee=Decimal(validated["service_fee"]),
             total=Decimal(validated["total"]),
-            fee_kind=validated["fee_kind"], fee_value=Decimal(validated["fee_value"]),
+            service_charge=Decimal(validated["service_charge"]),
             coupon_code=validated["coupon_code"] or "",
             coupon_kind=validated["coupon_kind"] or "",
             coupon_value=Decimal(validated["coupon_value"]) if coupon else None,

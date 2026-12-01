@@ -3,10 +3,8 @@
 export type EventInput = {
   title: string;
   description: string;
-  fee_kind: "fixed" | "percent";
-  fee_value: string | number;
+  service_charge: string;
   default_price: string | null;
-  max_tickets_per_order: number;
   artists: { name: string; email: string }[];
   images: { url: string; alt: string }[];
   is_active?: boolean;
@@ -14,7 +12,7 @@ export type EventInput = {
 
 const GENERIC_MESSAGE = "No pudimos guardar el evento.";
 
-const TOP_LEVEL_FIELDS = ["title", "description", "fee_kind", "fee_value", "default_price", "max_tickets_per_order", "is_active", "artists", "images"];
+const TOP_LEVEL_FIELDS = ["title", "description", "service_charge", "default_price", "is_active", "artists", "images"];
 const ROW_FIELD = /^(artists\.\d+(\.(name|email))?|images\.\d+(\.(url|alt))?)$/;
 
 // True when the editor shows this API error key on a field or a row.
@@ -29,10 +27,8 @@ export function eventInput(value: EventInput): EventInput {
   const body: EventInput = {
     title: value.title,
     description: value.description,
-    fee_kind: value.fee_kind,
-    fee_value: value.fee_value,
+    service_charge: value.service_charge,
     default_price: value.default_price,
-    max_tickets_per_order: value.max_tickets_per_order,
     artists: value.artists.map((artist) => ({ name: artist.name, email: artist.email })),
     images: value.images.map((image) => ({ url: image.url, alt: image.alt })),
   };

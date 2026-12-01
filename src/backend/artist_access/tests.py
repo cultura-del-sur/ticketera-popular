@@ -27,7 +27,7 @@ class ArtistAccessTests(TestCase):
         self.other_venue = Venue.objects.create(name="Otra sala")
         access_services.grant_venue_admin(actor=self.platform, user=self.manager, venue=self.venue)
         access_services.grant_venue_admin(actor=self.platform, user=self.other_manager, venue=self.other_venue)
-        self.event = Event.objects.create(venue=self.venue, title="Obra", description="Descripción privada", fee_value="10.00")
+        self.event = Event.objects.create(venue=self.venue, title="Obra", description="Descripción privada", service_charge="10.00")
         self.secret = Event.objects.create(venue=self.other_venue, title="Evento secreto", description="No revelar")
         self.performance = Performance.objects.create(
             event=self.event, starts_at=timezone.now() + timedelta(days=5), capacity=20, base_price="1000.00",
