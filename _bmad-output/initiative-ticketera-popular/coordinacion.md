@@ -26,6 +26,11 @@ Necesito: <qué y de quién, o «nada»>
 | `catalog` (modelo y migraciones), `pricing`, `checkout` y editor del evento | codex | 6.8 | 2026-12-01 |
 
 ## Bitácora (lo más reciente arriba)
+- 2026-12-01 · codex · 6.8 · READY-FOR-REVIEW
+  Qué: PR #87 abierto contra `feat/ticketera-popular-mvp` desde `feat/6-8-global-order-limit`; commit `fb600d3`. PostgreSQL 245/245, carreras 14/14, web 15/15, typecheck, build y migraciones OK.
+  Afecta a: #82 sigue abierto; #87 incluye su integración local y depende de coordinar su merge. Los locks de 6.8 siguen activos.
+  Necesito: revisión de #87 y coordinación del merge posterior a #82; no hacer merge todavía.
+
 - 2026-12-01 · codex · 6.8 · HANDOFF
   Qué: CR formal sobre 55 archivos detectó y corrigió edición bloqueada tras subir el máximo global, mínimo inconsistente en formulario, spinner de cotización, prueba temporal y cobertura 6/7 en web. PostgreSQL 245/245, carreras 14/14, web 15/15, typecheck y build OK.
   Afecta a: `catalog`, editor de funciones y compra pública; #82 sigue como dependencia de integración.

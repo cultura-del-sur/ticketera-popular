@@ -51,3 +51,7 @@ CR formal sobre el diff staged de 6.8 + integración local de #82: 7 correccione
 Rejected: la regla de capacidad mínima usa el máximo global por criterio explícito; refrescar la configuración mientras una página ya está abierta excede el contrato actual y el backend vuelve a validar; los detalles de invitaciones, migración histórica y reversión pertenecen a #82; la integración de #82 en el diff es intencional; `quote_changed` conserva el contrato de cotización vencida y nombra el máximo.
 
 Las siete correcciones se aplicaron. La nueva prueba web renderiza `QuoteForm` y verifica la etiqueta y el atributo `max=6`. PostgreSQL completo 245/245, carreras 14/14, web 15/15, typecheck y build OK tras los cambios.
+
+## Publicación
+
+Rama `feat/6-8-global-order-limit` publicada; PR #87 abierto contra `feat/ticketera-popular-mvp`. #82 permanece abierto y es dependencia explícita antes del merge. No se fusionó el PR.
