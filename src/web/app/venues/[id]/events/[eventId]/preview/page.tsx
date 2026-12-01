@@ -20,6 +20,7 @@ export default async function PrivateEventPreview({ params }: { params: Promise<
   const event = await response.json() as PreviewEvent;
   const publicShape: PublicEvent = {
     id: event.id, venue_id: id, venue_slug: "", title: event.title, description: event.description,
+    service_charge: event.service_charge,
     artists: event.artists.map(({ name }) => ({ name })), images: event.images,
     performances: event.performances.map((performance) => ({
       id: performance.id, starts_at: performance.starts_at,

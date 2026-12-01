@@ -45,8 +45,7 @@ class PostgreSQLCashSaleRaces(TransactionTestCase):
         )
         now = timezone.now()
         event = Event.objects.create(venue=venue, title="Obra", description="Obra",
-                                     status="public", publication_at=now - timedelta(days=1),
-                                     max_tickets_per_order=1)
+                                     status="public", publication_at=now - timedelta(days=1))
         self.performance = Performance.objects.create(
             event=event, starts_at=now + timedelta(hours=2), capacity=1,
             base_price="100.00", status="public", publication_at=now - timedelta(days=1),

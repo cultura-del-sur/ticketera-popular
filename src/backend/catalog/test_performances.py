@@ -29,8 +29,7 @@ class PerformanceTestBase(TestCase):
             data={
                 "title": "Noche de música", "description": "Una noche en El Taller",
                 "artists": [{"name": "Lula"}], "images": [],
-                "default_price": "1250.00", "max_tickets_per_order": 4,
-            },
+                "default_price": "1250.00", },
         )
         self.list_url = f"/api/v1/venues/{self.venue.id}/events/{self.event.id}/performances/"
         self.login(self.manager, self.venue)
@@ -88,24 +87,27 @@ class PerformanceManagementTests(PerformanceTestBase):
         })
         self.assertEqual(response.status_code, 400)
         self.assertIn("starts_at_local", response.json()["fields"])
-        bad_limit = self.patch(
-            f"/api/v1/venues/{self.venue.id}/events/{self.event.id}/",
-            {"max_tickets_per_order": 0},
-        )
-        self.assertEqual(bad_limit.status_code, 400)
-        self.assertIn("max_tickets_per_order", bad_limit.json()["fields"])
 
-    def test_event_limit_cannot_exceed_existing_performance_capacity(self):
-        created = self.post(self.list_url, {"starts_at_local": "2026-12-05T21:30", "capacity": 5})
+    def test_capacity_uses_global_order_limit(self):
+        from platform_config.models import ConfigEntry
+        ConfigEntry.objects.filter(key="MAX_TICKETS_PER_ORDER").update(value="8")
+        rejected = self.post(self.list_url, {"starts_at_local": "2026-12-05T21:30", "capacity": 7})
+        self.assertEqual(rejected.status_code, 400)
+        self.assertIn("8", rejected.json()["fields"]["capacity"])
+        accepted = self.post(self.list_url, {"starts_at_local": "2026-12-05T21:30", "capacity": 8})
+        self.assertEqual(accepted.status_code, 201)
+
+    def test_unchanged_capacity_can_be_saved_after_global_limit_rises(self):
+        from platform_config.models import ConfigEntry
+        created = self.post(self.list_url, {"starts_at_local": "2026-12-05T21:30", "capacity": 6})
         self.assertEqual(created.status_code, 201)
-        response = self.patch(
-            f"/api/v1/venues/{self.venue.id}/events/{self.event.id}/",
-            {"max_tickets_per_order": 6},
-        )
-        self.assertEqual(response.status_code, 400)
-        self.assertIn("max_tickets_per_order", response.json()["fields"])
-        self.event.refresh_from_db()
-        self.assertEqual(self.event.max_tickets_per_order, 4)
+        detail = f"{self.list_url}{created.json()['id']}/"
+        ConfigEntry.objects.filter(key="MAX_TICKETS_PER_ORDER").update(value="8")
+        updated = self.patch(detail, {"capacity": 6, "base_price": "1300.00"})
+        self.assertEqual(updated.status_code, 200, updated.content)
+        rejected = self.patch(detail, {"capacity": 7})
+        self.assertEqual(rejected.status_code, 400)
+        self.assertIn("8", rejected.json()["fields"]["capacity"])
 
     def test_unauthorized_venue_and_performance_are_denied_in_service_and_api(self):
         performance = performances.save_performance(
@@ -212,20 +214,20 @@ class PerformanceEditTests(PerformanceTestBase):
         order = Order.objects.create(
             performance=self.performance, idempotency_key=uuid.uuid4(),
             request_fingerprint="x" * 64, buyer_name="Lula", buyer_email="lula@example.com",
-            quantity=6, unit_original_price="5000.00", original_price="30000.00",
-            discount="0.00", service_fee="0.00", total="30000.00",
-            fee_kind="fixed", fee_value="0.00", payment_required=True,
+            quantity=7, unit_original_price="5000.00", original_price="35000.00",
+            discount="0.00", service_fee="0.00", total="35000.00",
+            service_charge="0.00", payment_required=True,
             expires_at=timezone.now() + timedelta(minutes=15),
         )
-        response = self.patch(self.url, {"capacity": 5})
+        response = self.patch(self.url, {"capacity": 6})
         self.assertEqual(response.status_code, 400)
         self.assertIn("capacity", response.json()["fields"])
         self.assertEqual(self.client.get(self.url).json()["capacity"], 80)
 
         Order.objects.filter(pk=order.pk).update(expires_at=timezone.now() - timedelta(minutes=1))
-        response = self.patch(self.url, {"capacity": 5})
+        response = self.patch(self.url, {"capacity": 6})
         self.assertEqual(response.status_code, 200, response.content)
-        self.assertEqual(response.json()["capacity"], 5)
+        self.assertEqual(response.json()["capacity"], 6)
         order.refresh_from_db()
         self.assertEqual(order.status, Order.Status.EXPIRED)
 

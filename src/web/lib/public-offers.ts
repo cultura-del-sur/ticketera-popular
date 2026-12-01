@@ -17,6 +17,7 @@ export type PublicEvent = {
   venue_slug: string;
   title: string;
   description: string;
+  service_charge: string;
   artists: { name: string }[];
   images: { url: string; alt: string }[];
   performances: PublicPerformance[];

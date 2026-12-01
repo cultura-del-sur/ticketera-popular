@@ -41,7 +41,6 @@ class PostgreSQLReservationRaces(TransactionTestCase):
         event = Event.objects.create(
             venue=venue, title="Música", description="En vivo",
             status="public", publication_at=now - timedelta(days=1),
-            max_tickets_per_order=1,
         )
         self.performance = Performance.objects.create(
             event=event, starts_at=now + timedelta(days=3), capacity=1,

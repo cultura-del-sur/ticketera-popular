@@ -38,7 +38,7 @@ class PaperAttendanceTests(TestCase):
             request_fingerprint="x" * 64, buyer_name="Ana", buyer_email="ana@example.com",
             status=Order.Status.ISSUED, quantity=2, currency="ARS", unit_original_price="100.00",
             original_price="200.00", service_fee="0.00", total="200.00",
-            fee_kind="fixed", fee_value="0.00", payment_required=True,
+            service_charge="0.00", payment_required=True,
             expires_at=self.now + timedelta(minutes=15), issued_at=self.now,
         )
         self.tickets = [Ticket.objects.create(order=self.order, position=index,
