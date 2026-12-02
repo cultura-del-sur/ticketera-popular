@@ -20,7 +20,7 @@ export default async function QuotePage({ params }: { params: Promise<{ id: stri
   const date = performanceDate(performance);
   return <main className="ticket-public">
     <Link className="public-back" href={offerHref}>← Volver a la función</Link>
-    <header className="public-checkout-intro"><p className="public-eyebrow">Reservá tu lugar</p><h1 className="public-title public-title-small">Revisá el precio</h1><p className="public-lead">Consultá el total y confirmá los datos antes de reservar. El precio puede cambiar si se agota una etapa.</p></header>
+    <header className="public-checkout-intro"><p className="public-eyebrow">Reservá tu lugar</p><h1 className="public-title public-title-small">Revisá el precio</h1><p className="public-lead">Consultá el total y confirmá los datos antes de reservar.</p></header>
     <section className="public-checkout-card" aria-label="Cotización y reserva"><div className="public-checkout-context"><strong>{event.title}</strong><span>{date.weekday} {date.day} de {date.month} · {date.time} h · {performance.venue_timezone}</span></div><QuoteForm performanceId={performanceId} maxQuantity={event.max_tickets_per_order ?? 1} /></section>
   </main>;
 }

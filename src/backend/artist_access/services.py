@@ -91,7 +91,7 @@ def require_artist_event(*, user, event_id):
         artist_assignments__user=user,
         artist_assignments__revoked_at__isnull=True,
     ).select_related("venue").prefetch_related(
-        "artists", "images", "coupons", "performances__sales_stages",
+        "artists", "images", "coupons", "performances",
     ).first()
     if event is None:
         raise AccessDenied("No tenés acceso a este evento.")

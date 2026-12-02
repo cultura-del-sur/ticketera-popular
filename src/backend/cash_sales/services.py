@@ -14,7 +14,7 @@ from pricing.money import CENT, money_string, parse_ars
 from access.services import AccessDenied
 from access.services import selected_venue
 from catalog.performances import get_performance
-from catalog.models import Performance, SalesStage
+from catalog.models import Performance
 from checkout.models import Order, Ticket
 from door_access.models import DoorAssignment, PendingBuyerDoorAdmission
 from door_access.services import require_door_performance
@@ -85,20 +85,21 @@ def sale_data(sale):
 def occupied_capacity(performance, *, replacing_manual_order_id=None):
     """Count physical places once across online claims and in-person entries.
 
-    A held or issued order already occupies its stage claim. A released
+    A held or issued order already occupies its order quantity. A released
     pending-buyer order contributes its actual manual admissions instead.
     Reacquiring that same order may replace those admissions with its claim.
     """
-    online = SalesStage.objects.filter(performance=performance).aggregate(total=Sum("claimed_quantity"))["total"] or 0
+    claiming = {Order.Status.HELD, Order.Status.ISSUED}
+    online = Order.objects.filter(performance=performance, status__in=claiming).aggregate(
+        total=Sum("quantity"),
+    )["total"] or 0
     cash = CashSale.objects.filter(performance=performance).aggregate(total=Sum("quantity"))["total"] or 0
     manual = PendingBuyerDoorAdmission.objects.filter(order__performance=performance).values(
-        "order_id", "order__status", "order__quantity", "order__stage_id",
+        "order_id", "order__status", "order__quantity",
     ).annotate(admitted=Sum("admitted_quantity"))
     additional = 0
     for item in manual:
-        claim_covers_order = (item["order__stage_id"] is not None
-                              and item["order__status"] in {Order.Status.HELD, Order.Status.ISSUED})
-        if claim_covers_order:
+        if item["order__status"] in claiming:
             additional += max(0, item["admitted"] - item["order__quantity"])
         elif item["order_id"] != replacing_manual_order_id:
             additional += item["admitted"]

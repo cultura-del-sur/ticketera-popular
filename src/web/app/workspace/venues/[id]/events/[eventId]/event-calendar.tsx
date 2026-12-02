@@ -14,8 +14,8 @@ const publicationLabels: Record<string, string> = {
   draft: "Borrador privado", scheduled: "Publicación programada", public: "Pública", hidden: "Oculta",
 };
 const saleLabels: Record<string, string> = {
-  not_configured: "Venta sin configurar", not_yet_open: "Venta aún no abierta",
-  available: "Entradas disponibles", paused: "Venta pausada", exhausted: "Entradas agotadas", closed: "Venta cerrada",
+  not_yet_open: "Aún no está a la venta",
+  available: "Entradas disponibles", exhausted: "Entradas agotadas", closed: "Venta cerrada",
 };
 const weekdays = ["L", "M", "X", "J", "V", "S", "D"];
 const weekdayNames = ["lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo"];

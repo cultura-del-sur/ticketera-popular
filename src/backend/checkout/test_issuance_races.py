@@ -11,7 +11,7 @@ from django.test import TransactionTestCase
 from django.utils import timezone
 
 from access.models import Venue
-from catalog.models import Event, Performance, SalesStage
+from catalog.models import Event, Performance
 from coupons.models import Coupon
 from pricing import services as pricing_services
 
@@ -31,10 +31,6 @@ class PostgreSQLInvitationRace(TransactionTestCase):
         performance = Performance.objects.create(
             event=event, starts_at=now + timedelta(days=3), capacity=2,
             base_price="100.00", status="public", publication_at=now - timedelta(days=1),
-        )
-        SalesStage.objects.create(
-            performance=performance, position=0, opens_at=now - timedelta(days=1),
-            allocation=2, price="100.00",
         )
         coupon = Coupon.objects.create(
             event=event, code="RACEFREE", kind="percent", value=10000, max_ticket_uses=2,
