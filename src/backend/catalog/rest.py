@@ -1,0 +1,59 @@
+from rest_framework import permissions, viewsets
+from rest_framework.response import Response
+
+from access import services as access_services
+
+from . import services
+
+from pricing.money import money_string, rate_or_money
+
+
+
+def event_data(event):
+    from .publication import event_publication
+
+    publication_status = event_publication(event)
+    return {
+        "id": str(event.id),
+        "venue_id": str(event.venue_id),
+        "title": event.title,
+        "description": event.description,
+        "is_active": event.is_active,
+        "status": publication_status["state"],
+        "publication_status": publication_status,
+        "fee_kind": event.fee_kind,
+        "fee_value": rate_or_money(event.fee_kind, event.fee_value),
+        "default_price": money_string(event.default_price),
+        "max_tickets_per_order": event.max_tickets_per_order,
+        "artists": [{"name": artist.name, "email": artist.email} for artist in event.artists.all()],
+        "images": [{"url": image.url, "alt": image.alt} for image in event.images.all()],
+    }
+
+
+def _run(command):
+    try:
+        return command()
+    except access_services.AccessDenied as error:
+        return Response({"code": "access_denied", "message": str(error)}, status=403)
+    except services.EventValidationError as error:
+        return Response({"code": "invalid_request", "message": str(error), "fields": error.fields}, status=400)
+
+
+class EventViewSet(viewsets.ViewSet):
+    permission_classes = [permissions.IsAuthenticated]
+
+    def list(self, request, venue_pk=None):
+        result = _run(lambda: [event_data(event) for event in services.list_events(actor=request.user, venue_id=venue_pk, active_venue_id=request.session.get("active_venue_id"))])
+        return result if isinstance(result, Response) else Response(result, headers={"Cache-Control": "no-store"})
+
+    def retrieve(self, request, pk=None, venue_pk=None):
+        result = _run(lambda: event_data(services.get_event(actor=request.user, venue_id=venue_pk, event_id=pk, active_venue_id=request.session.get("active_venue_id"))))
+        return result if isinstance(result, Response) else Response(result, headers={"Cache-Control": "no-store"})
+
+    def create(self, request, venue_pk=None):
+        result = _run(lambda: event_data(services.save_event(actor=request.user, venue_id=venue_pk, data=request.data, active_venue_id=request.session.get("active_venue_id"))))
+        return result if isinstance(result, Response) else Response(result, status=201, headers={"Cache-Control": "no-store"})
+
+    def partial_update(self, request, pk=None, venue_pk=None):
+        result = _run(lambda: event_data(services.save_event(actor=request.user, venue_id=venue_pk, event_id=pk, data=request.data, active_venue_id=request.session.get("active_venue_id"))))
+        return result if isinstance(result, Response) else Response(result, headers={"Cache-Control": "no-store"})

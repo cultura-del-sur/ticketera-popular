@@ -5,6 +5,10 @@
 
 Ticketera Popular is being rebuilt for community-run, independent cultural spaces. This branch holds BMad tooling and planning artifacts; application code has not been created. The product brief in `_bmad-output/planning-artifacts/briefs/` holds product intent, while its addendum records technical and transition notes.
 
+## Multi-agent work (Epic 6)
+
+Claude and Codex build Epic 6 in parallel. Before starting any session, read `_bmad-output/initiative-ticketera-popular/division-tareas-claude-codex.md` (who owns which story and the coordination rules) and `_bmad-output/initiative-ticketera-popular/coordinacion.md` (current locks and log). Only take stories labeled `agent:<you>`, respect the other agent's locks, and log every START, BLOCKED, READY-FOR-REVIEW, DONE or HANDOFF there and on the story's issue.
+
 ## Where things are
 
 - Use the BMad skills in `.agents/skills/` and configuration in `_bmad/` for planning work.

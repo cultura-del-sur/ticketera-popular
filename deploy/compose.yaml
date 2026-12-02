@@ -1,0 +1,45 @@
+name: ticketera
+
+services:
+  api:
+    image: ticketera-api:${TICKETERA_IMAGE_TAG:-local}
+    build:
+      context: ../src/backend
+    env_file:
+      - ${TICKETERA_API_ENV_FILE:?set an external API environment file}
+    ports:
+      - "127.0.0.1:${TICKETERA_API_PORT:-8000}:8000"
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health/ready/', timeout=3)"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+
+  web:
+    image: ticketera-web:${TICKETERA_IMAGE_TAG:-local}
+    build:
+      context: ../src/web
+    env_file:
+      - ${TICKETERA_WEB_ENV_FILE:?set an external web environment file}
+    ports:
+      - "127.0.0.1:${TICKETERA_WEB_PORT:-3000}:3000"
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+    depends_on:
+      api:
+        condition: service_healthy
+
+  mail-worker:
+    image: ticketera-api:${TICKETERA_IMAGE_TAG:-local}
+    env_file:
+      - ${TICKETERA_API_ENV_FILE:?set an external API environment file}
+    command: ["python", "manage.py", "deliver_notifications"]
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy

@@ -1,10 +1,29 @@
 # Ticketera Popular
 
-Ticketera Popular is being planned as a ticket sales and event promotion platform for independent, community-run cultural spaces. The intended system has a Django REST API, a Next.js web app, and an Expo app for QR ticket check-in.
+Aplicación para espacios culturales independientes. El código está en `src/`:
 
-This `development` branch is the clean starting point for the new implementation. It currently contains BMad tooling and planning artifacts, with no application code.
+| Carpeta | Aplicación | Tecnología |
+| --- | --- | --- |
+| `src/web/` | Sitio público y panel de gestión | Next.js |
+| `src/backend/` | API, administración y procesos de pago y puerta | Django + PostgreSQL |
+| `src/mobile/` | Escáner QR conectado para puerta | React Native + Expo |
 
-- Product brief: `_bmad-output/planning-artifacts/briefs/brief-ticketera-popular-2026-11-09/brief.md` (draft)
-- Technical and transition notes: `_bmad-output/planning-artifacts/briefs/brief-ticketera-popular-2026-11-09/addendum.md`
-- Former implementation: `archive/development-pre-rebuild-2026-11-09` at `bca752dc58a2fc7805356153fd6a32ace734360e`
-- Guide to the former implementation: `docs/legacy-reference.md`
+## Probar web y backend en local
+
+Requiere Docker, Python 3.14, `uv`, Node.js 24 y npm. Desde la raíz del repositorio:
+
+1. Iniciar PostgreSQL: `docker compose up -d postgres`.
+2. En `src/backend/`, ejecutar `uv sync --python 3.14`, configurar las variables de `.env.example` en el entorno y ejecutar `uv run python manage.py migrate`.
+3. En `src/backend/`, iniciar la API: `uv run python manage.py runserver 127.0.0.1:8000`.
+4. En `src/web/`, ejecutar `npm ci` e iniciar la web con `API_BASE_URL=http://127.0.0.1:8000 npm run dev -- --hostname 127.0.0.1`.
+5. Abrir [la web local](http://127.0.0.1:3000) y [Django Admin](http://127.0.0.1:8000/admin/). Si la base está vacía, crear un administrador con `uv run python manage.py createsuperuser` desde `src/backend/`.
+
+La cuenta de Mercado Pago, el servicio de correo y el staging real todavía no están configurados. `PAYMENTS_LIVE_ENABLED=0` mantiene deshabilitado el inicio de pagos reales. La prueba de teléfono e impresora se hará con El Taller después de la prueba manual local.
+
+## Comprobaciones
+
+- Backend: desde `src/backend/`, `DJANGO_DEBUG=1 uv run python manage.py test` con PostgreSQL local configurado.
+- Web: desde `src/web/`, `npm test`, `npm run typecheck` y `npm run build`.
+- Móvil: desde `src/mobile/`, `npm run typecheck` y `npm test`.
+
+Para configuración de despliegue, consultar [operaciones](docs/deployment-operations.md). Para el ensayo previo al primer evento, consultar [preparación del evento](docs/first-event-readiness.md). La implementación anterior está conservada en la rama `archive/development-pre-rebuild-2026-11-09`; ver [guía del legado](docs/legacy-reference.md).
