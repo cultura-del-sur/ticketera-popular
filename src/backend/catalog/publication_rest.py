@@ -1,16 +1,31 @@
+from zoneinfo import ZoneInfo
+
+from django.utils import timezone
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
-from django.utils import timezone
-from pricing.money import money_string
 
 from access.services import AccessDenied
+from pricing.money import money_string
 
-from . import public, publication, stages
+from . import public, publication
 from .performances import list_performances, performance_data
 from .rest import event_data
 from .services import EventValidationError, get_event
-from .stages_rest import availability_data
+
+
+def availability_data(result, *, venue_timezone=None):
+    serialized = {
+        **result,
+        "price": money_string(result["price"]),
+        "next_opens_at": result["next_opens_at"].isoformat() if result["next_opens_at"] else None,
+    }
+    if venue_timezone is not None:
+        serialized["next_opens_at_local"] = (
+            result["next_opens_at"].astimezone(ZoneInfo(venue_timezone)).strftime("%Y-%m-%dT%H:%M")
+            if result["next_opens_at"] else None
+        )
+    return serialized
 
 
 def _private_response(command):
@@ -25,7 +40,7 @@ def _private_response(command):
 def _preview_performance(performance):
     return {
         **performance_data(performance),
-        "availability": availability_data(stages.stage_availability(performance=performance)),
+        "availability": availability_data(public.offer_availability(performance=performance)),
     }
 
 
@@ -150,3 +165,18 @@ class PublicEventDetailView(APIView):
         except publication.PublicNotFound:
             return Response({"code": "not_found", "message": "El evento no está disponible."}, status=404, headers={"Cache-Control": "no-store"})
         return Response(_public_event(event, include_performances=True, now=now), headers={"Cache-Control": "no-store"})
+
+
+class PublicAvailabilityView(APIView):
+    permission_classes = [AllowAny]
+
+    def get(self, request, performance_pk):
+        now = timezone.now()
+        try:
+            performance = publication.public_performance(performance_id=performance_pk, now=now)
+        except publication.PublicNotFound:
+            return Response({"code": "not_found", "message": "La oferta no está disponible."}, status=404, headers={"Cache-Control": "no-store"})
+        return Response(availability_data(
+            public.offer_availability(performance=performance, now=now),
+            venue_timezone=performance.event.venue.timezone,
+        ), headers={"Cache-Control": "no-store"})

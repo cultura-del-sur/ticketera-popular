@@ -19,8 +19,8 @@ def snapshot_existing_charges(apps, schema_editor):
 
 class Migration(migrations.Migration):
     dependencies = [
-        ("catalog", "0007_fixed_service_charge"),
-        ("checkout", "0004_decimal_ars"),
+        ("catalog", "0008_fixed_service_charge"),
+        ("checkout", "0005_remove_order_stage"),
     ]
 
     operations = [

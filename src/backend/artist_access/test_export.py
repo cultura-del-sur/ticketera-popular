@@ -10,7 +10,7 @@ from django.utils import timezone
 
 from access import services as access_services
 from access.models import Venue
-from catalog.models import Event, Performance, SalesStage
+from catalog.models import Event, Performance
 from checkout.models import Order, Ticket
 from payments.models import PaymentAttempt, PaymentDestination, ProviderAdjustment
 
@@ -31,8 +31,6 @@ class SalesExportTests(TestCase):
         self.secret = Event.objects.create(venue=self.other_venue, title="Secreto", description="Secreto")
         self.performance = Performance.objects.create(event=self.event, starts_at=timezone.now() + timedelta(days=5),
                                                       capacity=10, base_price="1.01")
-        self.stage = SalesStage.objects.create(performance=self.performance, position=0, opens_at=timezone.now(),
-                                               price="1.01", allocation=10)
         ArtistAssignment.objects.create(event=self.event, user=self.artist,
                                         granted_at=timezone.now(), granted_by=self.manager)
         self.artist_report = f"/api/v1/artists/events/{self.event.id}/sales/"
@@ -60,7 +58,7 @@ class SalesExportTests(TestCase):
         now = timezone.now()
         original, discount, fee, total = ("2.02", "2.02", "0.00", "0.00") if invitation else ("2.02", "0.01", "0.20", "2.21")
         order = Order.objects.create(
-            performance=self.performance, stage=self.stage, stage_id_snapshot=self.stage.id,
+            performance=self.performance,
             idempotency_key=uuid.uuid4(), request_fingerprint="x" * 64,
             buyer_name=buyer_name, buyer_email="comprador@example.com", quantity=2,
             unit_original_price="1.01", original_price=original,

@@ -52,7 +52,7 @@ class FixedServiceChargeMigrationTests(SimpleTestCase):
         fixed_order = old_order(fixed, kind="fixed", value="125.50", fee="251.00", total="2251.00")
         percent_order = old_order(percent, kind="percent", value="2500.00", fee="500.00", total="2500.00")
 
-        after = [("catalog", "0007_fixed_service_charge"), ("checkout", "0005_fixed_service_charge")]
+        after = [("catalog", "0008_fixed_service_charge"), ("checkout", "0006_fixed_service_charge")]
         new_apps = MigrationExecutor(connection).migrate(after).apps
         Event = new_apps.get_model("catalog", "Event")
         Order = new_apps.get_model("checkout", "Order")

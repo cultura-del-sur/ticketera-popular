@@ -5,7 +5,6 @@ import { apiBase } from "@/lib/api";
 export type Quote = {
   currency: "ARS";
   performance_id: string;
-  stage_id: string;
   quantity: number;
   unit_original_price: string;
   original_price: string;

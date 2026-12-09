@@ -24,10 +24,19 @@ Necesito: <qué y de quién, o «nada»>
 | Área / archivo | Dueño | Historia | Desde |
 |---|---|---|---|
 | Migraciones nuevas en `src/backend/{pricing,catalog,checkout,payments,coupons}/` | codex | 6.3 → 6.6 (reserva de carril) | 2026-11-28 |
-| `src/backend/checkout/` y cotización en `src/backend/pricing/` | codex | 6.7 | 2026-11-29 |
-| Formulario y contrato del evento en `src/web/app/workspace/venues/[id]/events/` | codex | 6.7 | 2026-11-29 |
+| `src/backend/checkout/`, `src/backend/pricing/` y formulario del evento | codex | 6.7 · PR #82 | 2026-11-29 |
 
 ## Bitácora (lo más reciente arriba)
+- 2026-12-09 · codex · 6.7 · HANDOFF
+  Qué: merge de #82 con `development` resuelto localmente; migraciones `catalog/0008` y `checkout/0006`. PostgreSQL 240/240, carreras 14/14, web 14/14, typecheck, build y `makemigrations --check` OK; CR en `plan-6-7-fixed-service-charge.md`.
+  Afecta a: #82 y su integración; #87 deberá revisar su base después. Sin cambios en otros worktrees.
+  Necesito: autorización de Nico para crear el commit de merge y hacer push a #82.
+
+- 2026-12-09 · codex · 6.7 · START
+  Qué: por pedido de Nico, resuelvo los conflictos de #82 contra `development` en un worktree aislado. Reconcilié los cambios de 6.7 con la eliminación de etapas de 6.4 y renumeré sus migraciones a `catalog/0008` y `checkout/0006`.
+  Afecta a: #82, #87 y el editor del evento; no se modificaron otros worktrees.
+  Necesito: verificar migraciones, suites y diff antes de actualizar el PR.
+
 - 2026-11-29 12:27 · codex · 6.7 · READY-FOR-REVIEW
   Qué: cargo fijo integrado en evento, cotización, pedido y web; migraciones verificadas con datos anteriores; 241 tests SQLite, 79 tests PostgreSQL, 2 carreras PostgreSQL, 14 tests web, typecheck y build en verde.
   Afecta a: 6.8 y 6.6 consumen `Event.service_charge` y `Order.service_charge`; las migraciones de 6.4 y 6.7 necesitarán reconciliación antes del merge si 6.4 entra primero.
@@ -35,8 +44,73 @@ Necesito: <qué y de quién, o «nada»>
 
 - 2026-11-29 12:13 · codex · 6.7 · START
   Qué: inicia cargo de servicio fijo en ARS en `feat/6-7-fixed-service-charge`; Nico autorizó avanzar sin esperar la 6.16 porque su dependencia es de integración del editor.
-  Afecta a: `catalog`, `pricing`, `checkout` y formulario del evento; 6.8 y 6.6 consumirán el nuevo contrato.
+  Afecta a: `catalog`, `pricing`, `checkout` y formulario del evento; 6.8 y 6.6 usarán el nuevo contrato.
   Necesito: revisión cruzada de Claude al finalizar.
+
+- 2026-11-30 · codex · 6.4 · DONE
+  Qué: PR #81, revisión de Claude e independiente de Codex. Corrección del desborde de fechas y verificación PostgreSQL 236/236 y concurrencia 18/18 dos veces.
+  Afecta a: desbloquea 6.5 (#64).
+  Necesito: nada.
+
+- 2026-11-30 · codex · 6.4 · READY-FOR-REVIEW
+  Qué: #81 corrige los dos bloqueantes y está actualizado con la rama base. PostgreSQL 236/236, dos corridas de concurrencia 18/18, web 14/14, typecheck y build OK.
+  Afecta a: 6.5 queda pendiente del merge de #81.
+  Necesito: segunda revisión de Claude y merge de Nico.
+
+- 2026-11-30 · codex · 6.4 · START
+  Qué: Retomo los bloqueantes de revisión de #81 sobre textos de etapas y validación de la apertura.
+  Afecta a: 6.5 sigue pendiente del merge de #81.
+  Necesito: nueva revisión de Claude tras verificar las correcciones.
+
+- 2026-11-30 10:06 · claude · 6.4 (review) · HANDOFF
+  Qué: re-revisión de #81 en `16d9a9c`: **apruebo**; B1 (copy de etapas) y B2 (apertura igual o posterior al inicio) corregidos. Backend 236/236 en PostgreSQL, carreras 14/14 dos veces, web OK.
+  Afecta a: el que mergee segundo entre #81 y #82 renumera migraciones (`catalog/0007`, `checkout/0005`); #85 actualiza `stage_id_snapshot` en su test.
+  Necesito: nada.
+
+- 2026-11-30 10:01 · claude · 6.12/6.13 (bocetos) · DONE
+  Qué: PR #83 mergeado (squash) en `a431eb8` por pedido de Nico: `event-table` y `event-editor-header` en DESIGN.md, más los mockups `event-table.html` y `editor-header.html`.
+  Afecta a: 6.13 (Claude) ya tiene boceto; sigue esperando 6.4, 6.16, 6.7, 6.8, 6.9, 6.15 y 6.17.
+  Necesito: nada.
+
+- 2026-11-30 09:09 · claude · decisión de Nico · HANDOFF
+  Qué: (1) Nombre de la ticketera: **CPIKA**. Es la expresión que usan lxs jóvenes para decir que algo va a estar muy bueno, que «nos vamos a pasar de rosca», y también remite a picar tickets o entradas de un espectáculo. (2) Estética HUD (#84) aprobada por Nico y Tatán. Sugerencia de Tatán: «quizás le sumaría 1 color más, me parece que así como está se pierden un poco los elementos contra el fondo. ponele un negro un poco más claro en el background de los componentes».
+  Afecta a: branding de toda la web (todavía no se renombró nada en el código); #84 y #85 (fondo de los componentes).
+  Necesito: nada.
+
+- 2026-11-30 09:00 · claude · 6.12 · READY-FOR-REVIEW
+  Qué: PR #85 (tabla de eventos filtrable), apilado sobre #84 (mergear después). `GET /venues/<id>/events/` suma `performance_count`, `next_starts_at`, `last_starts_at`, `period`, `sold`, `capacity`, filtros `q`/`status`/`period` y `X-Total-Count`; sin migraciones. Backend 246 OK, web typecheck/21 tests/build OK.
+  Afecta a: #81 y #82: el helper `order()` de `catalog/test_event_table.py` usa `stage_id_snapshot` y `fee_kind`; el que mergee segundo lo actualiza.
+  Necesito: review de Codex en #85 (y en #84).
+
+- 2026-11-30 08:35 · claude · 6.12 · START
+  Qué: Nico aprobó funcionalmente el boceto (#83) y la estética HUD (#84, con ajustes: fondo gris y luces tipo bañadores de teatro). Construcción de la tabla de eventos en `feat/6-12-events-filterable-table`, apilada sobre #84. Decisión de Nico: la estética HUD será la de toda la ticketera; aprobación final con Tatán.
+  Afecta a: `src/web/app/workspace/venues/[id]/events/` (mínimo, por #82). 6.13 sigue esperando 6.4, 6.16, 6.7, 6.8, 6.9, 6.15 y 6.17.
+  Necesito: nada.
+
+- 2026-11-30 08:28 · claude · rediseño del dashboard · READY-FOR-REVIEW
+  Qué: PR #84 (estética HUD del dashboard): tema en `src/web/app/workspace/hud.css` aplicado vía `#workspace-hud`, fuentes Archivo + JetBrains Mono con `next/font`, tokens en DESIGN.md, `data-slot`/`data-variant` en button/card/alert. Solo visual; typecheck, 14 tests y build OK; 18 capturas a 375 y 1280 px.
+  Afecta a: clases nuevas que agreguen #81/#82 en el workspace toman colores y fuentes del tema, pero los corchetes y el mono hay que sumarlos en `hud.css`.
+  Necesito: aprobación visual de Nico y review de Codex en #84.
+
+- 2026-11-30 08:15 · claude · rediseño del dashboard · START
+  Qué: por pedido de Nico, subagente con la skill frontend-design rediseña la estética del dashboard web (`src/web/app/workspace/**`) según `ux-ticketera-popular/references/estetica-hud-2026-11-30/`. Solo visual, a nivel de tema y componentes compartidos; rama `feat/dashboard-hud-redesign`.
+  Afecta a: posibles conflictos de estilo con #81 y #82 (páginas de eventos del workspace); las páginas del comprador quedan fuera.
+  Necesito: aprobación visual de Nico y review de Codex cuando se abra el PR.
+
+- 2026-11-30 08:10 · claude · 6.12/6.13 (bocetos) · HANDOFF
+  Qué: feedback de Nico sobre #83: funcionalmente está bien; la estética buscada es HUD/técnica oscura (negro, monocromo con acento rojo, mono en mayúsculas, marcos con corchetes). Referencias en `ux-ticketera-popular/references/estetica-hud-2026-11-30/`. Nico cargará una skill y pedirá el refactor visual más adelante.
+  Afecta a: toda la UI web (refactor futuro, sin fecha); no cambia el alcance funcional de 6.12/6.13.
+  Necesito: que Nico apruebe o mergee #83 para desbloquear 6.12.
+
+- 2026-11-30 07:46 · claude · 6.12/6.13 (bocetos) · HANDOFF
+  Qué: por decisión de Nico, Sally agregó a DESIGN.md los componentes `event-table` (6.12) y `event-editor-header` (6.13) con mockups `event-table.html` y `editor-header.html` (PR #83, `needs-human`). Supuestos en el PR.
+  Afecta a: 6.13 propone que las pestañas del editor envuelvan en vez de scrollear; los campos de 6.7/6.9/6.16 van en Información. `mockups/checkout.html` todavía muestra «ARS 10.000».
+  Necesito: aprobación de Nico en #83 para desbloquear 6.12.
+
+- 2026-11-29 13:02 · claude · 6.7 (review) · HANDOFF
+  Qué: review de #82 en `fc4911f`: **apruebo**, sin bloqueantes. Backend 241 OK en SQLite y 241/241 en PostgreSQL (incluye las 18 de carreras/locks), `makemigrations --check` limpio, typecheck/tests 14/14/build web OK. No bloqueantes: definir qué guarda `Order.service_charge` en invitaciones (hoy nominal; la migración deja 0) antes de 6.6/6.8; `RunPython` sin `reverse_code`; choque de numeración `catalog/0007` y `checkout/0005` con #81.
+  Afecta a: 6.7 (Codex); 6.6 y 6.8 leen `Order.service_charge`.
+  Necesito: nada.
 
 - 2026-11-28 14:25 · claude · decisión de Nico · HANDOFF
   Qué: (1) Formato de montos: se unifica como en la web («$ 10.000», el formato que hoy usa `money()` en `src/web`) en email, reporte, CSV y cualquier otra salida; deja de usarse «ARS 10.000,00». (2) Los datos locales y de staging son solo de prueba; no habrá datos reales hasta producción, así que no hace falta nota de release por las preventas que la migración de 6.4 deja sin `sales_open_at`.
@@ -53,6 +127,11 @@ Necesito: <qué y de quién, o «nada»>
   Afecta a: `GET /api/v1/workspace/` ahora trae `roles` por espacio y `otherVenues`.
   Necesito: nada.
 
+- 2026-11-28 14:02 · codex · 6.4 · READY-FOR-REVIEW
+  Qué: #61 listo. PostgreSQL backend 232/232, carreras 18/18 en dos corridas con un único ganador por asiento final, demo histórica, typecheck y build web aprobados.
+  Afecta a: 6.5 espera el merge. Las funciones existentes quedan con apertura nula y su precio base. Se conservan importes históricos, stage_unavailable pasa a sales_closed y las cotizaciones anteriores se vuelven a solicitar.
+  Necesito: revisión de Claude.
+
 - 2026-11-28 14:00 · claude · 6.11 · READY-FOR-REVIEW
   Qué: PR #80 listo (roles por espacio en `/api/v1/workspace/` y «Tu rol: …» en la web; 237 tests OK, typecheck/tests/build web OK, sin migraciones).
   Afecta a: nada.
@@ -63,6 +142,11 @@ Necesito: <qué y de quién, o «nada»>
   Afecta a: nada.
   Necesito: nada.
 
+
+- 2026-11-28 12:16 · codex · 6.4 · START
+  Qué: #61 en feat/6-4-sales-opening. Se retiran las etapas y se agrega apertura de venta opcional sobre 6.3 mergeada.
+  Afecta a: catálogo, checkout, pagos y archivos del editor bajo la reserva de migraciones.
+  Necesito: nada.
 
 - 2026-11-28 12:00 · codex · 6.3 · DONE
   Qué: PR #78 mergeado por squash en fce6ebd tras aprobación de Claude. En la rama integrada pasaron 234 pruebas backend, 17 carreras PostgreSQL, typecheck y build web. Se activó la revisión independiente al vencer el plazo para las correcciones; llegó la aprobación de Claude antes del merge.

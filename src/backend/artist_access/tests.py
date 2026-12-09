@@ -8,7 +8,7 @@ from django.utils import timezone
 
 from access import services as access_services
 from access.models import Venue
-from catalog.models import Event, Performance, SalesStage
+from catalog.models import Event, Performance
 from coupons.models import Coupon
 
 from .models import ArtistAssignment
@@ -32,8 +32,6 @@ class ArtistAccessTests(TestCase):
         self.performance = Performance.objects.create(
             event=self.event, starts_at=timezone.now() + timedelta(days=5), capacity=20, base_price="1000.00",
         )
-        SalesStage.objects.create(performance=self.performance, position=0,
-                                  opens_at=timezone.now() + timedelta(days=1), price="1000.00", allocation=20)
         Coupon.objects.create(event=self.event, code="ARTISTA", kind="percent", value=1000, max_ticket_uses=5)
         self.manage_url = f"/api/v1/venues/{self.venue.id}/events/{self.event.id}/artist-access/"
         self.artist_list = "/api/v1/artists/events/"
@@ -63,7 +61,7 @@ class ArtistAccessTests(TestCase):
         self.assertEqual(detail.status_code, 200)
         self.assertEqual(detail.json()["title"], "Obra")
         self.assertTrue(detail.json()["read_only"])
-        self.assertEqual(detail.json()["performances"][0]["stages"][0]["allocation"], 20)
+        self.assertIsNone(detail.json()["performances"][0]["sales_open_at_local"])
         self.assertEqual(detail.json()["coupons"][0]["code"], "ARTISTA")
         self.assertEqual(require_artist_event(user=self.artist, event_id=self.event.id), self.event)
         self.login(self.manager, self.venue)
@@ -116,7 +114,6 @@ class ArtistAccessTests(TestCase):
         attempts = [
             self.client.patch(base, data=json.dumps({"title": "Cambiada"}), content_type="application/json"),
             self.post(f"{base}performances/", {"starts_at_local": "2026-12-20T20:00", "capacity": 1, "base_price": "0.01"}),
-            self.client.put(f"{base}performances/{self.performance.id}/sales-stages/", data="{}", content_type="application/json"),
             self.post(f"{base}coupons/", {"code": "NO", "kind": "percent", "value": 1000, "max_ticket_uses": 1}),
             self.post(self.manage_url, {"username": self.unassigned.username}),
         ]

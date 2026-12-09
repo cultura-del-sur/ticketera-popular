@@ -126,8 +126,6 @@ def set_performance_publication(*, actor, venue_id, event_id, performance_id, ac
         performance.hidden_at = now
         performance.publication_at = None
     else:
-        if not performance.sales_stages.exists():
-            raise EventValidationError({"stages": "Configurá al menos una etapa de venta antes de publicar la función."})
         performance.status = "public"
         performance.publication_at = publish_at
         performance.hidden_at = None
@@ -166,7 +164,7 @@ def public_performances(*, event, now=None):
     now = now or timezone.now()
     return list(Performance.objects.filter(
         event=event, status="public", publication_at__lte=now,
-    ).select_related("event__venue").prefetch_related("sales_stages"))
+    ).select_related("event__venue"))
 
 
 def public_performance(*, performance_id, now=None):
@@ -178,7 +176,7 @@ def public_performance(*, performance_id, now=None):
     performance = Performance.objects.filter(
         id=identifier, status="public", publication_at__lte=now,
         event__status="public", event__publication_at__lte=now, event__is_active=True,
-    ).select_related("event__venue").prefetch_related("sales_stages").first()
+    ).select_related("event__venue").first()
     if performance is None:
         raise PublicNotFound
     return performance

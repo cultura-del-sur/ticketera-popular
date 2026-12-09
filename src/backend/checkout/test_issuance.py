@@ -9,7 +9,7 @@ from django.test import TestCase
 from django.utils import timezone
 
 from access.models import Venue
-from catalog.models import Event, Performance, SalesStage
+from catalog.models import Event, Performance
 from coupons.models import Coupon
 from pricing import services as pricing_services
 from payments.models import PaymentDestination
@@ -30,10 +30,6 @@ class InvitationIssuanceTests(TestCase):
         self.performance = Performance.objects.create(
             event=event, starts_at=now + timedelta(days=3), capacity=5,
             base_price="100.00", status="public", publication_at=now - timedelta(days=1),
-        )
-        self.stage = SalesStage.objects.create(
-            performance=self.performance, position=0, opens_at=now - timedelta(days=1),
-            price="100.00", allocation=5,
         )
         self.coupon = Coupon.objects.create(
             event=event, code="FREE100", kind="percent", value=10000, max_ticket_uses=5,

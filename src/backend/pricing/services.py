@@ -4,7 +4,7 @@ from pricing.money import MAX_ARS, ZERO, money_string, quantize_ars, rate_or_mon
 from django.core import signing
 from django.utils import timezone
 
-from catalog import publication, stages
+from catalog import public, publication
 from coupons import services as coupon_services
 from coupons.models import Coupon
 
@@ -58,10 +58,10 @@ def _current(*, performance_id, quantity, coupon_code=None, now=None, expire_hol
             f"Elegí entre 1 y {event.max_tickets_per_order} entradas por pedido.",
             fields={"quantity": f"El máximo por pedido es {event.max_tickets_per_order}."},
         )
-    availability = stages.stage_availability(performance=performance, now=now)
+    availability = public.offer_availability(performance=performance, now=now, expire_holds=False)
     if availability["state"] != "available" or quantity > availability["available_quantity"]:
         message = (
-            f"Quedan {availability['available_quantity']} entradas disponibles para esta etapa."
+            f"Quedan {availability['available_quantity']} entradas disponibles para esta función."
             if availability["state"] == "available"
             else "La venta no está disponible en este momento."
         )
@@ -96,7 +96,6 @@ def _current(*, performance_id, quantity, coupon_code=None, now=None, expire_hol
     return {
         "currency": "ARS",
         "performance_id": str(performance.id),
-        "stage_id": str(availability["active_stage_id"]),
         "quantity": quantity,
         "unit_original_price": money_string(unit_price),
         "original_price": money_string(original),
@@ -140,5 +139,5 @@ def validate_quote(*, performance_id, quote_token, now=None, expire_holds=True):
             raise QuoteError(error.code, error.message, fields=error.fields, status=409) from error
         raise QuoteError("quote_changed", "La oferta cambió. Revisá una nueva cotización.", availability=error.availability, status=409) from error
     if current != previous:
-        raise QuoteError("quote_changed", "El precio o la etapa cambió. Revisá una nueva cotización.", status=409)
+        raise QuoteError("quote_changed", "El precio o la disponibilidad cambió. Revisá una nueva cotización.", status=409)
     return {"valid": True, "quote": {**current, "quote_token": quote_token}}

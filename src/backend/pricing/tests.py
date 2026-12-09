@@ -8,7 +8,7 @@ from django.utils import timezone
 
 from access import services as access_services
 from access.models import Venue
-from catalog.models import Performance, SalesStage
+from catalog.models import Performance
 from catalog.services import save_event
 from coupons.models import Coupon
 
@@ -39,14 +39,6 @@ class QuoteTests(TestCase):
             capacity=10, base_price="1000.00",
             status="public", publication_at=now - timedelta(days=1),
         )
-        self.stage = SalesStage.objects.create(
-            performance=self.performance, position=0,
-            opens_at=now - timedelta(days=1), price="1000.00", allocation=5,
-        )
-        self.next_stage = SalesStage.objects.create(
-            performance=self.performance, position=1,
-            opens_at=now + timedelta(days=1), price="1500.00", allocation=5,
-        )
         self.quote_url = f"/api/v1/public/performances/{self.performance.id}/quote/"
         self.validate_url = f"{self.quote_url}validate/"
 
@@ -70,7 +62,7 @@ class QuoteTests(TestCase):
         self.assertTrue(valid.json()["valid"])
 
     def test_quote_serializes_a_10000_peso_ticket(self):
-        SalesStage.objects.filter(pk=self.stage.pk).update(price=Decimal("10000.00"))
+        Performance.objects.filter(pk=self.performance.pk).update(base_price=Decimal("10000.00"))
         response = self.post(self.quote_url, {"quantity": 1})
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json()["unit_original_price"], "10000.00")
@@ -78,8 +70,8 @@ class QuoteTests(TestCase):
     def test_fixed_charge_is_not_discounted_by_a_partial_coupon(self):
         self.event.service_charge = Decimal("0.51")
         self.event.save(update_fields=["service_charge"])
-        self.stage.price = Decimal("1.01")
-        self.stage.save(update_fields=["price"])
+        self.performance.base_price = Decimal("1.01")
+        self.performance.save(update_fields=["base_price"])
         Coupon.objects.create(
             event=self.event, code="MITAD", kind="percent", value=5000, max_ticket_uses=3,
         )
@@ -95,16 +87,16 @@ class QuoteTests(TestCase):
             self.assertEqual(response.status_code, 400)
             self.assertEqual(response.json()["code"], "invalid_quantity")
             self.assertIn("quantity", response.json()["fields"])
-        self.stage.claimed_quantity = 4
-        self.stage.save(update_fields=["claimed_quantity"])
+        self.performance.capacity = 1
+        self.performance.save(update_fields=["capacity"])
         unavailable = self.post(self.quote_url, {"quantity": 2})
         self.assertEqual(unavailable.status_code, 409)
         self.assertEqual(unavailable.json()["availability"]["available_quantity"], 1)
 
-    def test_old_quote_rejected_when_stage_or_fee_changes(self):
+    def test_old_quote_rejected_when_price_or_fee_changes(self):
         old = self.post(self.quote_url, {"quantity": 2}).json()
-        self.next_stage.opens_at = timezone.now() - timedelta(minutes=1)
-        self.next_stage.save(update_fields=["opens_at"])
+        self.performance.base_price = Decimal("1500.00")
+        self.performance.save(update_fields=["base_price"])
         stale = self.post(self.validate_url, {"quote_token": old["quote_token"]})
         self.assertEqual(stale.status_code, 409)
         self.assertEqual(stale.json()["code"], "quote_changed")
@@ -145,8 +137,8 @@ class QuoteTests(TestCase):
 
     def test_old_quote_rejected_when_capacity_or_publication_changes(self):
         old = self.post(self.quote_url, {"quantity": 2}).json()
-        self.stage.claimed_quantity = 4
-        self.stage.save(update_fields=["claimed_quantity"])
+        self.performance.capacity = 1
+        self.performance.save(update_fields=["capacity"])
         stale = self.post(self.validate_url, {"quote_token": old["quote_token"]})
         self.assertEqual(stale.status_code, 409)
         self.assertEqual(stale.json()["availability"]["available_quantity"], 1)
@@ -155,6 +147,19 @@ class QuoteTests(TestCase):
         hidden = self.post(self.validate_url, {"quote_token": old["quote_token"]})
         self.assertEqual(hidden.status_code, 409)
         self.assertEqual(self.post(self.quote_url, {"quantity": 1}).status_code, 404)
+
+    def test_rescheduled_future_opening_invalidates_quote_until_it_opens(self):
+        old = self.post(self.quote_url, {"quantity": 1}).json()
+        opens_at = timezone.now() + timedelta(days=1)
+        Performance.objects.filter(pk=self.performance.pk).update(sales_open_at=opens_at)
+        stale = self.post(self.validate_url, {"quote_token": old["quote_token"]})
+        self.assertEqual(stale.status_code, 409)
+        self.assertEqual(stale.json()["availability"], {
+            "state": "not_yet_open", "available_quantity": 0, "next_opens_at": opens_at.isoformat(),
+        })
+        self.assertEqual(services.quote(
+            performance_id=self.performance.id, quantity=1, now=opens_at,
+        )["unit_original_price"], "1000.00")
 
     def test_closed_performance_and_tampered_token_are_rejected(self):
         old = self.post(self.quote_url, {"quantity": 1}).json()

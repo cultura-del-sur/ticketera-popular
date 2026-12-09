@@ -11,7 +11,7 @@ from django.utils import timezone
 
 from access import services as access_services
 from access.models import Venue
-from catalog.models import Event, Performance, SalesStage
+from catalog.models import Event, Performance
 from checkout.models import Order, Ticket
 from payments.models import PaymentAttempt, PaymentDestination, PaymentException, ProviderAdjustment
 
@@ -34,10 +34,6 @@ class ArtistSalesReportTests(TestCase):
                                                 capacity=20, base_price="1.01")
         self.second = Performance.objects.create(event=self.event, starts_at=timezone.now() + timedelta(days=2),
                                                  capacity=20, base_price="1.00")
-        self.first_stage = SalesStage.objects.create(performance=self.first, position=0, opens_at=timezone.now(),
-                                                     price="1.01", allocation=20)
-        self.second_stage = SalesStage.objects.create(performance=self.second, position=0, opens_at=timezone.now(),
-                                                      price="1.00", allocation=20)
         ArtistAssignment.objects.create(event=self.event, user=self.artist, granted_at=timezone.now(), granted_by=self.manager)
         self.destination = PaymentDestination.objects.create(venue=self.venue, environment="test",
                                                              expected_seller_id="seller", credential_ref="TEST_TOKEN")
@@ -53,11 +49,11 @@ class ArtistSalesReportTests(TestCase):
             session.pop("active_venue_id", None)
         session.save()
 
-    def issue(self, performance, stage, *, quantity, original, discount, fee, paid, payment_required,
+    def issue(self, performance, *, quantity, original, discount, fee, paid, payment_required,
               buyer="Comprador", email="comprador@example.com"):
         now = timezone.now()
         order = Order.objects.create(
-            performance=performance, stage=stage, stage_id_snapshot=stage.id,
+            performance=performance,
             idempotency_key=uuid.uuid4(), request_fingerprint="x" * 64,
             buyer_name=buyer, buyer_email=email, status=Order.Status.ISSUED,
             quantity=quantity, unit_original_price=(original // (quantity * CENT)) * CENT,
@@ -78,9 +74,9 @@ class ArtistSalesReportTests(TestCase):
         return order
 
     def test_same_ticket_facts_for_artist_and_admin_with_exact_cent_totals(self):
-        self.issue(self.first, self.first_stage, quantity=3, original=Decimal("3.03"), discount=Decimal("1.00"), fee=Decimal("0.30"),
+        self.issue(self.first, quantity=3, original=Decimal("3.03"), discount=Decimal("1.00"), fee=Decimal("0.30"),
                    paid=Decimal("2.33"), payment_required=True)
-        self.issue(self.second, self.second_stage, quantity=2, original=Decimal("2.00"), discount=Decimal("2.00"), fee=Decimal("0.00"),
+        self.issue(self.second, quantity=2, original=Decimal("2.00"), discount=Decimal("2.00"), fee=Decimal("0.00"),
                    paid=Decimal("0.00"), payment_required=False)
         self.login(self.artist)
         artist = self.client.get(self.artist_url).json()
@@ -100,9 +96,9 @@ class ArtistSalesReportTests(TestCase):
         self.assertNotIn("access_token", str(artist))
 
     def test_filters_preserve_unfiltered_event_and_performance_totals(self):
-        self.issue(self.first, self.first_stage, quantity=1, original=Decimal("1.01"), discount=Decimal("0.00"), fee=Decimal("0.10"),
+        self.issue(self.first, quantity=1, original=Decimal("1.01"), discount=Decimal("0.00"), fee=Decimal("0.10"),
                    paid=Decimal("1.11"), payment_required=True)
-        self.issue(self.second, self.second_stage, quantity=1, original=Decimal("1.00"), discount=Decimal("1.00"), fee=Decimal("0.00"),
+        self.issue(self.second, quantity=1, original=Decimal("1.00"), discount=Decimal("1.00"), fee=Decimal("0.00"),
                    paid=Decimal("0.00"), payment_required=False)
         self.login(self.artist)
         report = self.client.get(self.artist_url, {"performance_id": str(self.first.id), "channel": "online"}).json()
@@ -133,10 +129,10 @@ class ArtistSalesReportTests(TestCase):
         self.assertEqual(self.client.get(self.admin_url).status_code, 403)
 
     def test_later_pricing_edit_and_payment_observation_do_not_rewrite_sale(self):
-        order = self.issue(self.first, self.first_stage, quantity=1, original=Decimal("1.01"), discount=Decimal("0.01"), fee=Decimal("0.10"),
+        order = self.issue(self.first, quantity=1, original=Decimal("1.01"), discount=Decimal("0.01"), fee=Decimal("0.10"),
                            paid=Decimal("1.10"), payment_required=True)
-        self.first_stage.price = Decimal("9.00")
-        self.first_stage.save(update_fields=["price"])
+        self.first.base_price = Decimal("9.00")
+        self.first.save(update_fields=["base_price"])
         self.first.base_price = Decimal("9.00")
         self.first.save(update_fields=["base_price"])
         attempt = order.payment_attempt
@@ -154,7 +150,7 @@ class ArtistSalesReportTests(TestCase):
         self.assertEqual(sum(Decimal(row["amount"]) for row in report["payment_adjustments"]), Decimal("1.14"))
 
     def test_stale_unresolved_payment_is_explicit_and_inconsistent_issuance_retries(self):
-        order = self.issue(self.first, self.first_stage, quantity=2, original=Decimal("2.02"), discount=Decimal("0.00"), fee=Decimal("0.20"),
+        order = self.issue(self.first, quantity=2, original=Decimal("2.02"), discount=Decimal("0.00"), fee=Decimal("0.20"),
                            paid=Decimal("2.22"), payment_required=True)
         attempt = order.payment_attempt
         attempt.outcome = PaymentAttempt.Outcome.PENDING
@@ -170,7 +166,7 @@ class ArtistSalesReportTests(TestCase):
     def test_pending_payment_without_ticket_marks_empty_report_stale(self):
         now = timezone.now()
         order = Order.objects.create(
-            performance=self.first, stage=self.first_stage, stage_id_snapshot=self.first_stage.id,
+            performance=self.first,
             idempotency_key=uuid.uuid4(), request_fingerprint="x" * 64,
             buyer_name="Pendiente", buyer_email="pendiente@example.com", quantity=1,
             unit_original_price="1.01", original_price="1.01",
@@ -191,7 +187,7 @@ class ArtistSalesReportTests(TestCase):
     def test_paid_unfulfilled_is_separate_from_sold_ticket_totals(self):
         now = timezone.now()
         order = Order.objects.create(
-            performance=self.first, stage=self.first_stage, stage_id_snapshot=self.first_stage.id,
+            performance=self.first,
             idempotency_key=uuid.uuid4(), request_fingerprint="x" * 64,
             buyer_name="Sin entrada", buyer_email="sin@example.com", quantity=1,
             unit_original_price="1.01", original_price="1.01", discount="0.00",

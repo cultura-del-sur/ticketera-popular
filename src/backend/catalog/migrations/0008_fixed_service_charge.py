@@ -13,7 +13,7 @@ def carry_forward_fixed_charges(apps, schema_editor):
 
 
 class Migration(migrations.Migration):
-    dependencies = [("catalog", "0006_decimal_ars")]
+    dependencies = [("catalog", "0007_sales_opening")]
 
     operations = [
         migrations.RemoveConstraint(model_name="event", name="event_amounts_nonnegative"),

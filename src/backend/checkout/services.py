@@ -13,7 +13,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from pricing.money import money_string, rate_or_money
-from catalog.models import Event, Performance, SalesStage
+from catalog.models import Performance
 from coupons.models import Coupon
 from pricing import services as pricing_services
 
@@ -94,7 +94,6 @@ def order_data(order):
         "quantity": order.quantity,
         "price": {
             "currency": order.currency,
-            "stage_id": str(order.stage_id_snapshot),
             "unit_original_price": money_string(order.unit_original_price),
             "original_price": money_string(order.original_price),
             "discount": money_string(order.discount),
@@ -124,11 +123,6 @@ def expire_holds_for_performance(*, performance_id, now=None):
         performance=performance, status=Order.Status.HELD, expires_at__lte=now,
     ).order_by("id"))
     for order in expired:
-        stage = SalesStage.objects.select_for_update().get(pk=order.stage_id)
-        if stage.claimed_quantity < order.quantity:
-            raise RuntimeError("La reserva de etapa tiene un contador inconsistente.")
-        stage.claimed_quantity -= order.quantity
-        stage.save(update_fields=["claimed_quantity"])
         if order.coupon_id:
             coupon = Coupon.objects.select_for_update().get(pk=order.coupon_id)
             if coupon.reserved_uses < order.quantity:
@@ -156,12 +150,10 @@ def reserve_order(*, performance_id, data):
     # Expiry is its own committed transition even if this new attempt fails.
     expire_holds_for_performance(performance_id=identifier)
     with transaction.atomic():
-        # Event before performance matches event/performance editor lock order.
-        reference = Performance.objects.filter(pk=identifier).values("event_id").first()
-        if reference is None:
+        performance = Performance.objects.select_for_update().filter(pk=identifier).first()
+        if performance is None:
             raise OrderError("not_found", "La oferta no está disponible.", status=404)
-        event = Event.objects.select_for_update().get(pk=reference["event_id"])
-        performance = Performance.objects.select_for_update().get(pk=identifier)
+        event = performance.event
         existing = Order.objects.filter(performance=performance, idempotency_key=key).first()
         if existing is not None:
             if existing.request_fingerprint != fingerprint:
@@ -177,8 +169,6 @@ def reserve_order(*, performance_id, data):
                 "invalid_quantity", f"El máximo por pedido es {event.max_tickets_per_order} entradas.",
                 fields={"quantity": f"Elegí entre 1 y {event.max_tickets_per_order}."},
             )
-        # Lock all stages in stable order; stage scheduling also locks performance.
-        list(SalesStage.objects.select_for_update().filter(performance=performance).order_by("id"))
         coupon = None
         coupon_id = previous.get("coupon_id")
         if coupon_id:
@@ -202,16 +192,12 @@ def reserve_order(*, performance_id, data):
                     "payment_not_ready", "El cobro para este espacio todavía no está habilitado.",
                     status=409,
                 )
-        stage = SalesStage.objects.get(pk=validated["stage_id"], performance=performance)
-        # The signed quote has been recalculated under the performance/stage lock.
-        stage.claimed_quantity += quantity
-        stage.save(update_fields=["claimed_quantity"])
         if coupon is not None:
             coupon.reserved_uses += quantity
             coupon.save(update_fields=["reserved_uses", "updated_at"])
         now = timezone.now()
         return Order.objects.create(
-            performance=performance, stage=stage, stage_id_snapshot=stage.id,
+            performance=performance,
             coupon=coupon, idempotency_key=key, request_fingerprint=fingerprint,
             buyer_name=buyer_name, buyer_email=buyer_email,
             quantity=quantity, currency=validated["currency"],
