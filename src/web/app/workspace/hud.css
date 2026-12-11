@@ -1,0 +1,573 @@
+/*
+ * HUD theme for the management workspace.
+ *
+ * A theme layer over the existing workspace styles: it redefines the color tokens for every
+ * page under #workspace-hud and restyles the shared class families (headings, panels, buttons,
+ * labels, tabs, tables). Selectors start with the #workspace-hud id so they win over the
+ * page stylesheets without editing them. Buyer pages never render #workspace-hud, so they keep
+ * their own look. Contract: DESIGN.md, «Colors» and «Typography».
+ */
+
+/* ── Tokens ─────────────────────────────────────────────────────────────── */
+
+body:has(#workspace-hud) {
+  color-scheme: dark;
+  --background: #141416;
+  --foreground: #ededed;
+  --surface: #141416;
+  --hud-surface: #24242a;
+  --surface-raised: var(--hud-surface);
+  --card: var(--hud-surface);
+  --card-foreground: #ededed;
+  --primary: #ededed;
+  --primary-foreground: #000000;
+  --secondary: #26262b;
+  --secondary-foreground: #ededed;
+  --muted: #26262b;
+  --muted-foreground: #a8a8ae;
+  --text-soft: #a8a8ae;
+  --border: #4a4a52;
+  --input: #96969c;
+  --accent: #ff5544;
+  --accent-foreground: #000000;
+  --accent-ink: #ff5544;
+  --destructive: #ff5544;
+  --destructive-foreground: #000000;
+  --ring: #ff5544;
+
+  --hud-line: #4a4a52;
+  --hud-corner: #ededed;
+  --hud-grid: rgb(255 255 255 / .035);
+  --hud-zebra: rgb(255 255 255 / .03);
+  --hud-grain-opacity: .05;
+  --hud-wash-opacity: 1;
+  --hud-tick: 12px;
+  --hud-sans: var(--font-hud-sans), "Arial Narrow", Arial, sans-serif;
+  --hud-mono: var(--font-hud-mono), ui-monospace, Menlo, monospace;
+  --hud-condensed: 62%;
+
+  background: var(--background);
+  color: var(--foreground);
+  font-family: var(--hud-sans);
+}
+
+html[data-theme="light"] body:has(#workspace-hud),
+body:has(#workspace-hud .paper-list) {
+  color-scheme: light;
+  --background: #f2f2f4;
+  --foreground: #000000;
+  --surface: #f2f2f4;
+  --hud-surface: #ffffff;
+  --surface-raised: var(--hud-surface);
+  --card: var(--hud-surface);
+  --card-foreground: #000000;
+  --primary: #000000;
+  --primary-foreground: #ffffff;
+  --secondary: #e8e8e8;
+  --secondary-foreground: #000000;
+  --muted: #e8e8e8;
+  --muted-foreground: #555555;
+  --text-soft: #555555;
+  --border: #cfcfcf;
+  --input: #6b6b6b;
+  --accent: #c8102e;
+  --accent-foreground: #ffffff;
+  --accent-ink: #c8102e;
+  --destructive: #c8102e;
+  --destructive-foreground: #ffffff;
+  --ring: #c8102e;
+  --hud-line: #cfcfcf;
+  --hud-corner: #000000;
+  --hud-grid: rgb(0 0 0 / .045);
+  --hud-zebra: rgb(0 0 0 / .035);
+  --hud-grain-opacity: .05;
+  --hud-wash-opacity: .45;
+}
+
+html:has(#workspace-hud) { background: #141416; }
+html[data-theme="light"]:has(#workspace-hud) { background: #f2f2f4; }
+
+/* ── Surface: grid and grain ────────────────────────────────────────────── */
+
+#workspace-hud {
+  position: relative;
+  isolation: isolate;
+  background-color: var(--background);
+  background-image:
+    linear-gradient(to right, var(--hud-grid) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--hud-grid) 1px, transparent 1px);
+  background-size: 48px 48px;
+  font-family: var(--hud-sans);
+}
+
+/* Static grain, painted behind the content so it never sits on top of text. */
+#workspace-hud::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  opacity: var(--hud-grain-opacity);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 1.4 -.2'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+html[data-theme="light"] #workspace-hud::before { filter: invert(1); }
+
+/*
+ * Wash lights: four soft blobs that evoke theatre wash fixtures, behind everything.
+ * Each blob is a radial gradient that already fades to transparent, so no filter: blur() is needed.
+ * Only transform and opacity animate (compositor-only). Blobs of different colors drift and
+ * cross-fade over 34 a 54 s, so the room's tint changes slowly; there is no flashing.
+ * Panels and fields keep opaque surfaces, so the light never sits under form text.
+ * Peak tint per blob stays at or below 13.5 %; with two blobs overlapping, red text still reaches 4.5:1 (DESIGN.md).
+ */
+#workspace-hud .hud-wash {
+  position: fixed;
+  inset: 0;
+  z-index: -2;
+  overflow: hidden;
+  pointer-events: none;
+  opacity: var(--hud-wash-opacity);
+}
+#workspace-hud .hud-wash span {
+  position: absolute;
+  width: 78vmax;
+  height: 78vmax;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, var(--hud-wash-color) 0%, transparent 100%);
+  opacity: .5;
+  will-change: transform, opacity;
+  animation: hud-wash-drift var(--hud-wash-duration) ease-in-out var(--hud-wash-delay) infinite alternate;
+}
+#workspace-hud .hud-wash span:nth-child(1) { --hud-wash-color: rgb(255 168 64 / .1); --hud-wash-duration: 40s; --hud-wash-delay: -8s; top: -38vmax; left: -22vmax; }
+#workspace-hud .hud-wash span:nth-child(2) { --hud-wash-color: rgb(214 52 160 / .08); --hud-wash-duration: 54s; --hud-wash-delay: -26s; top: -30vmax; right: -34vmax; }
+#workspace-hud .hud-wash span:nth-child(3) { --hud-wash-color: rgb(46 72 210 / .15); --hud-wash-duration: 48s; --hud-wash-delay: -16s; bottom: -44vmax; left: 8vmax; }
+#workspace-hud .hud-wash span:nth-child(4) { --hud-wash-color: rgb(255 85 68 / .07); --hud-wash-duration: 34s; --hud-wash-delay: -3s; bottom: -40vmax; right: -30vmax; }
+
+#workspace-hud .hud-wash[data-wash="paused"] span { animation-play-state: paused; }
+
+@keyframes hud-wash-drift {
+  0%   { transform: translate3d(0, 0, 0) scale(1); opacity: .25; }
+  50%  { transform: translate3d(9vmax, 6vmax, 0) scale(1.12); opacity: .9; }
+  100% { transform: translate3d(-6vmax, 11vmax, 0) scale(.94); opacity: .45; }
+}
+
+/* Replace the per-page serif and system stacks; specific rules below pick display or mono. */
+#workspace-hud :where(*:not(svg, svg *)) { font-family: inherit; }
+
+#workspace-hud ::selection { background: var(--accent); color: var(--accent-foreground); }
+
+/* ── App chrome (root layout) on workspace pages ────────────────────────── */
+
+/* Above the workspace stacking context, so the fixed wash lights never paint over the header. */
+body:has(#workspace-hud) .app-chrome { position: relative; z-index: 1; border-bottom: 1px solid var(--hud-line); background: var(--background); }
+body:has(#workspace-hud) .app-brand { gap: 12px; font-family: var(--hud-mono); font-size: 10px; font-weight: 500; letter-spacing: .16em; line-height: 1.15; }
+body:has(#workspace-hud) .app-brand strong { font-family: var(--hud-sans); font-stretch: var(--hud-condensed); font-size: 22px; font-weight: 800; letter-spacing: 0; line-height: .9; }
+body:has(#workspace-hud) .app-brand-mark { width: 38px; height: 38px; border-radius: 0; background: var(--accent); color: var(--accent-foreground); font-family: var(--hud-sans); font-stretch: var(--hud-condensed); font-size: 28px; font-weight: 800; transform: none; }
+body:has(#workspace-hud) .app-brand-mark span { right: 3px; top: 1px; font-size: 10px; }
+body:has(#workspace-hud) .app-chrome-tagline { font-family: var(--hud-mono); font-size: 10px; font-weight: 500; letter-spacing: .16em; }
+body:has(#workspace-hud) :is(.app-chrome-link, .app-theme-toggle, .hud-wash-toggle) {
+  display: inline-grid;
+  place-items: center;
+  min-height: 44px;
+  border: 1px solid var(--hud-line);
+  border-radius: 0;
+  background:
+    linear-gradient(var(--hud-corner) 0 0) left top / 7px 1px no-repeat border-box,
+    linear-gradient(var(--hud-corner) 0 0) left top / 1px 7px no-repeat border-box,
+    linear-gradient(var(--hud-corner) 0 0) right bottom / 7px 1px no-repeat border-box,
+    linear-gradient(var(--hud-corner) 0 0) right bottom / 1px 7px no-repeat border-box;
+  color: var(--foreground);
+}
+body:has(#workspace-hud) .app-chrome-link { padding: 0 16px; font-family: var(--hud-mono); font-size: 11px; font-weight: 600; letter-spacing: .1em; text-decoration: none; text-transform: uppercase; }
+body:has(#workspace-hud) :is(.app-theme-toggle, .hud-wash-toggle) { flex-basis: 44px; width: 44px; height: 44px; }
+body:has(#workspace-hud) :is(.app-chrome-link, .app-theme-toggle, .hud-wash-toggle):hover { border-color: var(--foreground); background-color: transparent; transform: none; }
+body:has(#workspace-hud) :is(.app-chrome-link, .app-theme-toggle, .hud-wash-toggle):focus-visible { outline: 2px solid var(--ring); outline-offset: 3px; }
+
+/* Wash-lights pause (WCAG 2.2.2): two bars; pressed = paused, shown as a filled block. */
+body:has(#workspace-hud) .hud-wash-toggle-slot { display: contents; }
+body:has(#workspace-hud) .hud-wash-toggle { flex: 0 0 44px; cursor: pointer; }
+body:has(#workspace-hud) .hud-wash-toggle > span { width: 10px; height: 12px; border-inline: 3px solid currentColor; }
+body:has(#workspace-hud) .hud-wash-toggle[aria-pressed="true"],
+body:has(#workspace-hud) .hud-wash-toggle[aria-pressed="true"]:hover { border-color: var(--foreground); background-color: var(--foreground); color: var(--background); }
+
+@media (max-width: 420px) {
+  body:has(#workspace-hud) .app-chrome-inner { gap: 8px; }
+  body:has(#workspace-hud) .app-chrome-link { padding: 0 10px; letter-spacing: .06em; }
+}
+
+/* ── Typography ─────────────────────────────────────────────────────────── */
+
+/* Display: heavy condensed grotesque, uppercase. Never used for body text. */
+#workspace-hud :is(h1, h2, h3),
+#workspace-hud :is(.sales-summary > div strong, .performance-action-grid strong, .event-calendar-card-time) {
+  font-family: var(--hud-sans);
+  font-stretch: var(--hud-condensed);
+  font-weight: 800;
+  font-style: normal;
+  letter-spacing: 0;
+  word-spacing: .08em;
+  text-transform: uppercase;
+}
+#workspace-hud h1 { line-height: .9; overflow-wrap: anywhere; }
+#workspace-hud :is(h2, h3) { line-height: .98; }
+#workspace-hud h1 em { color: inherit; font-style: normal; font-weight: inherit; }
+#workspace-hud .workspace-title-accent,
+#workspace-hud :is(.mgmt-header, .sales-report-heading) h1 span { color: var(--accent-ink); }
+
+/* Body copy stays in the regular width, sentence case. */
+#workspace-hud :is(p, li, label, small, dd, td, summary, input, select, textarea) { font-stretch: 100%; }
+
+/* Labels and data: small uppercase monospace. */
+#workspace-hud :is(
+  .workspace-eyebrow, .mgmt-eyebrow, .sales-eyebrow, .performance-eyebrow, .publication-eyebrow,
+  .event-calendar-card-eyebrow, .workspace-action-card > span, .performance-action-grid span,
+  .workspace-section-head span, .workspace-event-status, .event-calendar-heading > span,
+  .event-calendar-weekday, .event-calendar-month h3, .sales-section-heading > span,
+  .workspace-editor-section-title > span, .mgmt-section-title span,
+  .sales-table th, .sales-summary dt, .sales-breakdown-grid dt, .mgmt-facts dt, .publication-action-title
+) {
+  font-family: var(--hud-mono);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: .12em;
+  line-height: 1.4;
+  text-transform: uppercase;
+}
+#workspace-hud :is(.workspace-eyebrow, .mgmt-eyebrow, .sales-eyebrow, .performance-eyebrow, .publication-eyebrow, .event-calendar-card-eyebrow, .workspace-action-card > span, .performance-action-grid span) {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--text-soft);
+}
+#workspace-hud :is(.workspace-eyebrow, .mgmt-eyebrow, .sales-eyebrow, .performance-eyebrow, .publication-eyebrow, .event-calendar-card-eyebrow)::before {
+  content: "";
+  flex: 0 0 18px;
+  height: 1px;
+  background: var(--foreground);
+}
+
+/* Figures: tabular monospace so amounts and counts line up. */
+#workspace-hud :is(.sales-number, .sales-summary dd, .sales-breakdown-grid dd, .mgmt-facts dd, .mgmt-code, .event-calendar-day, .sales-table td strong, .sales-table td small, .sales-breakdown-grid strong) {
+  font-family: var(--hud-mono);
+  font-variant-numeric: tabular-nums;
+}
+#workspace-hud .sales-summary dd { font-size: clamp(17px, 2vw, 22px); font-weight: 600; letter-spacing: -.02em; }
+#workspace-hud .sales-breakdown-grid strong { font-size: 15px; font-weight: 600; }
+
+/* ── Numbered markers: black on a white block ───────────────────────────── */
+
+#workspace-hud :is(.workspace-event-index, .workspace-editor-panel-heading > span, .performance-panel-number, .mgmt-form-heading > span) {
+  align-self: start;
+  justify-self: start;
+  padding: 4px 6px 3px;
+  background: var(--foreground);
+  color: var(--background);
+  font-family: var(--hud-mono);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: .04em;
+  line-height: 1;
+}
+#workspace-hud .workspace-editor-aside li::before { color: var(--foreground); font-family: var(--hud-mono); font-weight: 600; }
+#workspace-hud .performance-aside li::marker { color: var(--foreground); font-family: var(--hud-mono); }
+
+/* ── Panels: thin line, bracket corners ─────────────────────────────────── */
+
+#workspace-hud :is(
+  [data-slot="card"], .workspace-venue-card, .workspace-editor-panel, .workspace-editor-aside, .event-calendar,
+  .mgmt-panel, .mgmt-aside, .workspace-ops-panel, .performance-panel, .performance-aside, .performance-door,
+  .performance-list-item, .performance-action-grid a, .sales-filters, .sales-summary, .sales-breakdown,
+  .sales-table-scroll, .workspace-editor-active, .event-calendar-function-card, .stage-form fieldset,
+  .workspace-ops-page > .rounded-sm.border, .workspace-ops-page > section > ul > li > .rounded-sm.border
+) {
+  border: 1px solid var(--hud-line);
+  border-radius: 0;
+  box-shadow: none;
+  background:
+    linear-gradient(var(--hud-corner) 0 0) left top / var(--hud-tick) 2px no-repeat border-box,
+    linear-gradient(var(--hud-corner) 0 0) left top / 2px var(--hud-tick) no-repeat border-box,
+    linear-gradient(var(--hud-corner) 0 0) right top / var(--hud-tick) 2px no-repeat border-box,
+    linear-gradient(var(--hud-corner) 0 0) right top / 2px var(--hud-tick) no-repeat border-box,
+    linear-gradient(var(--hud-corner) 0 0) left bottom / var(--hud-tick) 2px no-repeat border-box,
+    linear-gradient(var(--hud-corner) 0 0) left bottom / 2px var(--hud-tick) no-repeat border-box,
+    linear-gradient(var(--hud-corner) 0 0) right bottom / var(--hud-tick) 2px no-repeat border-box,
+    linear-gradient(var(--hud-corner) 0 0) right bottom / 2px var(--hud-tick) no-repeat border-box,
+    var(--surface-raised);
+}
+#workspace-hud :is(.event-calendar-function-card, .stage-form fieldset, .workspace-editor-active) { --hud-tick: 8px; }
+/* Nested inside a panel: an inset well in the page tone. Standalone: the component surface. */
+#workspace-hud :is(.event-calendar-function-card, .stage-form fieldset) { background-color: var(--background); }
+#workspace-hud .workspace-editor-active { background-color: var(--hud-surface); }
+#workspace-hud .event-calendar-function-card { border-left-color: var(--hud-line); }
+#workspace-hud .workspace-venue-card::before { content: "✳"; top: 18px; right: 20px; color: var(--accent-ink); font-size: 18px; }
+#workspace-hud .workspace-publication-aside > section { background: transparent; }
+#workspace-hud :is(.performance-action-grid a, .performance-list-item):hover { border-color: var(--foreground); }
+
+/* Separators inside panels and pages are hairlines. */
+#workspace-hud :is(
+  main > header, .workspace-editor-header, .mgmt-header, .workspace-ops-header, .performance-hero, .sales-report-heading,
+  .workspace-editor-panel-heading, .mgmt-panel-heading, .mgmt-form-heading, .performance-panel-heading, .event-calendar-heading,
+  .workspace-editor-submit, .mgmt-form-submit, .performance-form-footer, .workspace-role-nav
+) { border-color: var(--hud-line); }
+
+/* Left rules that used the accent become neutral; the accent stays scarce. */
+#workspace-hud :is(.workspace-presale-guidance, .performance-context) { border-left: 2px solid var(--foreground); }
+#workspace-hud .workspace-door-desk .workspace-ops-panel > ul > li { border-left: 2px solid var(--foreground); }
+
+/* ── Status labels: text in a square tag ───────────────────────────────── */
+
+#workspace-hud :is(.workspace-editor-state, .mgmt-status, .performance-state, .publication-status-badge, .event-calendar-card-status span, .mgmt-notice-heading span) {
+  display: inline-flex;
+  align-items: center;
+  min-height: 28px;
+  border: 1px solid var(--foreground);
+  border-radius: 0;
+  padding: 4px 9px;
+  color: var(--foreground);
+  font-family: var(--hud-mono);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: .1em;
+  line-height: 1.2;
+  text-transform: uppercase;
+}
+#workspace-hud :is(.event-calendar-card-status span, .mgmt-notice-heading span) { min-height: 24px; border-color: var(--hud-line); font-size: 10px; }
+#workspace-hud .publication-status-badge[data-state="public"],
+#workspace-hud .mgmt-status[data-ready="true"] { border-color: var(--foreground); background: var(--foreground); color: var(--background); }
+#workspace-hud .publication-status-badge[data-state="scheduled"] { border-style: dashed; }
+#workspace-hud .workspace-event-status { color: var(--text-soft); }
+
+/* ── Buttons: square, monospace, bracketed ──────────────────────────────── */
+
+#workspace-hud :is(
+  [data-slot="button"], .workspace-venue-card a, .workspace-venue-card button, .workspace-create-link, .mgmt-primary-link,
+  .workspace-preview-link, .workspace-sales-export, .event-calendar-card-link, .sales-filters button, .workspace-ops-search button,
+  .performance-primary-link, .performance-form-footer button, .door-assignment-form button, .workspace-role-nav a
+) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 44px;
+  border-radius: 0;
+  padding: 10px 18px;
+  box-shadow: none;
+  font-family: var(--hud-mono);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: .08em;
+  line-height: 1.2;
+  text-decoration: none;
+  text-transform: uppercase;
+  transition: background-color .15s ease, color .15s ease, border-color .15s ease;
+}
+
+/* Solid white block: the main action of a screen. */
+#workspace-hud :is(
+  [data-slot="button"][data-variant="default"], .workspace-venue-card a, .workspace-venue-card button, .workspace-create-link,
+  .mgmt-primary-link, .workspace-preview-link, .workspace-sales-export, .event-calendar-card-link, .sales-filters button,
+  .door-assignment-form button
+) {
+  border: 1px solid var(--foreground);
+  background: var(--foreground);
+  color: var(--background);
+}
+
+/* Bracketed outline: secondary actions and navigation. */
+#workspace-hud :is(
+  [data-slot="button"]:is([data-variant="outline"], [data-variant="secondary"], [data-variant="ghost"]),
+  .workspace-role-nav a, .mgmt-assignment-list button
+) {
+  border: 1px solid var(--hud-line);
+  background:
+    linear-gradient(var(--hud-corner) 0 0) left top / 7px 1px no-repeat border-box,
+    linear-gradient(var(--hud-corner) 0 0) left top / 1px 7px no-repeat border-box,
+    linear-gradient(var(--hud-corner) 0 0) right bottom / 7px 1px no-repeat border-box,
+    linear-gradient(var(--hud-corner) 0 0) right bottom / 1px 7px no-repeat border-box,
+    transparent !important;
+  color: var(--foreground) !important;
+}
+
+/* Red: the one commit action per form (save, publish, apply). */
+#workspace-hud :is(
+  .workspace-editor-submit button, .mgmt-form-submit button, .publication-primary, .workspace-ops-search button,
+  .performance-form-footer button, .performance-primary-link, .stage-actions button:last-child, .mgmt-artists-layout form button
+) {
+  border: 1px solid var(--accent);
+  background: var(--accent);
+  color: var(--accent-foreground);
+}
+
+/* Hover inverts to a bracketed outline; the brackets frame the label. */
+#workspace-hud :is(
+  [data-slot="button"][data-variant="default"], .workspace-venue-card a, .workspace-venue-card button, .workspace-create-link,
+  .mgmt-primary-link, .workspace-preview-link, .workspace-sales-export, .event-calendar-card-link, .sales-filters button,
+  .door-assignment-form button, .workspace-editor-submit button, .mgmt-form-submit button, .publication-primary,
+  .workspace-ops-search button, .performance-form-footer button, .performance-primary-link, .stage-actions button:last-child,
+  .mgmt-artists-layout form button
+):hover {
+  background:
+    linear-gradient(currentColor 0 0) left top / 7px 2px no-repeat border-box,
+    linear-gradient(currentColor 0 0) left top / 2px 7px no-repeat border-box,
+    linear-gradient(currentColor 0 0) right bottom / 7px 2px no-repeat border-box,
+    linear-gradient(currentColor 0 0) right bottom / 2px 7px no-repeat border-box,
+    var(--background);
+  color: var(--foreground);
+  filter: none;
+}
+#workspace-hud :is(.workspace-editor-submit button, .mgmt-form-submit button, .publication-primary, .workspace-ops-search button, .performance-form-footer button, .performance-primary-link, .stage-actions button:last-child, .mgmt-artists-layout form button):hover { color: var(--accent-ink); }
+#workspace-hud :is([data-slot="button"]:is([data-variant="outline"], [data-variant="secondary"], [data-variant="ghost"]), .workspace-role-nav a, .mgmt-assignment-list button):hover { border-color: var(--foreground); }
+#workspace-hud [data-slot="button"][data-variant="destructive"] { border: 1px solid var(--destructive); background: transparent; color: var(--destructive); }
+#workspace-hud [data-slot="button"][data-variant="link"] { min-height: 44px; padding-inline: 0; background: none; color: var(--foreground); text-decoration: underline; text-decoration-color: var(--hud-line); text-underline-offset: 5px; }
+#workspace-hud [data-slot="button"]:disabled { opacity: .45; }
+#workspace-hud .workspace-role-nav a { min-height: 44px; }
+
+/* ── Text links: monospace commands with a hairline ─────────────────────── */
+
+#workspace-hud :is(
+  main > a:first-child, .workspace-editor-back, .mgmt-back, .workspace-ops-back, .performance-back, .workspace-sales-toolbar > a:first-child,
+  .workspace-action-card a, .workspace-event-card a, .workspace-simple-card a, .mgmt-list-row a, .workspace-editor-section-title > a,
+  .workspace-presale-guidance a, .event-calendar-manage, .performance-list-item a, .publication-stage-link, .sales-filter-note a
+) {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  border-bottom: 1px solid var(--hud-line);
+  color: var(--foreground);
+  font-family: var(--hud-mono);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: .08em;
+  text-decoration: none;
+  text-transform: uppercase;
+}
+#workspace-hud :is(main > a:first-child, .workspace-editor-back, .mgmt-back, .workspace-ops-back, .performance-back, .workspace-sales-toolbar > a:first-child) { color: var(--text-soft); }
+#workspace-hud :is(
+  main > a:first-child, .workspace-editor-back, .mgmt-back, .workspace-ops-back, .performance-back, .workspace-sales-toolbar > a:first-child,
+  .workspace-action-card a, .workspace-event-card a, .workspace-simple-card a, .mgmt-list-row a, .workspace-editor-section-title > a,
+  .workspace-presale-guidance a, .event-calendar-manage, .performance-list-item a, .publication-stage-link, .sales-filter-note a
+):hover { border-bottom-color: var(--foreground); color: var(--foreground); }
+#workspace-hud a.underline, #workspace-hud main a:not([class]) { text-decoration-color: var(--text-soft); text-underline-offset: 4px; }
+
+/* ── Forms ──────────────────────────────────────────────────────────────── */
+
+#workspace-hud :is(input:not([type="checkbox"], [type="radio"], [type="hidden"]), select, textarea) {
+  border: 1px solid var(--input);
+  border-radius: 0;
+  background-color: var(--hud-surface);
+  color: var(--foreground);
+}
+#workspace-hud :is(input, select, textarea):hover:not(:disabled, [type="checkbox"], [type="radio"]) { border-color: var(--foreground); }
+#workspace-hud :is(input[type="checkbox"], input[type="radio"]) { accent-color: var(--accent); }
+#workspace-hud :is(.workspace-event-form, .mgmt-form, .performance-form, .stage-form, .door-assignment-form, .sales-filters, .mgmt-search-form, .publication-secondary) :is(label:not(:has(input[type="checkbox"], input[type="radio"])), legend) {
+  font-weight: 600;
+}
+
+/* ── Focus: red ring, always visible ────────────────────────────────────── */
+
+#workspace-hud :is(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 3px;
+  box-shadow: none;
+}
+#workspace-hud .event-tab:focus-visible { outline-offset: -4px; }
+
+/* ── Event editor tabs ──────────────────────────────────────────────────── */
+
+#workspace-hud .event-tabs-shell { border-bottom: 1px solid var(--hud-line); background: var(--hud-surface); }
+#workspace-hud .event-tab {
+  min-height: 56px;
+  border-bottom: 3px solid transparent;
+  color: var(--text-soft);
+  font-family: var(--hud-mono);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+}
+#workspace-hud .event-tab:hover { border-bottom-color: var(--hud-line); color: var(--foreground); }
+/* Active tab: segmented meter bar in the accent. */
+#workspace-hud :is(.event-tab-active, .event-tab-active:hover) {
+  border-bottom-color: transparent;
+  background: repeating-linear-gradient(to right, var(--accent) 0 6px, transparent 6px 9px) left bottom / 100% 3px no-repeat;
+  color: var(--foreground);
+}
+
+/* ── Event calendar ─────────────────────────────────────────────────────── */
+
+#workspace-hud .event-calendar-month button { width: 44px; height: 44px; border-color: var(--hud-line); border-radius: 0; }
+#workspace-hud .event-calendar-month button:hover { border-color: var(--foreground); background: transparent; }
+#workspace-hud .event-calendar-day { border-radius: 0; font-size: 12px; }
+#workspace-hud .event-calendar-day-marked { border-color: var(--foreground); background: transparent; }
+#workspace-hud .event-calendar-day-selected { border-color: var(--accent); background: var(--accent); color: var(--accent-foreground) !important; }
+#workspace-hud .event-calendar-day > span { width: 4px; height: 4px; border-radius: 0; background: var(--foreground); }
+#workspace-hud .event-calendar-day-selected > span { background: var(--accent-foreground); }
+#workspace-hud .event-calendar-card-time { font-size: 34px; line-height: 1; }
+#workspace-hud .event-calendar-card-time span { font-family: var(--hud-mono); font-stretch: 100%; font-size: 10px; font-weight: 500; letter-spacing: .1em; }
+
+/* ── Sales report ───────────────────────────────────────────────────────── */
+
+/* The summary reads as an instrument: big figure, small unit, segmented strip on top. */
+#workspace-hud .sales-summary { position: relative; border-color: var(--foreground); }
+#workspace-hud .sales-summary::before {
+  content: "";
+  position: absolute;
+  top: -1px;
+  left: 24px;
+  width: min(220px, 40%);
+  height: 4px;
+  background: repeating-linear-gradient(to right, var(--accent) 0 8px, transparent 8px 12px);
+}
+#workspace-hud .sales-summary > div strong { font-size: clamp(64px, 7vw, 104px); line-height: .85; }
+#workspace-hud .sales-summary > div span { font-family: var(--hud-mono); font-size: 11px; letter-spacing: .12em; text-transform: uppercase; }
+#workspace-hud .sales-summary dl > div { border-left-color: var(--hud-line); }
+#workspace-hud .sales-table th { border-bottom-color: var(--foreground); color: var(--text-soft); font-size: 10px; }
+#workspace-hud .sales-table td { border-bottom-color: var(--hud-line); }
+#workspace-hud .sales-table tbody tr:nth-child(even) { background: var(--hud-zebra); }
+#workspace-hud .sales-table .sales-row-total { color: var(--foreground); font-weight: 700; }
+#workspace-hud .sales-breakdown summary { min-height: 44px; font-family: var(--hud-mono); font-size: 12px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; }
+#workspace-hud .sales-breakdown summary:hover { color: var(--foreground); }
+
+/* ── Workspace home ─────────────────────────────────────────────────────── */
+
+#workspace-hud .workspace-active::before { width: 8px; height: 8px; border-radius: 0; background: var(--accent); }
+#workspace-hud .workspace-active { font-family: var(--hud-mono); font-size: 11px; letter-spacing: .08em; text-transform: uppercase; }
+#workspace-hud .workspace-active strong { color: var(--foreground); }
+#workspace-hud .workspace-venue-card h3 { font-size: clamp(30px, 3.4vw, 40px); }
+
+/* ── Alerts ─────────────────────────────────────────────────────────────── */
+
+#workspace-hud [data-slot="alert"] { border: 1px solid var(--hud-line); border-left: 3px solid var(--foreground); border-radius: 0; background: var(--surface-raised); }
+#workspace-hud [data-slot="alert"][data-variant="destructive"] { border-left-color: var(--destructive); }
+
+/* ── Loose shadcn surfaces used across workspace pages ──────────────────── */
+
+#workspace-hud :is(.rounded-xl, .rounded-md, .rounded-sm, .rounded-lg, .rounded) { border-radius: 0; }
+#workspace-hud :is(.rounded-xl.border, .rounded-md.border) { background-color: var(--surface-raised); box-shadow: none; }
+
+/* ── Paper list keeps its own print-first look ──────────────────────────── */
+
+#workspace-hud .paper-list,
+#workspace-hud .paper-list :is(h1, h2, h3) {
+  font-family: Arial, Helvetica, sans-serif;
+  font-stretch: 100%;
+  text-transform: none;
+}
+
+/* ── Motion, contrast and print ─────────────────────────────────────────── */
+
+@media (prefers-reduced-motion: reduce) {
+  #workspace-hud *, body:has(#workspace-hud) .app-chrome * { transition: none !important; animation: none !important; }
+}
+@media (prefers-contrast: more) {
+  body:has(#workspace-hud) { --hud-line: #8c8c8c; --text-soft: #c4c4c4; --muted-foreground: #c4c4c4; }
+  #workspace-hud::before, #workspace-hud .hud-wash { display: none; }
+}
+@media (forced-colors: active) {
+  #workspace-hud::before, #workspace-hud .hud-wash { display: none; }
+}
+@media print {
+  #workspace-hud { background: #ffffff; }
+  #workspace-hud::before, #workspace-hud .hud-wash { display: none; }
+}
