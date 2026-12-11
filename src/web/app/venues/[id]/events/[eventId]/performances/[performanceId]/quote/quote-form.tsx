@@ -41,6 +41,13 @@ export function QuoteForm({ performanceId, maxQuantity }: { performanceId: strin
     setQuote(result.quote);
   }
 
+  function changeQuantity(event: React.ChangeEvent<HTMLInputElement>) {
+    const input = event.currentTarget;
+    // A number input keeps "01" when React compares it numerically with 1.
+    input.value = input.value.replace(/^0+(?=\d)/, "");
+    void recalculate(Number(input.value));
+  }
+
   async function continueReview() {
     if (!quote) return;
     const version = requestVersion.current;
@@ -99,7 +106,7 @@ export function QuoteForm({ performanceId, maxQuantity }: { performanceId: strin
   }
 
   return <div className="public-quote-form space-y-5">
-    <label className="block font-medium">Cantidad de entradas (máximo {maxQuantity} entradas por pedido)<input type="number" min="1" max={maxQuantity} step="1" value={quantity} onChange={(e) => recalculate(Number(e.target.value))} className="mt-1 block w-full rounded-md border px-3 py-2 sm:max-w-40" /></label>
+    <label className="block font-medium">Cantidad de entradas (máximo {maxQuantity} entradas por pedido)<input type="number" min="1" max={maxQuantity} step="1" value={quantity} onChange={changeQuantity} className="mt-1 block w-full rounded-md border px-3 py-2 sm:max-w-40" /></label>
     <label className="block font-medium">Código de cupón o invitación, opcional<input value={couponCode} onChange={(e) => { requestVersion.current += 1; setCouponCode(e.target.value.toUpperCase()); setQuote(null); setConfirmed(false); setOrder(null); setTickets([]); reservationKey.current = null; setMessage(""); setErrorCode(null); }} className="mt-1 block w-full rounded-md border px-3 py-2 sm:max-w-xs" /></label>
     {message && <Alert>{message}</Alert>}
     {errorCode && !quote && !checking && <div className="flex flex-wrap gap-2" aria-label="Opciones para recuperar la cotización"><Button type="button" variant="outline" onClick={() => recalculate(quantity)}>Consultar precio actual</Button>{couponCode && <Button type="button" variant="outline" onClick={() => { setCouponCode(""); recalculate(quantity, ""); }}>Quitar cupón y consultar</Button>}</div>}

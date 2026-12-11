@@ -63,3 +63,9 @@ Rama `feat/6-8-global-order-limit` publicada; PR #87 abierto contra `feat/ticket
 - CR de integración: el diff contra `development` elimina el límite del evento, conecta cotización, reserva y capacidad con la configuración global, publica el máximo y lo muestra en la compra. No se encontraron bloqueantes nuevos.
 - Verificación posterior al merge: backend PostgreSQL **245/245**; suite focalizada de carreras PostgreSQL **10/10**; web **15/15**, typecheck y build; `makemigrations --check --dry-run --noinput` y `git diff origin/development --check` aprobados.
 - #87 queda listo para nueva revisión cruzada sobre el commit de integración; no se fusionó el PR.
+
+## Corrección del campo de cantidad (2026-12-11)
+
+- En revisión manual, Nico detectó que el input numérico conservaba `01` o `012` al escribir sobre `0`. React comparaba el valor del DOM y el estado numérico como equivalentes y no reemplazaba el texto visible.
+- `quote-form.tsx` elimina los ceros iniciales del valor visible antes de recalcular; la validación del máximo y el flujo de cotización permanecen en el mismo handler.
+- Verificación: web **15/15**, typecheck, build y `git diff --check` OK. La comprobación visual en Chrome quedó pendiente porque el navegador estaba siendo usado durante la revisión.

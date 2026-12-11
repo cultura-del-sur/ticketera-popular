@@ -26,6 +26,11 @@ Necesito: <qué y de quién, o «nada»>
 | `catalog` (modelo y migraciones), `pricing`, `checkout` y editor del evento | codex | 6.8 · PR #87 | 2026-12-01 |
 
 ## Bitácora (lo más reciente arriba)
+- 2026-12-11 · codex · 6.8 · HANDOFF
+  Qué: corregido el campo de cantidad de la compra: al escribir `0` seguido de otros dígitos elimina los ceros iniciales que React dejaba visibles (`01`, `012`). Web 15/15, typecheck y build OK.
+  Afecta a: `quote-form.tsx` de la compra pública en #87.
+  Necesito: revisión de #87 con esta corrección; la comprobación visual local quedó para Nico porque Chrome estaba en uso durante la revisión.
+
 - 2026-12-11 · codex · 6.8 · READY-FOR-REVIEW
   Qué: #87 reconciliado con `development` tras el merge de #82. PostgreSQL 245/245, carreras focalizadas 10/10, web 15/15, typecheck, build y migraciones OK; CR sin bloqueantes nuevos.
   Afecta a: `catalog`, `pricing`, `checkout`, editor del evento y compra pública; la migración propia es `catalog/0009`.
