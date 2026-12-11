@@ -76,6 +76,31 @@ Necesito: <qué y de quién, o «nada»>
   Afecta a: `catalog`, `pricing`, `checkout` y formulario del evento; 6.8 y 6.6 usarán el nuevo contrato.
   Necesito: revisión cruzada de Claude al finalizar.
 
+- 2026-12-09 · codex · 6.15 · READY-FOR-REVIEW
+  Qué: implementación local de cancelación de filas nuevas, con claves estables y sin guardado; 16/16 pruebas web, typecheck y build OK. CR local registrado en `plan-6-15-cancel-new-artist-row.md`. Sin commit ni push.
+  Afecta a: `src/web/app/workspace/venues/[id]/events/event-form.tsx`, compartido con #82/#87; no se integraron esas ramas.
+  Necesito: revisar la integración de esos PR antes del merge y autorización de Nico antes de commit/push.
+
+- 2026-12-09 · codex · 6.15 · START
+  Qué: Nico indica avanzar ahora pese al solapamiento con #82/#87; ambos PR siguen abiertos contra `development` según GitHub. Se levanta el bloqueo de 6.15 para implementación en esta rama.
+  Afecta a: editor del evento; no cambia las ramas de #82/#87.
+  Necesito: revisión de integración antes del merge.
+
+- 2026-12-09 · codex · 6.15 · BLOCKED
+  Qué: #67 tomada de `agent:claude`; plan preparado sobre `7b096a9`. Adelanto de orden autorizado porque cancelar una fila local no depende del upload/bucket de 6.9, pero #82 y #87 siguen abiertos y afectan `event-form.tsx` bajo locks activos.
+  Afecta a: editor del evento; 6.9, 6.13 y los PR #82/#87. No se editó el área compartida.
+  Necesito: liberación de los locks tras resolver #82/#87 y revisión de la base y el editor antes de implementar.
+
+- 2026-12-09 · codex · 6.15 · START
+  Qué: se inicia el análisis y el plan de 6.15 en `feat/6-15-cancel-new-artist-row`, desde `origin/development` `7b096a9`.
+  Afecta a: plan y coordinación; editor del evento cuando se libere el lock.
+  Necesito: nada para el análisis.
+
+- 2026-12-09 · codex · 6.15 · HANDOFF
+  Qué: Nico reasigna #67 de Claude a Codex y autoriza adelantar 6.15 respecto de 6.9 si los locks lo permiten; `after = [9]` documenta el orden por archivo compartido, no una dependencia funcional de upload.
+  Afecta a: 6.9, 6.13 y el orden de trabajo del editor.
+  Necesito: respetar los locks vigentes de #82/#87.
+
 - 2026-11-30 · codex · 6.4 · DONE
   Qué: PR #81, revisión de Claude e independiente de Codex. Corrección del desborde de fechas y verificación PostgreSQL 236/236 y concurrencia 18/18 dos veces.
   Afecta a: desbloquea 6.5 (#64).
