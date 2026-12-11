@@ -27,6 +27,11 @@ Necesito: <qué y de quién, o «nada»>
 
 ## Bitácora (lo más reciente arriba)
 - 2026-12-11 · codex · 6.8 · HANDOFF
+  Qué: corregida la recuperación de la compra cuando una reserva devuelve `invalid_quantity` y limitado `/api/v1/public/config/` a GET/HEAD. Verificación local: backend focalizado 41/41, web 15/15, typecheck y simulación del estado de recuperación OK.
+  Afecta a: compra pública y `platform_config` en #87; cambios locales sin commit ni push.
+  Necesito: revisión de los dos fixes antes de actualizar #87.
+
+- 2026-12-11 · codex · 6.8 · HANDOFF
   Qué: corregido el campo de cantidad de la compra: al escribir `0` seguido de otros dígitos elimina los ceros iniciales que React dejaba visibles (`01`, `012`). Web 15/15, typecheck y build OK.
   Afecta a: `quote-form.tsx` de la compra pública en #87.
   Necesito: revisión de #87 con esta corrección; la comprobación visual local quedó para Nico porque Chrome estaba en uso durante la revisión.

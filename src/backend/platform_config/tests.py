@@ -38,6 +38,12 @@ class SeedTests(TestCase):
         ConfigEntry.objects.filter(key=registry.MAX_TICKETS_PER_ORDER).update(value="8")
         self.assertEqual(self.client.get(url).json(), {"max_tickets_per_order": 8})
 
+    def test_public_order_limit_rejects_write_methods(self):
+        url = "/api/v1/public/config/"
+        for method in (self.client.post, self.client.put, self.client.patch, self.client.delete):
+            with self.subTest(method=method.__name__):
+                self.assertEqual(method(url).status_code, 405)
+
     def test_seed_values_match_the_code_defaults(self):
         for key, value_type, value, _ in seed_migration.SEED:
             known = registry.KNOWN_KEYS[key]

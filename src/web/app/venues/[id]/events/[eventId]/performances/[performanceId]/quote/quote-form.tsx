@@ -78,7 +78,7 @@ export function QuoteForm({ performanceId, maxQuantity }: { performanceId: strin
     if (!result.ok) {
       setErrorCode(result.code);
       setMessage(result.message);
-      if (["quote_changed", "invalid_coupon", "coupon_exhausted", "offer_unavailable"].includes(result.code)) {
+      if (["quote_changed", "invalid_quantity", "invalid_coupon", "coupon_exhausted", "offer_unavailable"].includes(result.code)) {
         setQuote(null); setConfirmed(false); reservationKey.current = null;
       }
       return;
