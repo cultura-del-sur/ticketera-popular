@@ -55,3 +55,11 @@ Las siete correcciones se aplicaron. La nueva prueba web renderiza `QuoteForm` y
 ## Publicación
 
 Rama `feat/6-8-global-order-limit` publicada; PR #87 abierto contra `feat/ticketera-popular-mvp`. #82 permanece abierto y es dependencia explícita antes del merge. No se fusionó el PR.
+
+## Integración con `development` (2026-12-11)
+
+- #82 fue mergeado por squash en `development` (`a92fa75`). Se fusionó esa base en la rama de #87, conservando los dos padres y aplicando el diff propio de 6.8 al árbol actual. No se reescribió la historia ni se modificó otra rama.
+- El merge directo produjo conflictos `add/add` por el linaje anterior al squash. La resolución retiene las migraciones de 6.7 que ya están en `development` y agrega únicamente `catalog/0009_remove_event_max_tickets_per_order.py` para 6.8. Se preservaron la coordinación y el plan de 6.7 de la base.
+- CR de integración: el diff contra `development` elimina el límite del evento, conecta cotización, reserva y capacidad con la configuración global, publica el máximo y lo muestra en la compra. No se encontraron bloqueantes nuevos.
+- Verificación posterior al merge: backend PostgreSQL **245/245**; suite focalizada de carreras PostgreSQL **10/10**; web **15/15**, typecheck y build; `makemigrations --check --dry-run --noinput` y `git diff origin/development --check` aprobados.
+- #87 queda listo para nueva revisión cruzada sobre el commit de integración; no se fusionó el PR.

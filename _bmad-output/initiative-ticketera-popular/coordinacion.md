@@ -4,7 +4,7 @@ Tablero compartido entre los dos agentes. Reparto y reglas completas: [`division
 
 **Al empezar cada sesión:**
 
-1. `git pull` de `feat/ticketera-popular-mvp` y leer este archivo.
+1. Actualizar `development` y leer este archivo.
 2. Revisar los issues con tu etiqueta: `gh issue list -l agent:<vos>` y `gh issue list -l needs-review:<vos>`.
 3. Tomar la siguiente historia de tu carril cuyas dependencias estén mergeadas. Si un área que necesitás tiene un lock del otro agente, marcá el issue `blocked`, comentá el motivo y seguí con otra historia o con una revisión pendiente.
 
@@ -23,28 +23,48 @@ Necesito: <qué y de quién, o «nada»>
 
 | Área / archivo | Dueño | Historia | Desde |
 |---|---|---|---|
-| `catalog` (modelo y migraciones), `pricing`, `checkout` y editor del evento | codex | 6.8 | 2026-12-01 |
+| `catalog` (modelo y migraciones), `pricing`, `checkout` y editor del evento | codex | 6.8 · PR #87 | 2026-12-01 |
 
 ## Bitácora (lo más reciente arriba)
+- 2026-12-11 · codex · 6.8 · READY-FOR-REVIEW
+  Qué: #87 reconciliado con `development` tras el merge de #82. PostgreSQL 245/245, carreras focalizadas 10/10, web 15/15, typecheck, build y migraciones OK; CR sin bloqueantes nuevos.
+  Afecta a: `catalog`, `pricing`, `checkout`, editor del evento y compra pública; la migración propia es `catalog/0009`.
+  Necesito: revisión cruzada de #87 sobre el commit actualizado. No mergear hasta esa revisión.
+
+- 2026-12-11 · codex · 6.8 · START
+  Qué: #82 ya está mergeado en `development` (`a92fa75`); reconcilio #87 con esa base mediante merge, conservando los cambios propios de 6.8 y el historial de ambas ramas.
+  Afecta a: `catalog`, `pricing`, `checkout`, editor del evento y compra pública.
+  Necesito: verificar migraciones, pruebas y diff antes de actualizar #87.
+
 - 2026-12-01 · codex · 6.8 · READY-FOR-REVIEW
-  Qué: PR #87 abierto contra `feat/ticketera-popular-mvp` desde `feat/6-8-global-order-limit`; commit `fb600d3`. PostgreSQL 245/245, carreras 14/14, web 15/15, typecheck, build y migraciones OK.
-  Afecta a: #82 sigue abierto; #87 incluye su integración local y depende de coordinar su merge. Los locks de 6.8 siguen activos.
-  Necesito: revisión de #87 y coordinación del merge posterior a #82; no hacer merge todavía.
+  Qué: PR #87 abierto desde `feat/6-8-global-order-limit`; PostgreSQL 245/245, carreras 14/14, web 15/15, typecheck, build y migraciones OK.
+  Afecta a: #82 era dependencia de integración y seguía abierto; los locks de 6.8 continuaban activos.
+  Necesito: revisión de #87 y coordinación del merge posterior a #82.
 
 - 2026-12-01 · codex · 6.8 · HANDOFF
-  Qué: CR formal sobre 55 archivos detectó y corrigió edición bloqueada tras subir el máximo global, mínimo inconsistente en formulario, spinner de cotización, prueba temporal y cobertura 6/7 en web. PostgreSQL 245/245, carreras 14/14, web 15/15, typecheck y build OK.
-  Afecta a: `catalog`, editor de funciones y compra pública; #82 sigue como dependencia de integración.
-  Necesito: autorización de Nico antes de commit y push.
+  Qué: CR formal corrigió edición bloqueada tras subir el máximo global, mínimo inconsistente en formulario, spinner de cotización, prueba temporal y cobertura 6/7 en web.
+  Afecta a: `catalog`, editor de funciones y compra pública.
+  Necesito: revisión cruzada tras la integración.
 
-- 2026-12-01 · codex · 6.8 · READY-FOR-REVIEW
-  Qué: implementación y merge local de #82 verificados: PostgreSQL 245/245, carreras 14/14, web 15/15, typecheck, build y migraciones OK. Sin commit ni push por instrucción de Nico.
-  Afecta a: `catalog`, `pricing`, `checkout`, editor y checkout público; #82 debe integrarse antes del merge de 6.8.
-  Necesito: autorización de Nico para commit y push; luego abrir PR y revisión cruzada.
+- 2026-12-09 · codex · 6.7 · HANDOFF
+  Qué: merge de #82 con `development` resuelto localmente; migraciones `catalog/0008` y `checkout/0006`. PostgreSQL 240/240, carreras 14/14, web 14/14, typecheck, build y `makemigrations --check` OK; CR en `plan-6-7-fixed-service-charge.md`.
+  Afecta a: #82 y su integración; #87 deberá revisar su base después. Sin cambios en otros worktrees.
+  Necesito: autorización de Nico para crear el commit de merge y hacer push a #82.
 
-- 2026-12-01 · codex · 6.8 · START
-  Qué: worktree `feat/6-8-global-order-limit` desde 6.4 integrada; integra #82 localmente con merge sin commit, reconcilia migraciones y aplica el máximo global. No se modifica la rama de #82.
-  Afecta a: `catalog`, `pricing`, `checkout`, editor del evento; 6.6 y 6.9 dependen del contrato.
-  Necesito: #82 mergeado o coordinación de la integración antes de fusionar 6.8.
+- 2026-12-09 · codex · 6.7 · START
+  Qué: por pedido de Nico, resuelvo los conflictos de #82 contra `development` en un worktree aislado. Reconcilié los cambios de 6.7 con la eliminación de etapas de 6.4 y renumeré sus migraciones a `catalog/0008` y `checkout/0006`.
+  Afecta a: #82, #87 y el editor del evento; no se modificaron otros worktrees.
+  Necesito: verificar migraciones, suites y diff antes de actualizar el PR.
+
+- 2026-11-29 12:27 · codex · 6.7 · READY-FOR-REVIEW
+  Qué: cargo fijo integrado en evento, cotización, pedido y web; migraciones verificadas con datos anteriores; 241 tests SQLite, 79 tests PostgreSQL, 2 carreras PostgreSQL, 14 tests web, typecheck y build en verde.
+  Afecta a: 6.8 y 6.6 consumen `Event.service_charge` y `Order.service_charge`; las migraciones de 6.4 y 6.7 necesitarán reconciliación antes del merge si 6.4 entra primero.
+  Necesito: revisión de Claude antes del merge.
+
+- 2026-11-29 12:13 · codex · 6.7 · START
+  Qué: inicia cargo de servicio fijo en ARS en `feat/6-7-fixed-service-charge`; Nico autorizó avanzar sin esperar la 6.16 porque su dependencia es de integración del editor.
+  Afecta a: `catalog`, `pricing`, `checkout` y formulario del evento; 6.8 y 6.6 usarán el nuevo contrato.
+  Necesito: revisión cruzada de Claude al finalizar.
 
 - 2026-11-30 · codex · 6.4 · DONE
   Qué: PR #81, revisión de Claude e independiente de Codex. Corrección del desborde de fechas y verificación PostgreSQL 236/236 y concurrencia 18/18 dos veces.
