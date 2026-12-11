@@ -57,10 +57,10 @@ class EventTableTests(TestCase):
 
     def order(self, performance, *, quantity, status=Order.Status.ISSUED, payment_required=True):
         order = Order.objects.create(
-            performance=performance, stage_id_snapshot=uuid.uuid4(), idempotency_key=uuid.uuid4(),
+            performance=performance, idempotency_key=uuid.uuid4(),
             request_fingerprint="x" * 64, buyer_name="Comprador", buyer_email="c@example.com", status=status,
             quantity=quantity, unit_original_price="1000.00", original_price="1000.00", service_fee="0.00",
-            total="1000.00", fee_kind="fixed", fee_value="0.00", payment_required=payment_required,
+            total="1000.00", service_charge="0.00", payment_required=payment_required,
             expires_at=self.now + timedelta(minutes=10), issued_at=self.now if status == Order.Status.ISSUED else None,
         )
         if status == Order.Status.ISSUED:
