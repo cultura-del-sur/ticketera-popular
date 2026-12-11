@@ -1,0 +1,169 @@
+/*
+ * The venue's event table (story 6.12). Uses the HUD tokens from hud.css; DESIGN.md § event-table.
+ * Table from 640 px; below it, a list of labeled summaries. Only one of the two is displayed.
+ */
+
+.event-table-page {
+  --event-tick: var(--hud-tick, 12px);
+  --event-corner: var(--hud-corner, var(--foreground));
+}
+
+/* Bracket corners, as on the HUD panels. */
+.event-filters,
+.event-table-frame {
+  border: 1px solid var(--hud-line, var(--border));
+  background:
+    linear-gradient(var(--event-corner) 0 0) left top / var(--event-tick) 2px no-repeat border-box,
+    linear-gradient(var(--event-corner) 0 0) left top / 2px var(--event-tick) no-repeat border-box,
+    linear-gradient(var(--event-corner) 0 0) right top / var(--event-tick) 2px no-repeat border-box,
+    linear-gradient(var(--event-corner) 0 0) right top / 2px var(--event-tick) no-repeat border-box,
+    linear-gradient(var(--event-corner) 0 0) left bottom / var(--event-tick) 2px no-repeat border-box,
+    linear-gradient(var(--event-corner) 0 0) left bottom / 2px var(--event-tick) no-repeat border-box,
+    linear-gradient(var(--event-corner) 0 0) right bottom / var(--event-tick) 2px no-repeat border-box,
+    linear-gradient(var(--event-corner) 0 0) right bottom / 2px var(--event-tick) no-repeat border-box,
+    var(--surface-raised, transparent);
+}
+
+/* Mono uppercase labels: column headers, summary labels, filter labels and the count. */
+.event-table th,
+.event-cards dt,
+.event-filters label,
+.event-table-count {
+  font-family: var(--hud-mono, ui-monospace, monospace);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: .12em;
+  line-height: 1.4;
+  text-transform: uppercase;
+  color: var(--text-soft);
+}
+
+/* ── Filters ─────────────────────────────────────────────────────────── */
+
+.event-filters {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: end;
+  padding: 18px;
+}
+.event-filters > div { min-width: 0; }
+.event-filters label { display: block; margin-bottom: 6px; }
+.event-filters :is(input, select) {
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 10px;
+  font: inherit;
+}
+.event-filters-actions { display: flex; align-items: center; gap: 12px; min-height: 44px; }
+.event-filters-clear,
+.event-filters-submit {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  border: 0;
+  border-bottom: 1px solid var(--accent);
+  background: none;
+  color: var(--foreground);
+  font-family: var(--hud-mono, ui-monospace, monospace);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: .08em;
+  text-decoration: none;
+  text-transform: uppercase;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.event-table-count { margin: 0; }
+
+/* ── Table (≥ 640 px) ─────────────────────────────────────────────────── */
+
+.event-table-frame { padding: 6px 18px; }
+.event-table { width: 100%; border-collapse: collapse; }
+.event-table th,
+.event-table td {
+  padding: 14px 10px;
+  border-bottom: 1px solid var(--hud-line, var(--border));
+  text-align: left;
+  vertical-align: top;
+}
+.event-table th { border-bottom-color: var(--foreground); }
+.event-table tbody tr:last-child td { border-bottom: 0; }
+.event-table tbody tr:nth-child(even) { background: var(--hud-zebra, transparent); }
+.event-table .event-table-num { text-align: right; }
+.event-table td.event-table-num,
+.event-cards dd {
+  font-family: var(--hud-mono, ui-monospace, monospace);
+  font-variant-numeric: tabular-nums;
+}
+.event-table-next { min-width: 8.5em; }
+
+.event-table-title {
+  color: var(--foreground);
+  font-weight: 700;
+  overflow-wrap: anywhere;
+  text-decoration: underline;
+  text-decoration-color: var(--text-soft);
+  text-underline-offset: 4px;
+}
+.event-table-title:hover { text-decoration-color: var(--accent); }
+.event-table-sub,
+.event-table-muted { color: var(--text-soft); font-size: 13px; }
+.event-table-sub {
+  display: block;
+  margin-top: 4px;
+  font-family: var(--hud-mono, ui-monospace, monospace);
+  font-size: 11px;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+}
+.event-table-status { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+
+/* «Vendidas»: decorative segmented bar; the figures carry the meaning. */
+.event-table-bar {
+  display: block;
+  width: 100%;
+  min-width: 72px;
+  height: 6px;
+  margin-top: 8px;
+  margin-left: auto;
+  background: repeating-linear-gradient(90deg, var(--hud-line, var(--border)) 0 4px, transparent 4px 6px);
+}
+.event-table-bar i {
+  display: block;
+  height: 100%;
+  background: repeating-linear-gradient(90deg, var(--accent) 0 4px, transparent 4px 6px);
+}
+
+/* ── Narrow list (< 640 px) ───────────────────────────────────────────── */
+
+.event-cards { display: none; margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--hud-line, var(--border)); }
+.event-cards li { padding: 16px 0; border-bottom: 1px solid var(--hud-line, var(--border)); }
+.event-cards h2 { margin: 0 0 10px; font-size: 20px; line-height: 1.2; }
+.event-cards dl { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px 12px; margin: 0; align-items: center; }
+.event-cards dd { margin: 0; text-align: right; overflow-wrap: anywhere; }
+.event-cards dd .event-table-status { justify-content: flex-end; }
+.event-cards dd .event-table-bar { max-width: 160px; }
+
+/* While a filter change loads, the previous results stay in place, dimmed. */
+.event-table-results { display: grid; gap: 12px; transition: opacity .15s ease; }
+.event-table-results[aria-busy="true"] { opacity: .55; }
+
+/* ── States ──────────────────────────────────────────────────────────── */
+
+.event-table-empty { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; padding: 24px 0; }
+.event-table-empty p { margin: 0; }
+
+@media (max-width: 639.98px) {
+  .event-table-frame { display: none; }
+  .event-cards { display: block; }
+  .event-filters { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); padding: 14px; }
+  .event-filters-search,
+  .event-filters-actions,
+  .event-filters-submit { grid-column: 1 / -1; }
+}
+
+@media (max-width: 360px) {
+  .event-filters { grid-template-columns: minmax(0, 1fr); }
+}

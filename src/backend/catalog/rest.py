@@ -1,10 +1,11 @@
+from django.utils import timezone
 from rest_framework import permissions, viewsets
 from rest_framework.decorators import action
 from rest_framework.response import Response
 
 from access import services as access_services
 
-from . import services
+from . import event_table, services
 
 from pricing.money import money_string
 
@@ -50,8 +51,19 @@ class EventViewSet(viewsets.ViewSet):
         return result if isinstance(result, Response) else Response(result, headers={"Cache-Control": "no-store"})
 
     def list(self, request, venue_pk=None):
-        result = _run(lambda: [event_data(event) for event in services.list_events(actor=request.user, venue_id=venue_pk, active_venue_id=request.session.get("active_venue_id"))])
-        return result if isinstance(result, Response) else Response(result, headers={"Cache-Control": "no-store"})
+        # One instant for filtering and for every row's publication status, so «Programado» never lists a public row.
+        now = timezone.now()
+        result = _run(lambda: event_table.list_event_rows(
+            actor=request.user, venue_id=venue_pk, active_venue_id=request.session.get("active_venue_id"),
+            query=request.query_params, now=now,
+        ))
+        if isinstance(result, Response):
+            return result
+        rows, total = result
+        return Response(
+            [{**event_data(event), **event_table.event_summary(event, now=now)} for event in rows],
+            headers={"Cache-Control": "no-store", "X-Total-Count": str(total)},
+        )
 
     def retrieve(self, request, pk=None, venue_pk=None):
         result = _run(lambda: event_data(services.get_event(actor=request.user, venue_id=venue_pk, event_id=pk, active_venue_id=request.session.get("active_venue_id"))))
