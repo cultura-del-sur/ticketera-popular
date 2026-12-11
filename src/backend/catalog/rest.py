@@ -24,7 +24,6 @@ def event_data(event):
         "publication_status": publication_status,
         "service_charge": money_string(event.service_charge),
         "default_price": money_string(event.default_price),
-        "max_tickets_per_order": event.max_tickets_per_order,
         "artists": [{"name": artist.name, "email": artist.email} for artist in event.artists.all()],
         "images": [{"url": image.url, "alt": image.alt} for image in event.images.all()],
     }

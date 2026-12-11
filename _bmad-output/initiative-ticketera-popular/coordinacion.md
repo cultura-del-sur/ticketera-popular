@@ -4,7 +4,7 @@ Tablero compartido entre los dos agentes. Reparto y reglas completas: [`division
 
 **Al empezar cada sesión:**
 
-1. `git pull` de `feat/ticketera-popular-mvp` y leer este archivo.
+1. Actualizar `development` y leer este archivo.
 2. Revisar los issues con tu etiqueta: `gh issue list -l agent:<vos>` y `gh issue list -l needs-review:<vos>`.
 3. Tomar la siguiente historia de tu carril cuyas dependencias estén mergeadas. Si un área que necesitás tiene un lock del otro agente, marcá el issue `blocked`, comentá el motivo y seguí con otra historia o con una revisión pendiente.
 
@@ -23,10 +23,39 @@ Necesito: <qué y de quién, o «nada»>
 
 | Área / archivo | Dueño | Historia | Desde |
 |---|---|---|---|
-| Migraciones nuevas en `src/backend/{pricing,catalog,checkout,payments,coupons}/` | codex | 6.3 → 6.6 (reserva de carril) | 2026-11-28 |
-| `src/backend/checkout/`, `src/backend/pricing/` y formulario del evento | codex | 6.7 · PR #82 | 2026-11-29 |
+| `catalog` (modelo y migraciones), `pricing`, `checkout` y editor del evento | codex | 6.8 · PR #87 | 2026-12-01 |
 
 ## Bitácora (lo más reciente arriba)
+- 2026-12-11 · codex · 6.8 · HANDOFF
+  Qué: corregida la recuperación de la compra cuando una reserva devuelve `invalid_quantity` y limitado `/api/v1/public/config/` a GET/HEAD. Verificación local: backend focalizado 41/41, web 15/15, typecheck y simulación del estado de recuperación OK.
+  Afecta a: compra pública y `platform_config` en #87; cambios locales sin commit ni push.
+  Necesito: revisión de los dos fixes antes de actualizar #87.
+
+- 2026-12-11 · codex · 6.8 · HANDOFF
+  Qué: corregido el campo de cantidad de la compra: al escribir `0` seguido de otros dígitos elimina los ceros iniciales que React dejaba visibles (`01`, `012`). Web 15/15, typecheck y build OK.
+  Afecta a: `quote-form.tsx` de la compra pública en #87.
+  Necesito: revisión de #87 con esta corrección; la comprobación visual local quedó para Nico porque Chrome estaba en uso durante la revisión.
+
+- 2026-12-11 · codex · 6.8 · READY-FOR-REVIEW
+  Qué: #87 reconciliado con `development` tras el merge de #82. PostgreSQL 245/245, carreras focalizadas 10/10, web 15/15, typecheck, build y migraciones OK; CR sin bloqueantes nuevos.
+  Afecta a: `catalog`, `pricing`, `checkout`, editor del evento y compra pública; la migración propia es `catalog/0009`.
+  Necesito: revisión cruzada de #87 sobre el commit actualizado. No mergear hasta esa revisión.
+
+- 2026-12-11 · codex · 6.8 · START
+  Qué: #82 ya está mergeado en `development` (`a92fa75`); reconcilio #87 con esa base mediante merge, conservando los cambios propios de 6.8 y el historial de ambas ramas.
+  Afecta a: `catalog`, `pricing`, `checkout`, editor del evento y compra pública.
+  Necesito: verificar migraciones, pruebas y diff antes de actualizar #87.
+
+- 2026-12-01 · codex · 6.8 · READY-FOR-REVIEW
+  Qué: PR #87 abierto desde `feat/6-8-global-order-limit`; PostgreSQL 245/245, carreras 14/14, web 15/15, typecheck, build y migraciones OK.
+  Afecta a: #82 era dependencia de integración y seguía abierto; los locks de 6.8 continuaban activos.
+  Necesito: revisión de #87 y coordinación del merge posterior a #82.
+
+- 2026-12-01 · codex · 6.8 · HANDOFF
+  Qué: CR formal corrigió edición bloqueada tras subir el máximo global, mínimo inconsistente en formulario, spinner de cotización, prueba temporal y cobertura 6/7 en web.
+  Afecta a: `catalog`, editor de funciones y compra pública.
+  Necesito: revisión cruzada tras la integración.
+
 - 2026-12-09 · codex · 6.7 · HANDOFF
   Qué: merge de #82 con `development` resuelto localmente; migraciones `catalog/0008` y `checkout/0006`. PostgreSQL 240/240, carreras 14/14, web 14/14, typecheck, build y `makemigrations --check` OK; CR en `plan-6-7-fixed-service-charge.md`.
   Afecta a: #82 y su integración; #87 deberá revisar su base después. Sin cambios en otros worktrees.

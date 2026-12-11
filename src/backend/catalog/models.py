@@ -18,7 +18,6 @@ class Event(models.Model):
     hidden_at = models.DateTimeField(null=True, blank=True)
     service_charge = models.DecimalField(max_digits=12, decimal_places=2, validators=NONNEGATIVE, default=0)
     default_price = models.DecimalField(max_digits=12, decimal_places=2, validators=NONNEGATIVE, null=True, blank=True)
-    max_tickets_per_order = models.PositiveIntegerField(default=1)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 

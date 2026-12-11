@@ -11,7 +11,7 @@ import type { PublicationStatus } from "./publication-controls";
 
 export type VenueEvent = EventInput & { id: string; status: string; publication_status: PublicationStatus };
 
-const empty = (serviceCharge: string): EventInput => ({ title: "", description: "", service_charge: serviceCharge, default_price: null, max_tickets_per_order: 1, artists: [{ name: "", email: "" }], images: [] });
+const empty = (serviceCharge: string): EventInput => ({ title: "", description: "", service_charge: serviceCharge, default_price: null, artists: [{ name: "", email: "" }], images: [] });
 
 export function EventForm({ venueId, initial, defaultServiceCharge = "0.00" }: { venueId: string; initial?: VenueEvent; defaultServiceCharge?: string }) {
   const router = useRouter();
@@ -77,12 +77,11 @@ export function EventForm({ venueId, initial, defaultServiceCharge = "0.00" }: {
       </div>
     </section>
     <section className="workspace-editor-panel" aria-labelledby="editor-sales-title">
-      <div className="workspace-editor-panel-heading"><span>03</span><div><p className="workspace-eyebrow">VENTA DE ENTRADAS</p><h2 id="editor-sales-title">Precios y límites</h2><p>Definí el cargo de servicio, el precio inicial y cuántas entradas se pueden comprar por pedido.</p></div></div>
+      <div className="workspace-editor-panel-heading"><span>03</span><div><p className="workspace-eyebrow">VENTA DE ENTRADAS</p><h2 id="editor-sales-title">Precio y cargo de servicio</h2><p>Definí el cargo de servicio y el precio inicial de las funciones.</p></div></div>
       <div className="workspace-editor-fields">
     <label className="block">Cargo de servicio por entrada, en ARS<input type="text" inputMode="decimal" required value={value.service_charge} onChange={(e) => setValue({ ...value, service_charge: e.target.value })} className="mt-1 block w-full rounded-md border px-3 py-2 sm:max-w-xs" {...errorOf("service_charge")} />{errorText("service_charge")}</label>
-    <fieldset className="grid gap-4 sm:grid-cols-2"><legend className="font-medium">Precio inicial y límite por compra</legend>
+    <fieldset className="grid gap-4 sm:grid-cols-2"><legend className="font-medium">Precio inicial</legend>
       <label className="block">Precio<input inputMode="decimal" value={value.default_price ?? ""} onChange={(e) => setValue({ ...value, default_price: e.target.value || null })} className="mt-1 block w-full rounded-md border px-3 py-2" {...errorOf("default_price")} /><span className="workspace-field-hint">Opcional, en ARS. Se propone al crear una función; después podés cambiarlo para esa función.</span>{errorText("default_price")}</label>
-      <label className="block">Máximo de entradas por pedido<input type="number" min="1" step="1" required value={value.max_tickets_per_order} onChange={(e) => setValue({ ...value, max_tickets_per_order: Number(e.target.value) })} className="mt-1 block w-full rounded-md border px-3 py-2" {...errorOf("max_tickets_per_order")} /><span className="workspace-field-hint">Cantidad que una persona puede comprar en un pedido.</span>{errorText("max_tickets_per_order")}</label>
     </fieldset>
       </div>
     </section>

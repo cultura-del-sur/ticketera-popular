@@ -44,8 +44,7 @@ class ReserveOrderTests(TestCase):
             data={
                 "title": "Música", "description": "En vivo", "artists": [{"name": "Lula"}],
                 "images": [], "service_charge": "10.00",
-                "max_tickets_per_order": 3,
-            },
+                },
         )
         self.event.status = "public"
         self.event.publication_at = now - timedelta(days=1)
@@ -184,10 +183,10 @@ class ReserveOrderTests(TestCase):
         self.assertEqual(exhausted.json()["code"], "coupon_exhausted")
         self.assertEqual(Order.objects.count(), 1)
 
-    def test_event_order_limit_is_enforced_against_old_signed_quote(self):
+    def test_global_order_limit_is_enforced_against_old_signed_quote(self):
         token = self.quote_token(3)
-        self.event.max_tickets_per_order = 2
-        self.event.save(update_fields=["max_tickets_per_order"])
+        from platform_config.models import ConfigEntry
+        ConfigEntry.objects.filter(key="MAX_TICKETS_PER_ORDER").update(value="2")
         response = self.post(self.payload(token))
         self.assertEqual(response.status_code, 400)
         self.assertEqual(response.json()["code"], "invalid_quantity")

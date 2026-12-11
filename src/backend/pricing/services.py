@@ -7,6 +7,7 @@ from django.utils import timezone
 from catalog import public, publication
 from coupons import services as coupon_services
 from coupons.models import Coupon
+from platform_config.services import get_max_tickets_per_order
 
 
 QUOTE_SALT = "ticketera.pricing.quote.v1"
@@ -52,11 +53,12 @@ def _current(*, performance_id, quantity, coupon_code=None, now=None, expire_hol
             availability={"state": "closed", "available_quantity": 0, "next_opens_at": None}, status=409,
         )
     event = performance.event
-    if type(quantity) is not int or quantity <= 0 or quantity > event.max_tickets_per_order:
+    max_quantity = get_max_tickets_per_order()
+    if type(quantity) is not int or quantity <= 0 or quantity > max_quantity:
         raise QuoteError(
             "invalid_quantity",
-            f"Elegí entre 1 y {event.max_tickets_per_order} entradas por pedido.",
-            fields={"quantity": f"El máximo por pedido es {event.max_tickets_per_order}."},
+            f"Elegí entre 1 y {max_quantity} entradas por pedido.",
+            fields={"quantity": f"El máximo por pedido es {max_quantity}."},
         )
     availability = public.offer_availability(performance=performance, now=now, expire_holds=False)
     if availability["state"] != "available" or quantity > availability["available_quantity"]:
@@ -137,6 +139,8 @@ def validate_quote(*, performance_id, quote_token, now=None, expire_holds=True):
             raise QuoteError("quote_changed", "La oferta dejó de estar disponible. Revisá una nueva cotización.", status=409) from error
         if error.code in {"coupon_exhausted", "invalid_coupon"}:
             raise QuoteError(error.code, error.message, fields=error.fields, status=409) from error
+        if error.code == "invalid_quantity":
+            raise QuoteError("quote_changed", error.message, fields=error.fields, status=409) from error
         raise QuoteError("quote_changed", "La oferta cambió. Revisá una nueva cotización.", availability=error.availability, status=409) from error
     if current != previous:
         raise QuoteError("quote_changed", "El precio o la disponibilidad cambió. Revisá una nueva cotización.", status=409)

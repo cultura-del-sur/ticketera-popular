@@ -7,6 +7,7 @@ from django.db import transaction
 
 from access import services as access_services
 from pricing.money import money_string, parse_ars
+from platform_config.services import get_max_tickets_per_order
 
 from .models import Event, Performance
 from .services import EventValidationError, get_event
@@ -118,10 +119,11 @@ def save_performance(*, actor, venue_id, event_id, active_venue_id, data, perfor
     ):
         errors["sales_open_at_local"] = "La apertura de venta debe ser antes de la función."
     capacity = data.get("capacity", None if creating else performance.capacity)
+    max_quantity = get_max_tickets_per_order()
     if type(capacity) is not int or capacity <= 0:
         errors["capacity"] = "Ingresá una capacidad positiva."
-    elif capacity < event.max_tickets_per_order:
-        errors["capacity"] = "La capacidad no puede ser menor que el máximo por pedido del evento."
+    elif (creating or capacity != performance.capacity) and capacity < max_quantity:
+        errors["capacity"] = f"La capacidad no puede ser menor que el máximo global de {max_quantity} entradas por pedido."
     elif not creating and capacity < performance.capacity:
         from cash_sales.services import occupied_capacity
         from checkout.services import expire_holds_for_performance

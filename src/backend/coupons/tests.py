@@ -25,8 +25,7 @@ class CouponTests(TestCase):
         access_services.grant_venue_admin(actor=self.platform, user=self.manager, venue=self.venue)
         access_services.grant_venue_admin(actor=self.platform, user=self.other, venue=self.other_venue)
         self.event = Event.objects.create(
-            venue=self.venue, title="Obra", description="Una obra", service_charge="100.00",
-            max_tickets_per_order=4, status="public", publication_at=timezone.now() - timedelta(days=1),
+            venue=self.venue, title="Obra", description="Una obra", service_charge="100.00", status="public", publication_at=timezone.now() - timedelta(days=1),
         )
         self.performance = Performance.objects.create(
             event=self.event, starts_at=timezone.now() + timedelta(days=5),

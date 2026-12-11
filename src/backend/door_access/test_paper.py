@@ -33,7 +33,7 @@ class PaperAdmissionTests(TestCase):
         now = timezone.now()
         self.event = Event.objects.create(
             venue=self.venue, title="Concierto", description="En vivo", status="public",
-            publication_at=now - timedelta(days=1), max_tickets_per_order=4,
+            publication_at=now - timedelta(days=1),
         )
         self.performance = Performance.objects.create(
             event=self.event, starts_at=now + timedelta(days=1), capacity=20,

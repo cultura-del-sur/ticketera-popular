@@ -16,6 +16,7 @@ from pricing.money import money_string, rate_or_money
 from catalog.models import Performance
 from coupons.models import Coupon
 from pricing import services as pricing_services
+from platform_config.services import get_max_tickets_per_order
 
 from .models import Order
 
@@ -164,10 +165,11 @@ def reserve_order(*, performance_id, data):
             raise OrderError("sales_closed", "La venta online para esta función cerró.", status=409)
         previous = _decoded_quote(quote_token=quote_token, performance_id=identifier)
         quantity = previous.get("quantity")
-        if type(quantity) is not int or quantity <= 0 or quantity > event.max_tickets_per_order:
+        max_quantity = get_max_tickets_per_order()
+        if type(quantity) is not int or quantity <= 0 or quantity > max_quantity:
             raise OrderError(
-                "invalid_quantity", f"El máximo por pedido es {event.max_tickets_per_order} entradas.",
-                fields={"quantity": f"Elegí entre 1 y {event.max_tickets_per_order}."},
+                "invalid_quantity", f"El máximo por pedido es {max_quantity} entradas.",
+                fields={"quantity": f"Elegí entre 1 y {max_quantity}."},
             )
         coupon = None
         coupon_id = previous.get("coupon_id")

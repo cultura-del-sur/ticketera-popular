@@ -6,7 +6,7 @@ from django.core.exceptions import ValidationError
 from django.db import transaction
 
 from access import services as access_services
-from platform_config.services import get_default_service_charge
+from platform_config.services import get_default_service_charge, get_max_tickets_per_order
 from pricing.money import money_string
 
 from .models import Event, EventArtist, EventImage
@@ -20,7 +20,7 @@ class EventValidationError(Exception):
 
 def _validate(data, *, creating, current=None):
     errors = {}
-    allowed = {"title", "description", "is_active", "service_charge", "default_price", "max_tickets_per_order", "artists", "images"}
+    allowed = {"title", "description", "is_active", "service_charge", "default_price", "artists", "images"}
     for field in data.keys() - allowed:
         errors[field] = "Campo desconocido."
 
@@ -48,13 +48,6 @@ def _validate(data, *, creating, current=None):
         default_price = parse_ars(default_price)
         if default_price is None or default_price <= ZERO:
             errors["default_price"] = "Ingresá un precio positivo en ARS o dejalo vacío."
-    order_limit = data.get("max_tickets_per_order", current.max_tickets_per_order if current else 1)
-    if type(order_limit) is not int or order_limit <= 0:
-        errors["max_tickets_per_order"] = "Ingresá un máximo positivo por pedido."
-    elif current and not current._state.adding:
-        smallest_capacity = current.performances.order_by("capacity").values_list("capacity", flat=True).first()
-        if smallest_capacity is not None and order_limit > smallest_capacity:
-            errors["max_tickets_per_order"] = "El máximo no puede superar la capacidad de una función."
 
     for list_name in ("artists", "images"):
         if creating or list_name in data:
@@ -109,7 +102,7 @@ def _scoped_venue(*, actor, venue_id, active_venue_id):
 
 def event_defaults(*, actor, venue_id, active_venue_id):
     _scoped_venue(actor=actor, venue_id=venue_id, active_venue_id=active_venue_id)
-    return {"service_charge": money_string(get_default_service_charge())}
+    return {"service_charge": money_string(get_default_service_charge()), "max_tickets_per_order": get_max_tickets_per_order()}
 
 
 def list_events(*, actor, venue_id, active_venue_id):
@@ -146,7 +139,7 @@ def save_event(*, actor, venue_id, data, active_venue_id, event_id=None):
         if event is None:
             raise access_services.AccessDenied("No tenés acceso a este evento.")
     event.service_charge, event.default_price = _validate(data, creating=creating, current=event)
-    for field in ("title", "description", "is_active", "max_tickets_per_order"):
+    for field in ("title", "description", "is_active"):
         if field in data:
             setattr(event, field, data[field].strip() if field in {"title", "description"} else data[field])
     event.save()

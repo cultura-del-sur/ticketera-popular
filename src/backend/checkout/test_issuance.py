@@ -24,7 +24,7 @@ class InvitationIssuanceTests(TestCase):
         venue = Venue.objects.create(name="El Taller")
         event = Event.objects.create(
             venue=venue, title="Invitaciones", description="Función",
-            service_charge="10.00", max_tickets_per_order=3,
+            service_charge="10.00",
             status="public", publication_at=now - timedelta(days=1),
         )
         self.performance = Performance.objects.create(

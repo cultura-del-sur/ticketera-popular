@@ -61,7 +61,7 @@ class EventManagementTests(TestCase):
         self.login(self.manager, self.venue)
         defaults = self.client.get(f"{self.list_url}defaults/")
         self.assertEqual(defaults.status_code, 200)
-        self.assertEqual(defaults.json(), {"service_charge": "1000.00"})
+        self.assertEqual(defaults.json(), {"service_charge": "1000.00", "max_tickets_per_order": 6})
         self.assertEqual(defaults["Cache-Control"], "no-store")
         without_charge = {key: value for key, value in self.payload.items() if key != "service_charge"}
         first = self.post(self.list_url, without_charge)
@@ -173,7 +173,7 @@ class EventManagementTests(TestCase):
 class EventEditTests(TestCase):
     """Bug 6.20: editing an event saves, or names the failing field."""
 
-    EDITABLE = ("title", "description", "service_charge", "default_price", "max_tickets_per_order", "artists", "images", "is_active")
+    EDITABLE = ("title", "description", "service_charge", "default_price", "artists", "images", "is_active")
 
     def setUp(self):
         users = get_user_model()
@@ -187,8 +187,7 @@ class EventEditTests(TestCase):
                 "title": "Noche de música", "description": "Encuentro en El Taller",
                 "artists": [{"name": "Lula", "email": "lula@example.com"}],
                 "images": [{"url": "https://example.com/cartel.jpg", "alt": "Noche de música"}],
-                "service_charge": "250.00", "default_price": "5000.00", "max_tickets_per_order": 4,
-            },
+                "service_charge": "250.00", "default_price": "5000.00", },
         )
         self.performance = performances.save_performance(
             actor=self.manager, venue_id=self.venue.id, active_venue_id=self.venue.id, event_id=self.event.id,
@@ -214,6 +213,13 @@ class EventEditTests(TestCase):
         self.performance.refresh_from_db()
         return (self.performance.starts_at, self.performance.capacity, self.performance.base_price, self.performance.status)
 
+    def test_event_api_has_no_order_limit_field(self):
+        read = self.client.get(self.preview_url).json()
+        self.assertNotIn("max_tickets_per_order", read)
+        rejected = self.patch({"max_tickets_per_order": 7})
+        self.assertEqual(rejected.status_code, 400)
+        self.assertIn("max_tickets_per_order", rejected.json()["fields"])
+
     def test_echoing_the_preview_body_names_every_read_only_key(self):
         read = self.client.get(self.preview_url).json()
         response = self.patch({**read, "title": "Noche de música II"})
@@ -234,13 +240,11 @@ class EventEditTests(TestCase):
             {"service_charge": "100.00"},
             {"default_price": "6500.00"},
             {"default_price": None},
-            {"max_tickets_per_order": 6},
             {"artists": [{"name": "Lula", "email": ""}, {"name": "Banda Sur", "email": "banda@example.com"}]},
             {"images": []},
             {
                 "title": "Todo junto", "description": "Todo cambia", "service_charge": "300.00",
-                "default_price": "7000.00", "max_tickets_per_order": 2,
-                "artists": [{"name": "Sola", "email": ""}],
+                "default_price": "7000.00", "artists": [{"name": "Sola", "email": ""}],
                 "images": [{"url": "https://example.com/otro.jpg", "alt": "Todo junto"}],
             },
         ):
@@ -268,8 +272,6 @@ class EventEditTests(TestCase):
             ({"service_charge": "10000000000.00"}, "service_charge"),
             ({"default_price": "0.00"}, "default_price"),
             ({"default_price": "-1.00"}, "default_price"),
-            ({"max_tickets_per_order": 0}, "max_tickets_per_order"),
-            ({"max_tickets_per_order": 81}, "max_tickets_per_order"),  # above the performance's capacity of 80
             ({"is_active": "si"}, "is_active"),
         ):
             with self.subTest(changes=changes):

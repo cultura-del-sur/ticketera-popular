@@ -27,8 +27,7 @@ class QuoteTests(TestCase):
             data={
                 "title": "Música", "description": "En vivo", "artists": [{"name": "Lula"}],
                 "images": [], "service_charge": "125.00",
-                "max_tickets_per_order": 3,
-            },
+                },
         )
         now = timezone.now()
         self.event.status = "public"
@@ -82,7 +81,7 @@ class QuoteTests(TestCase):
         self.assertEqual(quote["total"], "3.03")
 
     def test_invalid_or_unavailable_quantity_has_clear_error(self):
-        for quantity in (0, 4, True, "2"):
+        for quantity in (0, 7, True, "2"):
             response = self.post(self.quote_url, {"quantity": quantity})
             self.assertEqual(response.status_code, 400)
             self.assertEqual(response.json()["code"], "invalid_quantity")
@@ -92,6 +91,25 @@ class QuoteTests(TestCase):
         unavailable = self.post(self.quote_url, {"quantity": 2})
         self.assertEqual(unavailable.status_code, 409)
         self.assertEqual(unavailable.json()["availability"]["available_quantity"], 1)
+
+    def test_global_limit_six_rejects_seven_and_names_six(self):
+        from platform_config.models import ConfigEntry
+        ConfigEntry.objects.filter(key="MAX_TICKETS_PER_ORDER").update(value="6")
+        response = self.post(self.quote_url, {"quantity": 7})
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(response.json()["code"], "invalid_quantity")
+        self.assertIn("6", response.json()["message"])
+        self.assertIn("6", response.json()["fields"]["quantity"])
+
+    def test_validation_names_new_global_limit_for_old_quote(self):
+        from platform_config.models import ConfigEntry
+        ConfigEntry.objects.filter(key="MAX_TICKETS_PER_ORDER").update(value="8")
+        old = self.post(self.quote_url, {"quantity": 7}).json()
+        ConfigEntry.objects.filter(key="MAX_TICKETS_PER_ORDER").update(value="6")
+        response = self.post(self.validate_url, {"quote_token": old["quote_token"]})
+        self.assertEqual(response.status_code, 409)
+        self.assertEqual(response.json()["code"], "quote_changed")
+        self.assertIn("6", response.json()["message"])
 
     def test_old_quote_rejected_when_price_or_fee_changes(self):
         old = self.post(self.quote_url, {"quantity": 2}).json()
