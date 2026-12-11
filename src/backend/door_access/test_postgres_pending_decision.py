@@ -36,12 +36,12 @@ class PostgreSQLPendingDecisionRace(TransactionTestCase):
         DoorControl.objects.create(performance=performance, mode=DoorControl.Mode.PAPER,
                                    online_sales_closed_at=now, closed_by=manager, locked_at=now)
         order = Order.objects.create(
-            performance=performance, stage_id_snapshot=uuid.uuid4(),
+            performance=performance,
             idempotency_key=uuid.uuid4(), request_fingerprint="x" * 64,
             buyer_name="Pablo", buyer_email="pablo@example.com", status=Order.Status.HELD,
             quantity=1, currency="ARS", unit_original_price="100.00",
             original_price="100.00", service_fee="0.00", total="100.00",
-            fee_kind="fixed", fee_value="0.00", payment_required=True,
+            service_charge="0.00", payment_required=True,
             expires_at=now + timedelta(minutes=15),
         )
         destination = PaymentDestination.objects.create(

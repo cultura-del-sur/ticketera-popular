@@ -9,7 +9,7 @@ from django.test import TestCase
 from django.utils import timezone
 
 from access.models import Venue
-from catalog.models import Event, Performance, SalesStage
+from catalog.models import Event, Performance
 from coupons.models import Coupon
 from pricing import services as pricing_services
 from payments.models import PaymentDestination
@@ -24,16 +24,12 @@ class InvitationIssuanceTests(TestCase):
         venue = Venue.objects.create(name="El Taller")
         event = Event.objects.create(
             venue=venue, title="Invitaciones", description="Función",
-            fee_kind="fixed", fee_value="10.00", max_tickets_per_order=3,
+            service_charge="10.00",
             status="public", publication_at=now - timedelta(days=1),
         )
         self.performance = Performance.objects.create(
             event=event, starts_at=now + timedelta(days=3), capacity=5,
             base_price="100.00", status="public", publication_at=now - timedelta(days=1),
-        )
-        self.stage = SalesStage.objects.create(
-            performance=self.performance, position=0, opens_at=now - timedelta(days=1),
-            price="100.00", allocation=5,
         )
         self.coupon = Coupon.objects.create(
             event=event, code="FREE100", kind="percent", value=10000, max_ticket_uses=5,
@@ -95,8 +91,8 @@ class InvitationIssuanceTests(TestCase):
         self.assertEqual((self.coupon.reserved_uses, self.coupon.redeemed_uses), (1, 0))
 
     def test_fixed_coupon_with_zero_fee_reserves_and_issues_without_payment_destination(self):
-        self.performance.event.fee_value = 0
-        self.performance.event.save(update_fields=["fee_value"])
+        self.performance.event.service_charge = 0
+        self.performance.event.save(update_fields=["service_charge"])
         fixed = Coupon.objects.create(
             event=self.performance.event, code="FIJOGRATIS", kind="fixed",
             value="200.00", max_ticket_uses=2,

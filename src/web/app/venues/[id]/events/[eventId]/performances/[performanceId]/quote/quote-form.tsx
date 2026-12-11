@@ -28,13 +28,24 @@ export function QuoteForm({ performanceId, maxQuantity }: { performanceId: strin
   async function recalculate(next: number, code = couponCode) {
     const version = ++requestVersion.current;
     setQuantity(next); setConfirmed(false); setQuote(null); setOrder(null); setTickets([]); setMessage(""); setErrorCode(null); reservationKey.current = null;
-    if (!Number.isInteger(next) || next < 1 || next > maxQuantity) return;
+    if (!Number.isInteger(next) || next < 1 || next > maxQuantity) {
+      setChecking(false);
+      if (next > maxQuantity) setMessage(`El máximo por pedido es ${maxQuantity} entradas.`);
+      return;
+    }
     setChecking(true);
     const result = await requestQuote(performanceId, next, code.trim().toUpperCase());
     if (version !== requestVersion.current) return;
     setChecking(false);
     if (!result.ok) { setErrorCode(result.code); setMessage(result.message); return; }
     setQuote(result.quote);
+  }
+
+  function changeQuantity(event: React.ChangeEvent<HTMLInputElement>) {
+    const input = event.currentTarget;
+    // A number input keeps "01" when React compares it numerically with 1.
+    input.value = input.value.replace(/^0+(?=\d)/, "");
+    void recalculate(Number(input.value));
   }
 
   async function continueReview() {
@@ -48,11 +59,9 @@ export function QuoteForm({ performanceId, maxQuantity }: { performanceId: strin
       setConfirmed(false);
       setQuote(null);
       setErrorCode(result.code);
-      setMessage(result.availability?.state === "paused"
-        ? "Esta etapa agotó sus entradas. La venta se reanudará cuando abra la siguiente etapa."
-        : result.code === "quote_changed"
-          ? "La etapa, el precio o el cupón cambió. Pedí una nueva cotización para revisarla antes de continuar."
-          : result.message);
+      setMessage(result.code === "quote_changed" && !result.message.includes("máximo")
+        ? "La disponibilidad, el precio o el cupón cambió. Pedí una nueva cotización para revisarla antes de continuar."
+        : result.message);
       return;
     }
     setQuote(result.quote);
@@ -69,7 +78,7 @@ export function QuoteForm({ performanceId, maxQuantity }: { performanceId: strin
     if (!result.ok) {
       setErrorCode(result.code);
       setMessage(result.message);
-      if (["quote_changed", "invalid_coupon", "coupon_exhausted", "offer_unavailable"].includes(result.code)) {
+      if (["quote_changed", "invalid_quantity", "invalid_coupon", "coupon_exhausted", "offer_unavailable"].includes(result.code)) {
         setQuote(null); setConfirmed(false); reservationKey.current = null;
       }
       return;
@@ -97,13 +106,13 @@ export function QuoteForm({ performanceId, maxQuantity }: { performanceId: strin
   }
 
   return <div className="public-quote-form space-y-5">
-    <label className="block font-medium">Cantidad de entradas (máximo {maxQuantity})<input type="number" min="1" max={maxQuantity} step="1" value={quantity} onChange={(e) => recalculate(Number(e.target.value))} className="mt-1 block w-full rounded-md border px-3 py-2 sm:max-w-40" /></label>
+    <label className="block font-medium">Cantidad de entradas (máximo {maxQuantity} entradas por pedido)<input type="number" min="1" max={maxQuantity} step="1" value={quantity} onChange={changeQuantity} className="mt-1 block w-full rounded-md border px-3 py-2 sm:max-w-40" /></label>
     <label className="block font-medium">Código de cupón o invitación, opcional<input value={couponCode} onChange={(e) => { requestVersion.current += 1; setCouponCode(e.target.value.toUpperCase()); setQuote(null); setConfirmed(false); setOrder(null); setTickets([]); reservationKey.current = null; setMessage(""); setErrorCode(null); }} className="mt-1 block w-full rounded-md border px-3 py-2 sm:max-w-xs" /></label>
     {message && <Alert>{message}</Alert>}
     {errorCode && !quote && !checking && <div className="flex flex-wrap gap-2" aria-label="Opciones para recuperar la cotización"><Button type="button" variant="outline" onClick={() => recalculate(quantity)}>Consultar precio actual</Button>{couponCode && <Button type="button" variant="outline" onClick={() => { setCouponCode(""); recalculate(quantity, ""); }}>Quitar cupón y consultar</Button>}</div>}
     {checking && <p role="status">Verificando precio y disponibilidad…</p>}
     {!quote && !checking && !errorCode && <Button type="button" onClick={() => recalculate(quantity)}>Consultar precio</Button>}
-    {quote && <section aria-label="Desglose de precio" className="public-price-breakdown rounded-md border p-4"><h2 className="text-lg font-semibold">Desglose de precio</h2><dl className="mt-3 grid grid-cols-[1fr_auto] gap-x-4 gap-y-2"><dt>Precio original por entrada</dt><dd>{money(quote.unit_original_price)}</dd><dt>Cantidad</dt><dd>{quote.quantity}</dd><dt>Precio original de entradas</dt><dd>{money(quote.original_price)}</dd><dt>Descuento{quote.coupon_code ? ` (${quote.coupon_code})` : ""}</dt><dd>{money(quote.discount)}</dd><dt>Cargo de servicio</dt><dd>{money(quote.service_fee)}</dd><dt className="border-t pt-2 text-lg font-bold">Total</dt><dd className="border-t pt-2 text-lg font-bold" aria-live="polite">{money(quote.total)}</dd></dl>{!quote.payment_required && <p className="mt-3 font-medium">Invitación gratuita: no se necesita pago.</p>}</section>}
+    {quote && <section aria-label="Desglose de precio" className="public-price-breakdown rounded-md border p-4"><h2 className="text-lg font-semibold">Desglose de precio</h2><dl className="mt-3 grid grid-cols-[1fr_auto] gap-x-4 gap-y-2"><dt>Precio original por entrada</dt><dd>{money(quote.unit_original_price)}</dd><dt>Cargo de servicio por entrada</dt><dd>{money(quote.service_charge)}</dd><dt>Cantidad</dt><dd>{quote.quantity}</dd><dt>Precio original de entradas</dt><dd>{money(quote.original_price)}</dd><dt>Descuento{quote.coupon_code ? ` (${quote.coupon_code})` : ""}</dt><dd>{money(quote.discount)}</dd><dt>Cargo de servicio aplicado</dt><dd>{money(quote.service_fee)}</dd><dt className="border-t pt-2 text-lg font-bold">Total</dt><dd className="border-t pt-2 text-lg font-bold" aria-live="polite">{money(quote.total)}</dd></dl>{!quote.payment_required && <p className="mt-3 font-medium">Invitación gratuita: no se necesita pago.</p>}</section>}
     {quote && !confirmed && <Button type="button" disabled={checking} onClick={continueReview}>Verificar precio antes de continuar</Button>}
     {confirmed && quote && !order && <form onSubmit={reserve} className="public-buyer-form space-y-4 rounded-md border p-4"><h2 className="font-semibold">Reservar entradas por 15 minutos</h2><label className="block">Nombre de quien compra<input required value={buyerName} onChange={(e) => setBuyerName(e.target.value)} className="mt-1 block w-full rounded-md border px-3 py-2" /></label><label className="block">Correo para recibir las entradas<input type="email" required value={buyerEmail} onChange={(e) => setBuyerEmail(e.target.value)} className="mt-1 block w-full rounded-md border px-3 py-2" /></label><Button type="submit" disabled={checking}>Reservar {quote.quantity} entrada{quote.quantity === 1 ? "" : "s"}</Button></form>}
     {order?.status === "held" && <Alert>Reserva confirmada: {order.id}. Vence el {new Date(order.expires_at).toLocaleString("es-AR")}. Total reservado: {money(order.price.total)}. Guardá esta referencia.</Alert>}

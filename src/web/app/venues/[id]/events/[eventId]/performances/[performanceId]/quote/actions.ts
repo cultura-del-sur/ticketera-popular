@@ -5,15 +5,13 @@ import { apiBase } from "@/lib/api";
 export type Quote = {
   currency: "ARS";
   performance_id: string;
-  stage_id: string;
   quantity: number;
   unit_original_price: string;
   original_price: string;
   discount: string;
   service_fee: string;
   total: string;
-  fee_kind: "fixed" | "percent";
-  fee_value: string | number;
+  service_charge: string;
   coupon_id: string | null;
   coupon_code: string | null;
   coupon_kind: "fixed" | "percent" | null;

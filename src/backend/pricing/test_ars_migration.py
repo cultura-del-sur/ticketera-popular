@@ -132,3 +132,24 @@ class DecimalArsMigrationTests(SimpleTestCase):
         total_before = sum(row.total_minor for row in (fixed_order, percent_order, uncouponed_order))
         self.assertEqual(fixed.total + percent.total + uncouponed.total + cash.collected,
                          Decimal(total_before + sale.collected_minor) / 100)
+
+        new_apps.get_model("payments", "PaymentException").objects.using(alias).create(
+            order_id=fixed.pk, reason="stage_unavailable",
+        )
+        open_sales_apps = MigrationExecutor(connection).migrate([
+            ("catalog", "0007_sales_opening"),
+            ("payments", "0006_remove_stage_exception"),
+        ]).apps
+        open_performance = open_sales_apps.get_model("catalog", "Performance").objects.using(alias).get(pk=performance.pk)
+        self.assertIsNone(open_performance.sales_open_at)
+        self.assertEqual(open_performance.base_price, Decimal("10000.00"))
+        with self.assertRaises(LookupError):
+            open_sales_apps.get_model("catalog", "SalesStage")
+        saved_order = open_sales_apps.get_model("checkout", "Order").objects.using(alias).get(pk=fixed.pk)
+        self.assertEqual(saved_order.total, fixed.total)
+        self.assertEqual(saved_order.performance_id, performance.pk)
+        self.assertFalse(hasattr(saved_order, "stage_id"))
+        self.assertFalse(hasattr(saved_order, "stage_id_snapshot"))
+        self.assertEqual(open_sales_apps.get_model("payments", "PaymentException").objects.using(alias).get(
+            order_id=fixed.pk,
+        ).reason, "sales_closed")

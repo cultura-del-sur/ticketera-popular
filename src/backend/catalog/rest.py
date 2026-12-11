@@ -1,12 +1,13 @@
 from django.utils import timezone
 from rest_framework import permissions, viewsets
+from rest_framework.decorators import action
 from rest_framework.response import Response
 
 from access import services as access_services
 
 from . import event_table, services
 
-from pricing.money import money_string, rate_or_money
+from pricing.money import money_string
 
 
 
@@ -22,10 +23,8 @@ def event_data(event):
         "is_active": event.is_active,
         "status": publication_status["state"],
         "publication_status": publication_status,
-        "fee_kind": event.fee_kind,
-        "fee_value": rate_or_money(event.fee_kind, event.fee_value),
+        "service_charge": money_string(event.service_charge),
         "default_price": money_string(event.default_price),
-        "max_tickets_per_order": event.max_tickets_per_order,
         "artists": [{"name": artist.name, "email": artist.email} for artist in event.artists.all()],
         "images": [{"url": image.url, "alt": image.alt} for image in event.images.all()],
     }
@@ -42,6 +41,14 @@ def _run(command):
 
 class EventViewSet(viewsets.ViewSet):
     permission_classes = [permissions.IsAuthenticated]
+
+    @action(detail=False, methods=["get"])
+    def defaults(self, request, venue_pk=None):
+        result = _run(lambda: services.event_defaults(
+            actor=request.user, venue_id=venue_pk,
+            active_venue_id=request.session.get("active_venue_id"),
+        ))
+        return result if isinstance(result, Response) else Response(result, headers={"Cache-Control": "no-store"})
 
     def list(self, request, venue_pk=None):
         # One instant for filtering and for every row's publication status, so «Programado» never lists a public row.

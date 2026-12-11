@@ -7,10 +7,6 @@ from pricing.money import NONNEGATIVE
 
 
 class Event(models.Model):
-    class FeeKind(models.TextChoices):
-        FIXED = "fixed", "Importe fijo"
-        PERCENT = "percent", "Porcentaje"
-
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     venue = models.ForeignKey("access.Venue", on_delete=models.PROTECT, related_name="events")
     title = models.CharField(max_length=200)
@@ -20,11 +16,8 @@ class Event(models.Model):
     status = models.CharField(max_length=20, default="draft")
     publication_at = models.DateTimeField(null=True, blank=True)
     hidden_at = models.DateTimeField(null=True, blank=True)
-    fee_kind = models.CharField(max_length=10, choices=FeeKind.choices, default=FeeKind.FIXED)
-    # Fixed: ARS. Percent: basis points, e.g. 1000 = 10%.
-    fee_value = models.DecimalField(max_digits=12, decimal_places=2, validators=NONNEGATIVE, default=0)
+    service_charge = models.DecimalField(max_digits=12, decimal_places=2, validators=NONNEGATIVE, default=0)
     default_price = models.DecimalField(max_digits=12, decimal_places=2, validators=NONNEGATIVE, null=True, blank=True)
-    max_tickets_per_order = models.PositiveIntegerField(default=1)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -32,7 +25,7 @@ class Event(models.Model):
         ordering = ["-created_at", "id"]
         constraints = [
             models.CheckConstraint(
-                condition=models.Q(fee_value__gte=0, default_price__gte=0), name="event_amounts_nonnegative",
+                condition=models.Q(service_charge__gte=0, default_price__gte=0), name="event_amounts_nonnegative",
             ),
         ]
 
@@ -66,6 +59,7 @@ class Performance(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     event = models.ForeignKey(Event, on_delete=models.PROTECT, related_name="performances")
     starts_at = models.DateTimeField()
+    sales_open_at = models.DateTimeField(null=True, blank=True)
     capacity = models.PositiveIntegerField()
     base_price = models.DecimalField(max_digits=12, decimal_places=2, validators=NONNEGATIVE)
     # Story 2.4 adds publication transitions. A new performance is always private.
@@ -86,24 +80,3 @@ class Performance(models.Model):
 
     def __str__(self):
         return f"{self.event.title} — {self.starts_at}"
-
-
-class SalesStage(models.Model):
-    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
-    performance = models.ForeignKey(Performance, on_delete=models.PROTECT, related_name="sales_stages")
-    position = models.PositiveIntegerField()
-    opens_at = models.DateTimeField()
-    price = models.DecimalField(max_digits=12, decimal_places=2, validators=NONNEGATIVE)
-    allocation = models.PositiveIntegerField()
-    # Checkout updates this under the performance lock; rollover can make it
-    # larger than this stage's own allocation.
-    claimed_quantity = models.PositiveIntegerField(default=0)
-
-    class Meta:
-        ordering = ["position", "id"]
-        constraints = [
-            models.UniqueConstraint(fields=["performance", "position"], name="stage_unique_position"),
-            models.UniqueConstraint(fields=["performance", "opens_at"], name="stage_unique_opening"),
-            models.CheckConstraint(condition=models.Q(price__gt=0), name="stage_positive_price"),
-            models.CheckConstraint(condition=models.Q(allocation__gt=0), name="stage_positive_allocation"),
-        ]
