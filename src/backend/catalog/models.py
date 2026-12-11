@@ -1,9 +1,10 @@
 import uuid
 
 from django.conf import settings
+from django.core.validators import MinValueValidator
 from django.db import models
 
-from pricing.money import NONNEGATIVE
+from pricing.money import CENT, NONNEGATIVE
 
 
 class Event(models.Model):
@@ -80,3 +81,18 @@ class Performance(models.Model):
 
     def __str__(self):
         return f"{self.event.title} — {self.starts_at}"
+
+
+class PriceCategory(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    performance = models.ForeignKey(Performance, on_delete=models.CASCADE, related_name="price_categories")
+    name = models.CharField(max_length=100)
+    amount = models.DecimalField(max_digits=12, decimal_places=2, validators=[MinValueValidator(CENT)])
+    position = models.PositiveIntegerField()
+
+    class Meta:
+        ordering = ["position", "id"]
+        constraints = [
+            models.UniqueConstraint(fields=["performance", "name"], name="price_category_unique_name"),
+            models.CheckConstraint(condition=models.Q(amount__gt=0), name="price_category_positive_amount"),
+        ]
