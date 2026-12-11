@@ -6,6 +6,7 @@ from django.test import TestCase
 
 from access import services as access_services
 from access.models import Venue
+from platform_config.models import ConfigEntry
 
 from . import performances, services
 from .models import Event, EventArtist, EventImage
@@ -26,8 +27,7 @@ class EventManagementTests(TestCase):
             "description": "Encuentro en El Taller",
             "artists": [{"name": "Lula", "email": "lula@example.com"}, {"name": "Banda Sur", "email": ""}],
             "images": [{"url": "https://example.com/cartel.jpg", "alt": "Cartel de la noche"}],
-            "fee_kind": "percent",
-            "fee_value": 1000,
+            "service_charge": "125.00",
         }
         self.list_url = f"/api/v1/venues/{self.venue.id}/events/"
 
@@ -43,20 +43,41 @@ class EventManagementTests(TestCase):
     def patch(self, url, payload):
         return self.client.patch(url, data=json.dumps(payload), content_type="application/json")
 
-    def test_create_draft_with_artists_images_and_separate_fee(self):
+    def test_create_draft_with_artists_images_and_fixed_charge(self):
         self.login(self.manager, self.venue)
         response = self.post(self.list_url, self.payload)
         self.assertEqual(response.status_code, 201)
         result = response.json()
         self.assertEqual(result["venue_id"], str(self.venue.id))
         self.assertEqual(result["status"], "draft")
-        self.assertEqual(result["fee_kind"], "percent")
-        self.assertEqual(result["fee_value"], 1000)
+        self.assertEqual(result["service_charge"], "125.00")
         self.assertEqual(result["artists"], self.payload["artists"])
         self.assertEqual(result["images"], self.payload["images"])
         self.assertEqual(Event.objects.count(), 1)
         self.assertEqual(EventArtist.objects.count(), 2)
         self.assertEqual(EventImage.objects.count(), 1)
+
+    def test_default_is_shown_before_create_and_snapshotted_on_each_event(self):
+        self.login(self.manager, self.venue)
+        defaults = self.client.get(f"{self.list_url}defaults/")
+        self.assertEqual(defaults.status_code, 200)
+        self.assertEqual(defaults.json(), {"service_charge": "1000.00"})
+        self.assertEqual(defaults["Cache-Control"], "no-store")
+        without_charge = {key: value for key, value in self.payload.items() if key != "service_charge"}
+        first = self.post(self.list_url, without_charge)
+        self.assertEqual(first.status_code, 201)
+        self.assertEqual(first.json()["service_charge"], "1000.00")
+        ConfigEntry.objects.filter(key="DEFAULT_SERVICE_CHARGE").update(value="250.00")
+        self.assertEqual(self.client.get(f"{self.list_url}defaults/").json()["service_charge"], "250.00")
+        second = self.post(self.list_url, without_charge)
+        self.assertEqual(second.status_code, 201)
+        self.assertEqual(second.json()["service_charge"], "250.00")
+        detail = f"{self.list_url}{first.json()['id']}/"
+        self.assertEqual(self.patch(detail, {"title": "Nuevo título"}).json()["service_charge"], "1000.00")
+
+    def test_defaults_endpoint_obeys_venue_access(self):
+        self.login(self.other, self.other_venue)
+        self.assertEqual(self.client.get(f"{self.list_url}defaults/").status_code, 403)
 
     def test_update_and_deactivate_reflect_on_authorized_read(self):
         event = services.save_event(actor=self.manager, venue_id=self.venue.id, active_venue_id=self.venue.id, data=self.payload)
@@ -64,7 +85,7 @@ class EventManagementTests(TestCase):
         detail = f"{self.list_url}{event.id}/"
         response = self.patch(detail, {
             "title": "Nueva noche", "is_active": False,
-            "fee_kind": "fixed", "fee_value": "250.00",
+            "service_charge": "250.00",
             "artists": [{"name": "Lula", "email": "nuevo@example.com"}],
         })
         self.assertEqual(response.status_code, 200)
@@ -72,20 +93,20 @@ class EventManagementTests(TestCase):
         self.assertEqual(result["title"], "Nueva noche")
         self.assertFalse(result["is_active"])
         self.assertEqual(result["status"], "hidden")
-        self.assertEqual(result["fee_value"], "250.00")
+        self.assertEqual(result["service_charge"], "250.00")
         self.assertEqual(result["artists"], [{"name": "Lula", "email": "nuevo@example.com"}])
         self.assertEqual(result["images"], self.payload["images"])
 
-    def test_changing_fee_units_requires_an_explicit_decimal_string(self):
+    def test_charge_requires_an_explicit_decimal_string(self):
         event = services.save_event(actor=self.manager, venue_id=self.venue.id, active_venue_id=self.venue.id, data=self.payload)
         self.login(self.manager, self.venue)
         detail = f"{self.list_url}{event.id}/"
-        for changes in ({"fee_kind": "fixed"}, {"fee_kind": "fixed", "fee_value": 25000}):
+        for changes, field in (({"service_charge": 25000}, "service_charge"), ({"fee_kind": "percent"}, "fee_kind"), ({"fee_value": "250.00"}, "fee_value")):
             with self.subTest(changes=changes):
                 response = self.patch(detail, changes)
                 self.assertEqual(response.status_code, 400)
-                self.assertIn("fee_value", response.json()["fields"])
-        self.assertEqual(self.client.get(detail).json()["fee_kind"], "percent")
+                self.assertIn(field, response.json()["fields"])
+        self.assertEqual(self.client.get(detail).json()["service_charge"], "125.00")
 
     def test_other_venue_and_unknown_event_have_same_denial(self):
         event = services.save_event(actor=self.manager, venue_id=self.venue.id, active_venue_id=self.venue.id, data=self.payload)
@@ -105,18 +126,18 @@ class EventManagementTests(TestCase):
         self.login(self.manager, self.venue)
         detail = f"{self.list_url}{event.id}/"
         response = self.patch(detail, {
-            "title": "", "fee_kind": "percent", "fee_value": 12000,
+            "title": "", "service_charge": "-0.01",
             "artists": [{"name": "", "email": "bad"}],
             "images": [{"url": "broken", "alt": ""}],
         })
         self.assertEqual(response.status_code, 400)
         self.assertEqual(response.json()["code"], "invalid_request")
         self.assertEqual(set(response.json()["fields"]), {
-            "title", "fee_value", "artists.0.name", "artists.0.email", "images.0.url", "images.0.alt",
+            "title", "service_charge", "artists.0.name", "artists.0.email", "images.0.url", "images.0.alt",
         })
         event.refresh_from_db()
         self.assertEqual(event.title, self.payload["title"])
-        self.assertEqual(event.fee_value, 1000)
+        self.assertEqual(event.service_charge, 125)
         self.assertEqual(event.artists.count(), 2)
         self.assertEqual(event.images.count(), 1)
 
@@ -152,7 +173,7 @@ class EventManagementTests(TestCase):
 class EventEditTests(TestCase):
     """Bug 6.20: editing an event saves, or names the failing field."""
 
-    EDITABLE = ("title", "description", "fee_kind", "fee_value", "default_price", "max_tickets_per_order", "artists", "images", "is_active")
+    EDITABLE = ("title", "description", "service_charge", "default_price", "max_tickets_per_order", "artists", "images", "is_active")
 
     def setUp(self):
         users = get_user_model()
@@ -166,7 +187,7 @@ class EventEditTests(TestCase):
                 "title": "Noche de música", "description": "Encuentro en El Taller",
                 "artists": [{"name": "Lula", "email": "lula@example.com"}],
                 "images": [{"url": "https://example.com/cartel.jpg", "alt": "Noche de música"}],
-                "fee_kind": "fixed", "fee_value": "250.00", "default_price": "5000.00", "max_tickets_per_order": 4,
+                "service_charge": "250.00", "default_price": "5000.00", "max_tickets_per_order": 4,
             },
         )
         self.performance = performances.save_performance(
@@ -210,14 +231,14 @@ class EventEditTests(TestCase):
         for changes in (
             {"title": "Noche de música II"},
             {"description": "Otra descripción"},
-            {"fee_kind": "percent", "fee_value": 1000},
+            {"service_charge": "100.00"},
             {"default_price": "6500.00"},
             {"default_price": None},
             {"max_tickets_per_order": 6},
             {"artists": [{"name": "Lula", "email": ""}, {"name": "Banda Sur", "email": "banda@example.com"}]},
             {"images": []},
             {
-                "title": "Todo junto", "description": "Todo cambia", "fee_kind": "fixed", "fee_value": "300.00",
+                "title": "Todo junto", "description": "Todo cambia", "service_charge": "300.00",
                 "default_price": "7000.00", "max_tickets_per_order": 2,
                 "artists": [{"name": "Sola", "email": ""}],
                 "images": [{"url": "https://example.com/otro.jpg", "alt": "Todo junto"}],
@@ -243,8 +264,8 @@ class EventEditTests(TestCase):
             ({"artists": [{"name": "Lula", "email": "no-es-correo"}]}, "artists.0.email"),
             ({"artists": []}, "artists"),
             ({"images": [{"url": "no-es-url", "alt": "Cartel"}]}, "images.0.url"),
-            ({"fee_kind": "fixed", "fee_value": "-0.01"}, "fee_value"),
-            ({"fee_kind": "percent", "fee_value": 10001}, "fee_value"),
+            ({"service_charge": "-0.01"}, "service_charge"),
+            ({"service_charge": "10000000000.00"}, "service_charge"),
             ({"default_price": "0.00"}, "default_price"),
             ({"default_price": "-1.00"}, "default_price"),
             ({"max_tickets_per_order": 0}, "max_tickets_per_order"),

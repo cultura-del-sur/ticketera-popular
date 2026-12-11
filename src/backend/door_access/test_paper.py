@@ -70,7 +70,7 @@ class PaperAdmissionTests(TestCase):
             buyer_name=buyer, buyer_email="javi@example.com", status=status,
             quantity=quantity, currency="ARS", unit_original_price="100.00",
             original_price=100 * quantity, service_fee="0.00", total=100 * quantity,
-            fee_kind="fixed", fee_value="0.00", payment_required=True,
+            service_charge="0.00", payment_required=True,
             expires_at=now + timedelta(minutes=15),
             issued_at=now if status == Order.Status.ISSUED else None,
         )

@@ -214,7 +214,7 @@ class PerformanceEditTests(PerformanceTestBase):
             request_fingerprint="x" * 64, buyer_name="Lula", buyer_email="lula@example.com",
             quantity=6, unit_original_price="5000.00", original_price="30000.00",
             discount="0.00", service_fee="0.00", total="30000.00",
-            fee_kind="fixed", fee_value="0.00", payment_required=True,
+            service_charge="0.00", payment_required=True,
             expires_at=timezone.now() + timedelta(minutes=15),
         )
         response = self.patch(self.url, {"capacity": 5})

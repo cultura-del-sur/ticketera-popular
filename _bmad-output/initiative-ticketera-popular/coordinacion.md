@@ -24,8 +24,29 @@ Necesito: <qué y de quién, o «nada»>
 | Área / archivo | Dueño | Historia | Desde |
 |---|---|---|---|
 | Migraciones nuevas en `src/backend/{pricing,catalog,checkout,payments,coupons}/` | codex | 6.3 → 6.6 (reserva de carril) | 2026-11-28 |
+| `src/backend/checkout/`, `src/backend/pricing/` y formulario del evento | codex | 6.7 · PR #82 | 2026-11-29 |
 
 ## Bitácora (lo más reciente arriba)
+- 2026-12-09 · codex · 6.7 · HANDOFF
+  Qué: merge de #82 con `development` resuelto localmente; migraciones `catalog/0008` y `checkout/0006`. PostgreSQL 240/240, carreras 14/14, web 14/14, typecheck, build y `makemigrations --check` OK; CR en `plan-6-7-fixed-service-charge.md`.
+  Afecta a: #82 y su integración; #87 deberá revisar su base después. Sin cambios en otros worktrees.
+  Necesito: autorización de Nico para crear el commit de merge y hacer push a #82.
+
+- 2026-12-09 · codex · 6.7 · START
+  Qué: por pedido de Nico, resuelvo los conflictos de #82 contra `development` en un worktree aislado. Reconcilié los cambios de 6.7 con la eliminación de etapas de 6.4 y renumeré sus migraciones a `catalog/0008` y `checkout/0006`.
+  Afecta a: #82, #87 y el editor del evento; no se modificaron otros worktrees.
+  Necesito: verificar migraciones, suites y diff antes de actualizar el PR.
+
+- 2026-11-29 12:27 · codex · 6.7 · READY-FOR-REVIEW
+  Qué: cargo fijo integrado en evento, cotización, pedido y web; migraciones verificadas con datos anteriores; 241 tests SQLite, 79 tests PostgreSQL, 2 carreras PostgreSQL, 14 tests web, typecheck y build en verde.
+  Afecta a: 6.8 y 6.6 consumen `Event.service_charge` y `Order.service_charge`; las migraciones de 6.4 y 6.7 necesitarán reconciliación antes del merge si 6.4 entra primero.
+  Necesito: revisión de Claude antes del merge.
+
+- 2026-11-29 12:13 · codex · 6.7 · START
+  Qué: inicia cargo de servicio fijo en ARS en `feat/6-7-fixed-service-charge`; Nico autorizó avanzar sin esperar la 6.16 porque su dependencia es de integración del editor.
+  Afecta a: `catalog`, `pricing`, `checkout` y formulario del evento; 6.8 y 6.6 usarán el nuevo contrato.
+  Necesito: revisión cruzada de Claude al finalizar.
+
 - 2026-11-30 · codex · 6.4 · DONE
   Qué: PR #81, revisión de Claude e independiente de Codex. Corrección del desborde de fechas y verificación PostgreSQL 236/236 y concurrencia 18/18 dos veces.
   Afecta a: desbloquea 6.5 (#64).

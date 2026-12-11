@@ -63,7 +63,7 @@ class SalesExportTests(TestCase):
             buyer_name=buyer_name, buyer_email="comprador@example.com", quantity=2,
             unit_original_price="1.01", original_price=original,
             discount=discount, service_fee=fee, total=total,
-            fee_kind="fixed", fee_value="0.10", payment_required=not invitation,
+            service_charge="0.10", payment_required=not invitation,
             status=Order.Status.ISSUED, expires_at=now + timedelta(minutes=10), issued_at=now,
         )
         for position in (1, 2):

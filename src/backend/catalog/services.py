@@ -6,6 +6,8 @@ from django.core.exceptions import ValidationError
 from django.db import transaction
 
 from access import services as access_services
+from platform_config.services import get_default_service_charge
+from pricing.money import money_string
 
 from .models import Event, EventArtist, EventImage
 
@@ -18,7 +20,7 @@ class EventValidationError(Exception):
 
 def _validate(data, *, creating, current=None):
     errors = {}
-    allowed = {"title", "description", "is_active", "fee_kind", "fee_value", "default_price", "max_tickets_per_order", "artists", "images"}
+    allowed = {"title", "description", "is_active", "service_charge", "default_price", "max_tickets_per_order", "artists", "images"}
     for field in data.keys() - allowed:
         errors[field] = "Campo desconocido."
 
@@ -35,21 +37,12 @@ def _validate(data, *, creating, current=None):
     if "is_active" in data and not isinstance(data["is_active"], bool):
         errors["is_active"] = "Elegí un estado válido."
 
-    kind = data.get("fee_kind", current.fee_kind if current else Event.FeeKind.FIXED)
-    value = data.get("fee_value", current.fee_value if current else ZERO)
-    if kind not in Event.FeeKind.values:
-        errors["fee_kind"] = "Elegí importe fijo o porcentaje."
-    if current and not creating and kind in Event.FeeKind.values and kind != current.fee_kind and "fee_value" not in data:
-        errors["fee_value"] = "Ingresá el importe o porcentaje para el nuevo tipo de cargo."
-    elif kind == Event.FeeKind.PERCENT:
-        if "fee_value" not in data and current and (creating or current.fee_kind == kind):
-            value = int(value)
-        if type(value) is not int or not 0 <= value <= 10000:
-            errors["fee_value"] = "Ingresá un entero entre 0 y 10000."
+    if "service_charge" in data:
+        charge = parse_ars(data["service_charge"]) if isinstance(data["service_charge"], str) else None
     else:
-        value = parse_ars(value) if "fee_value" not in data or isinstance(value, str) else None
-        if value is None:
-            errors["fee_value"] = "Ingresá un importe válido en ARS."
+        charge = current.service_charge if not creating else get_default_service_charge()
+    if charge is None:
+        errors["service_charge"] = "Ingresá un cargo de servicio válido en ARS, mayor o igual a cero."
     default_price = data.get("default_price", current.default_price if current else None)
     if default_price is not None:
         default_price = parse_ars(default_price)
@@ -105,13 +98,18 @@ def _validate(data, *, creating, current=None):
                         errors[f"images.{index}.alt"] = "Describí la imagen en hasta 250 caracteres."
     if errors:
         raise EventValidationError(errors)
-    return value, default_price
+    return charge, default_price
 
 
 def _scoped_venue(*, actor, venue_id, active_venue_id):
     return access_services.selected_venue(
         user=actor, venue_id=venue_id, active_venue_id=active_venue_id,
     )
+
+
+def event_defaults(*, actor, venue_id, active_venue_id):
+    _scoped_venue(actor=actor, venue_id=venue_id, active_venue_id=active_venue_id)
+    return {"service_charge": money_string(get_default_service_charge())}
 
 
 def list_events(*, actor, venue_id, active_venue_id):
@@ -147,8 +145,8 @@ def save_event(*, actor, venue_id, data, active_venue_id, event_id=None):
         event = Event.objects.select_for_update().filter(venue=venue, id=identifier).first()
         if event is None:
             raise access_services.AccessDenied("No tenés acceso a este evento.")
-    event.fee_value, event.default_price = _validate(data, creating=creating, current=event)
-    for field in ("title", "description", "is_active", "fee_kind", "max_tickets_per_order"):
+    event.service_charge, event.default_price = _validate(data, creating=creating, current=event)
+    for field in ("title", "description", "is_active", "max_tickets_per_order"):
         if field in data:
             setattr(event, field, data[field].strip() if field in {"title", "description"} else data[field])
     event.save()

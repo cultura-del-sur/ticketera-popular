@@ -120,13 +120,14 @@ class PublicationTests(TestCase):
         self.assertEqual(self.client.get(self.public_url).status_code, 404)
 
     def test_public_availability_requires_both_publication_times(self):
-        self.post(self.event_publication_url, {"action": "publish"})
-        scheduled = self.post(self.performance_publication_url, {
-            "action": "publish", "publish_at_local": "2026-12-01T12:00",
-        })
-        self.assertEqual(scheduled.status_code, 200)
-        availability_url = f"/api/v1/public/performances/{self.performance.id}/availability/"
-        self.assertEqual(self.client.get(availability_url).status_code, 404)
+        with patch("catalog.publication.timezone.now", return_value=datetime(2026, 11, 26, tzinfo=dt_timezone.utc)):
+            self.post(self.event_publication_url, {"action": "publish"})
+            scheduled = self.post(self.performance_publication_url, {
+                "action": "publish", "publish_at_local": "2026-12-01T12:00",
+            })
+            self.assertEqual(scheduled.status_code, 200)
+            availability_url = f"/api/v1/public/performances/{self.performance.id}/availability/"
+            self.assertEqual(self.client.get(availability_url).status_code, 404)
         with patch("catalog.publication.timezone.now", return_value=datetime(2026, 12, 2, tzinfo=dt_timezone.utc)):
             self.assertEqual(self.client.get(availability_url).status_code, 200)
 

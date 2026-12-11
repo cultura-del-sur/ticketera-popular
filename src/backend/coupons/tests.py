@@ -25,7 +25,7 @@ class CouponTests(TestCase):
         access_services.grant_venue_admin(actor=self.platform, user=self.manager, venue=self.venue)
         access_services.grant_venue_admin(actor=self.platform, user=self.other, venue=self.other_venue)
         self.event = Event.objects.create(
-            venue=self.venue, title="Obra", description="Una obra", fee_kind="percent", fee_value=1000,
+            venue=self.venue, title="Obra", description="Una obra", service_charge="100.00",
             max_tickets_per_order=4, status="public", publication_at=timezone.now() - timedelta(days=1),
         )
         self.performance = Performance.objects.create(
@@ -95,7 +95,7 @@ class CouponTests(TestCase):
                 self.assertIn("value", response.json()["fields"])
         self.assertEqual(self.client.get(detail).json()["kind"], "percent")
 
-    def test_fixed_discount_floor_preserves_original_percentage_fee(self):
+    def test_fixed_discount_floor_preserves_service_charge(self):
         self.assertEqual(self.coupon(kind="fixed", value="2000.00", code="BIGFIXED").status_code, 201)
         quote = self.post_json(self.quote_url, {"quantity": 2, "coupon_code": "bigfixed"}).json()
         self.assertEqual(quote["original_price"], "2000.00")

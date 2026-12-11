@@ -26,7 +26,7 @@ class QuoteTests(TestCase):
             actor=manager, venue_id=venue.id, active_venue_id=venue.id,
             data={
                 "title": "Música", "description": "En vivo", "artists": [{"name": "Lula"}],
-                "images": [], "fee_kind": "fixed", "fee_value": "125.00",
+                "images": [], "service_charge": "125.00",
                 "max_tickets_per_order": 3,
             },
         )
@@ -67,10 +67,9 @@ class QuoteTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json()["unit_original_price"], "10000.00")
 
-    def test_percentage_fee_and_coupon_round_half_cent_up_per_ticket(self):
-        self.event.fee_kind = "percent"
-        self.event.fee_value = 5000
-        self.event.save(update_fields=["fee_kind", "fee_value"])
+    def test_fixed_charge_is_not_discounted_by_a_partial_coupon(self):
+        self.event.service_charge = Decimal("0.51")
+        self.event.save(update_fields=["service_charge"])
         self.performance.base_price = Decimal("1.01")
         self.performance.save(update_fields=["base_price"])
         Coupon.objects.create(
@@ -103,8 +102,8 @@ class QuoteTests(TestCase):
         self.assertEqual(stale.json()["code"], "quote_changed")
         fresh = self.post(self.quote_url, {"quantity": 2}).json()
         self.assertEqual(fresh["unit_original_price"], "1500.00")
-        self.event.fee_value = Decimal("50.00")
-        self.event.save(update_fields=["fee_value"])
+        self.event.service_charge = Decimal("50.00")
+        self.event.save(update_fields=["service_charge"])
         self.assertEqual(self.post(self.validate_url, {"quote_token": fresh["quote_token"]}).status_code, 409)
 
     def test_exhausted_coupon_has_specific_validation_error(self):
@@ -127,8 +126,8 @@ class QuoteTests(TestCase):
         self.assertEqual(with_fee["total"], "125.00")
         self.assertTrue(with_fee["payment_required"])
 
-        self.event.fee_value = 0
-        self.event.save(update_fields=["fee_value"])
+        self.event.service_charge = 0
+        self.event.save(update_fields=["service_charge"])
         free = self.post(self.quote_url, {"quantity": 1, "coupon_code": coupon.code}).json()
         self.assertEqual(free["discount"], "1000.00")
         self.assertEqual(free["service_fee"], "0.00")
