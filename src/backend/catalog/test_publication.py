@@ -9,7 +9,7 @@ from django.test import TestCase
 from access import services as access_services
 from access.models import Venue
 
-from . import performances, publication, services, stages
+from . import performances, publication, services
 
 
 class PublicationTests(TestCase):
@@ -51,13 +51,6 @@ class PublicationTests(TestCase):
     def post(self, url, body):
         return self.client.post(url, data=json.dumps(body), content_type="application/json")
 
-    def configure_stage(self):
-        stages.replace_sales_stages(
-            actor=self.manager, venue_id=self.venue.id, event_id=self.event.id,
-            performance_id=self.performance.id, active_venue_id=self.venue.id,
-            data={"stages": [{"opens_at_local": "2026-12-15T18:00", "price": "1000.00", "allocation": 20}]},
-        )
-
     def test_preview_is_private_and_public_direct_link_hides_draft(self):
         response = self.client.get(self.preview_url)
         self.assertEqual(response.status_code, 200)
@@ -75,7 +68,6 @@ class PublicationTests(TestCase):
         self.assertEqual(denied.json(), unknown.json())
 
     def test_event_and_performance_have_independent_effective_states(self):
-        self.configure_stage()
         with patch("catalog.publication.timezone.now", return_value=datetime(2026, 11, 26, tzinfo=dt_timezone.utc)):
             scheduled = self.post(self.event_publication_url, {
                 "action": "publish", "publish_at_local": "2026-12-01T12:00",
@@ -92,18 +84,16 @@ class PublicationTests(TestCase):
             detail = self.client.get(self.public_url)
             self.assertEqual(detail.status_code, 200)
             self.assertEqual(detail["Cache-Control"], "no-store")
-            self.assertEqual(detail.json()["performances"][0]["availability"]["state"], "not_yet_open")
+            self.assertEqual(detail.json()["performances"][0]["availability"]["state"], "available")
             self.assertNotIn("email", str(detail.json()))
             self.assertEqual(self.client.get(self.preview_url).json()["status"], "public")
 
-    def test_performance_publish_requires_stage_and_scheduled_time(self):
+    def test_performance_publish_allows_no_opening_and_validates_scheduled_time(self):
         malformed = self.post(self.event_publication_url, {"action": []})
         self.assertEqual(malformed.status_code, 400)
         self.assertIn("action", malformed.json()["fields"])
-        no_stage = self.post(self.performance_publication_url, {"action": "publish"})
-        self.assertEqual(no_stage.status_code, 400)
-        self.assertIn("stages", no_stage.json()["fields"])
-        self.configure_stage()
+        no_opening = self.post(self.performance_publication_url, {"action": "publish"})
+        self.assertEqual(no_opening.status_code, 200)
         bad_time = self.post(self.performance_publication_url, {
             "action": "publish", "publish_at": "2020-01-01T12:00:00Z",
         })
@@ -115,7 +105,6 @@ class PublicationTests(TestCase):
         self.assertEqual(self.client.get(self.public_url).json(), unknown.json())
 
     def test_hide_and_deactivate_block_public_without_rewriting_draft(self):
-        self.configure_stage()
         self.assertEqual(self.post(self.event_publication_url, {"action": "publish"}).status_code, 200)
         self.assertEqual(self.post(self.performance_publication_url, {"action": "publish"}).status_code, 200)
         self.assertEqual(self.client.get(self.public_url).status_code, 200)
@@ -131,15 +120,15 @@ class PublicationTests(TestCase):
         self.assertEqual(self.client.get(self.public_url).status_code, 404)
 
     def test_public_availability_requires_both_publication_times(self):
-        self.configure_stage()
-        self.post(self.event_publication_url, {"action": "publish"})
-        scheduled = self.post(self.performance_publication_url, {
-            "action": "publish", "publish_at_local": "2026-12-01T12:00",
-        })
-        self.assertEqual(scheduled.status_code, 200)
         availability_url = f"/api/v1/public/performances/{self.performance.id}/availability/"
-        self.assertEqual(self.client.get(availability_url).status_code, 404)
-        with patch("catalog.publication.timezone.now", return_value=datetime(2026, 12, 2, tzinfo=dt_timezone.utc)):
+        with patch("catalog.publication.timezone.now", return_value=datetime(2026, 12, 1, tzinfo=dt_timezone.utc)):
+            self.post(self.event_publication_url, {"action": "publish"})
+            scheduled = self.post(self.performance_publication_url, {
+                "action": "publish", "publish_at_local": "2026-12-10T12:00",
+            })
+            self.assertEqual(scheduled.status_code, 200)
+            self.assertEqual(self.client.get(availability_url).status_code, 404)
+        with patch("catalog.publication.timezone.now", return_value=datetime(2026, 12, 11, tzinfo=dt_timezone.utc)):
             self.assertEqual(self.client.get(availability_url).status_code, 200)
 
     def test_service_denies_other_venue_publication(self):

@@ -1,10 +1,14 @@
 import json
+import uuid
+from datetime import timedelta
 
 from django.contrib.auth import get_user_model
 from django.test import TestCase
+from django.utils import timezone
 
 from access import services as access_services
 from access.models import Venue
+from checkout.models import Order
 
 from . import performances, services
 from .models import Performance
@@ -25,8 +29,7 @@ class PerformanceTestBase(TestCase):
             data={
                 "title": "Noche de música", "description": "Una noche en El Taller",
                 "artists": [{"name": "Lula"}], "images": [],
-                "default_price": "1250.00", "max_tickets_per_order": 4,
-            },
+                "default_price": "1250.00", },
         )
         self.list_url = f"/api/v1/venues/{self.venue.id}/events/{self.event.id}/performances/"
         self.login(self.manager, self.venue)
@@ -84,24 +87,27 @@ class PerformanceManagementTests(PerformanceTestBase):
         })
         self.assertEqual(response.status_code, 400)
         self.assertIn("starts_at_local", response.json()["fields"])
-        bad_limit = self.patch(
-            f"/api/v1/venues/{self.venue.id}/events/{self.event.id}/",
-            {"max_tickets_per_order": 0},
-        )
-        self.assertEqual(bad_limit.status_code, 400)
-        self.assertIn("max_tickets_per_order", bad_limit.json()["fields"])
 
-    def test_event_limit_cannot_exceed_existing_performance_capacity(self):
-        created = self.post(self.list_url, {"starts_at_local": "2026-12-05T21:30", "capacity": 5})
+    def test_capacity_uses_global_order_limit(self):
+        from platform_config.models import ConfigEntry
+        ConfigEntry.objects.filter(key="MAX_TICKETS_PER_ORDER").update(value="8")
+        rejected = self.post(self.list_url, {"starts_at_local": "2026-12-05T21:30", "capacity": 7})
+        self.assertEqual(rejected.status_code, 400)
+        self.assertIn("8", rejected.json()["fields"]["capacity"])
+        accepted = self.post(self.list_url, {"starts_at_local": "2026-12-05T21:30", "capacity": 8})
+        self.assertEqual(accepted.status_code, 201)
+
+    def test_unchanged_capacity_can_be_saved_after_global_limit_rises(self):
+        from platform_config.models import ConfigEntry
+        created = self.post(self.list_url, {"starts_at_local": "2026-12-05T21:30", "capacity": 6})
         self.assertEqual(created.status_code, 201)
-        response = self.patch(
-            f"/api/v1/venues/{self.venue.id}/events/{self.event.id}/",
-            {"max_tickets_per_order": 6},
-        )
-        self.assertEqual(response.status_code, 400)
-        self.assertIn("max_tickets_per_order", response.json()["fields"])
-        self.event.refresh_from_db()
-        self.assertEqual(self.event.max_tickets_per_order, 4)
+        detail = f"{self.list_url}{created.json()['id']}/"
+        ConfigEntry.objects.filter(key="MAX_TICKETS_PER_ORDER").update(value="8")
+        updated = self.patch(detail, {"capacity": 6, "base_price": "1300.00"})
+        self.assertEqual(updated.status_code, 200, updated.content)
+        rejected = self.patch(detail, {"capacity": 7})
+        self.assertEqual(rejected.status_code, 400)
+        self.assertIn("8", rejected.json()["fields"]["capacity"])
 
     def test_unauthorized_venue_and_performance_are_denied_in_service_and_api(self):
         performance = performances.save_performance(
@@ -144,7 +150,7 @@ class PerformanceEditTests(PerformanceTestBase):
         self.url = f"{self.list_url}{self.performance.id}/"
 
     def editable(self, **changes):
-        body = {key: self.client.get(self.url).json()[key] for key in ("starts_at_local", "capacity", "base_price")}
+        body = {key: self.client.get(self.url).json()[key] for key in ("starts_at_local", "sales_open_at_local", "capacity", "base_price")}
         body.update(changes)
         return body
 
@@ -154,7 +160,7 @@ class PerformanceEditTests(PerformanceTestBase):
         self.assertEqual(response.status_code, 400)
         self.assertEqual(
             set(response.json()["fields"]),
-            {"id", "event_id", "starts_at", "status", "venue_timezone", "publication_status"},
+            {"id", "event_id", "starts_at", "sales_open_at", "status", "venue_timezone", "publication_status"},
         )
         self.performance.refresh_from_db()
         self.assertEqual(self.performance.capacity, 80)
@@ -181,6 +187,50 @@ class PerformanceEditTests(PerformanceTestBase):
         self.sibling.refresh_from_db()
         self.assertEqual((self.sibling.starts_at, self.sibling.capacity, self.sibling.base_price), sibling)
 
+    def test_optional_opening_saves_in_utc_and_can_be_cleared(self):
+        self.assertIsNone(self.client.get(self.url).json()["sales_open_at"])
+        response = self.patch(self.url, {"sales_open_at_local": "2026-12-18T18:00"})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["sales_open_at"], "2026-12-18T21:00:00Z")
+        self.assertEqual(response.json()["sales_open_at_local"], "2026-12-18T18:00")
+        self.patch(self.url, {"capacity": 90})
+        self.assertEqual(self.client.get(self.url).json()["sales_open_at_local"], "2026-12-18T18:00")
+        response = self.patch(self.url, {"sales_open_at_local": None})
+        self.assertEqual(response.status_code, 200)
+        self.assertIsNone(self.client.get(self.url).json()["sales_open_at_local"])
+
+    def test_cannot_move_start_before_saved_opening(self):
+        opening = "2026-12-18T18:00"
+        response = self.patch(self.url, {"sales_open_at_local": opening})
+        self.assertEqual(response.status_code, 200)
+        response = self.patch(self.url, {"starts_at_local": "2026-12-18T17:59"})
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(set(response.json()["fields"]), {"sales_open_at_local"})
+        saved = self.client.get(self.url).json()
+        self.assertEqual(saved["starts_at_local"], "2026-12-20T21:00")
+        self.assertEqual(saved["sales_open_at_local"], opening)
+
+    def test_capacity_reduction_counts_only_current_claims(self):
+        order = Order.objects.create(
+            performance=self.performance, idempotency_key=uuid.uuid4(),
+            request_fingerprint="x" * 64, buyer_name="Lula", buyer_email="lula@example.com",
+            quantity=7, unit_original_price="5000.00", original_price="35000.00",
+            discount="0.00", service_fee="0.00", total="35000.00",
+            service_charge="0.00", payment_required=True,
+            expires_at=timezone.now() + timedelta(minutes=15),
+        )
+        response = self.patch(self.url, {"capacity": 6})
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("capacity", response.json()["fields"])
+        self.assertEqual(self.client.get(self.url).json()["capacity"], 80)
+
+        Order.objects.filter(pk=order.pk).update(expires_at=timezone.now() - timedelta(minutes=1))
+        response = self.patch(self.url, {"capacity": 6})
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual(response.json()["capacity"], 6)
+        order.refresh_from_db()
+        self.assertEqual(order.status, Order.Status.EXPIRED)
+
     def test_each_invalid_edit_is_a_field_error_and_saves_nothing(self):
         saved = self.client.get(self.url).json()
         for field, value in (
@@ -192,6 +242,10 @@ class PerformanceEditTests(PerformanceTestBase):
             ("starts_at_local", ""),
             ("starts_at_local", "2026-12-20 21:00"),
             ("starts_at_local", "2026-02-30T21:00"),
+            ("sales_open_at_local", "2026-02-30T21:00"),
+            ("sales_open_at_local", "9999-12-31T23:59"),
+            ("sales_open_at_local", "2026-12-20T21:00"),
+            ("sales_open_at_local", "2026-12-20T22:00"),
         ):
             with self.subTest(field=field, value=value):
                 response = self.patch(self.url, self.editable(**{field: value}))
@@ -199,5 +253,5 @@ class PerformanceEditTests(PerformanceTestBase):
                 self.assertEqual(set(response.json()["fields"]), {field})
                 self.assertTrue(response.json()["fields"][field])
                 reloaded = self.client.get(self.url).json()
-                for key in ("starts_at_local", "capacity", "base_price"):
+                for key in ("starts_at_local", "sales_open_at_local", "capacity", "base_price"):
                     self.assertEqual(reloaded[key], saved[key])

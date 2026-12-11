@@ -19,9 +19,6 @@ class Order(models.Model):
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     performance = models.ForeignKey("catalog.Performance", on_delete=models.PROTECT, related_name="orders")
-    # The stage may be reconfigured after a hold expires; its sale-time UUID remains.
-    stage = models.ForeignKey("catalog.SalesStage", on_delete=models.SET_NULL, null=True, related_name="orders")
-    stage_id_snapshot = models.UUIDField()
     coupon = models.ForeignKey("coupons.Coupon", on_delete=models.PROTECT, null=True, blank=True, related_name="orders")
     idempotency_key = models.UUIDField()
     request_fingerprint = models.CharField(max_length=64)
@@ -36,8 +33,8 @@ class Order(models.Model):
     discount = models.DecimalField(max_digits=12, decimal_places=2, validators=NONNEGATIVE, default=0)
     service_fee = models.DecimalField(max_digits=12, decimal_places=2, validators=NONNEGATIVE)
     total = models.DecimalField(max_digits=12, decimal_places=2, validators=NONNEGATIVE)
-    fee_kind = models.CharField(max_length=10)
-    fee_value = models.DecimalField(max_digits=12, decimal_places=2, validators=NONNEGATIVE)
+    # Per-ticket amount captured when the order was placed, independent of later event edits.
+    service_charge = models.DecimalField(max_digits=12, decimal_places=2, validators=NONNEGATIVE)
     coupon_code = models.CharField(max_length=32, blank=True)
     coupon_kind = models.CharField(max_length=7, blank=True)
     coupon_value = models.DecimalField(max_digits=12, decimal_places=2, validators=NONNEGATIVE, null=True, blank=True)
@@ -53,7 +50,7 @@ class Order(models.Model):
             models.UniqueConstraint(fields=["performance", "idempotency_key"], name="order_unique_performance_idempotency"),
             models.CheckConstraint(
                 condition=models.Q(unit_original_price__gte=0, original_price__gte=0, discount__gte=0,
-                                   service_fee__gte=0, total__gte=0, fee_value__gte=0, coupon_value__gte=0),
+                                   service_fee__gte=0, total__gte=0, service_charge__gte=0, coupon_value__gte=0),
                 name="order_amounts_nonnegative",
             ),
         ]

@@ -8,7 +8,7 @@ from django.utils import timezone
 
 from access import services as access_services
 from access.models import Venue
-from catalog.models import Event, Performance, SalesStage
+from catalog.models import Event, Performance
 
 from . import services
 from .models import Coupon
@@ -25,17 +25,12 @@ class CouponTests(TestCase):
         access_services.grant_venue_admin(actor=self.platform, user=self.manager, venue=self.venue)
         access_services.grant_venue_admin(actor=self.platform, user=self.other, venue=self.other_venue)
         self.event = Event.objects.create(
-            venue=self.venue, title="Obra", description="Una obra", fee_kind="percent", fee_value=1000,
-            max_tickets_per_order=4, status="public", publication_at=timezone.now() - timedelta(days=1),
+            venue=self.venue, title="Obra", description="Una obra", service_charge="100.00", status="public", publication_at=timezone.now() - timedelta(days=1),
         )
         self.performance = Performance.objects.create(
             event=self.event, starts_at=timezone.now() + timedelta(days=5),
             capacity=20, base_price="1000.00",
             status="public", publication_at=timezone.now() - timedelta(days=1),
-        )
-        SalesStage.objects.create(
-            performance=self.performance, position=0,
-            opens_at=timezone.now() - timedelta(days=1), price="1000.00", allocation=20,
         )
         self.list_url = f"/api/v1/venues/{self.venue.id}/events/{self.event.id}/coupons/"
         self.quote_url = f"/api/v1/public/performances/{self.performance.id}/quote/"
@@ -99,7 +94,7 @@ class CouponTests(TestCase):
                 self.assertIn("value", response.json()["fields"])
         self.assertEqual(self.client.get(detail).json()["kind"], "percent")
 
-    def test_fixed_discount_floor_preserves_original_percentage_fee(self):
+    def test_fixed_discount_floor_preserves_service_charge(self):
         self.assertEqual(self.coupon(kind="fixed", value="2000.00", code="BIGFIXED").status_code, 201)
         quote = self.post_json(self.quote_url, {"quantity": 2, "coupon_code": "bigfixed"}).json()
         self.assertEqual(quote["original_price"], "2000.00")
@@ -147,10 +142,6 @@ class CouponTests(TestCase):
         other_event.status = "public"
         other_event.publication_at = timezone.now() - timedelta(days=1)
         other_event.save(update_fields=["status", "publication_at"])
-        SalesStage.objects.create(
-            performance=other_performance, position=0,
-            opens_at=timezone.now() - timedelta(days=1), price="1000.00", allocation=20,
-        )
         invalid = self.post_json(f"/api/v1/public/performances/{other_performance.id}/quote/", {
             "quantity": 1, "coupon_code": "PROMO500",
         })

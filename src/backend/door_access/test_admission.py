@@ -18,12 +18,12 @@ def issued_order(performance, *, buyer_name="Javi", status=Order.Status.ISSUED,
                  human_code="ABC23456", qr_token="opaque-Qr-Token-123"):
     now = timezone.now()
     order = Order.objects.create(
-        performance=performance, stage_id_snapshot=uuid.uuid4(),
+        performance=performance,
         idempotency_key=uuid.uuid4(), request_fingerprint="x" * 64,
         buyer_name=buyer_name, buyer_email="javi@example.com", status=status,
         quantity=2, currency="ARS", unit_original_price="100.00",
         original_price="200.00", service_fee="0.00", total="200.00",
-        fee_kind="fixed", fee_value="0.00", payment_required=True,
+        service_charge="0.00", payment_required=True,
         expires_at=now + timedelta(minutes=15), issued_at=now if status == Order.Status.ISSUED else None,
     )
     ticket = Ticket.objects.create(

@@ -6,7 +6,7 @@ from django.utils import timezone
 
 from access.models import Venue
 
-from . import publication, stages
+from . import publication
 
 
 def public_venue(*, venue_ref):
@@ -42,15 +42,21 @@ def venue_offers(*, venue_ref, now=None):
     return venue, sorted(offers, key=order_key)
 
 
-def offer_availability(*, performance, now=None):
-    """Apply the performance closing time before stage availability."""
+def offer_availability(*, performance, now=None, expire_holds=True):
     now = now or timezone.now()
     from checkout.services import expire_holds_for_performance
-    expire_holds_for_performance(performance_id=performance.id, now=now)
     from door_access.paper import sales_closed
+
+    if expire_holds:
+        expire_holds_for_performance(performance_id=performance.id, now=now)
     if performance.starts_at <= now or sales_closed(performance.id):
-        return {
-            "state": "closed", "active_stage_id": None, "price": None,
-            "available_quantity": 0, "next_opens_at": None,
-        }
-    return stages.stage_availability(performance=performance, now=now)
+        return {"state": "closed", "price": None, "available_quantity": 0, "next_opens_at": None}
+    if performance.sales_open_at is not None and performance.sales_open_at > now:
+        return {"state": "not_yet_open", "price": None, "available_quantity": 0,
+                "next_opens_at": performance.sales_open_at}
+
+    from cash_sales.services import occupied_capacity
+    available = max(0, performance.capacity - occupied_capacity(performance))
+    return {"state": "available" if available else "exhausted",
+            "price": performance.base_price if available else None,
+            "available_quantity": available, "next_opens_at": None}

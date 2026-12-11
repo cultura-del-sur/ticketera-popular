@@ -10,9 +10,9 @@ from django.db import transaction
 from django.utils import timezone
 
 from access import services as access_services
-from catalog import publication, stages
+from catalog import publication
 from pricing.money import ZERO, money_string, parse_ars
-from catalog.models import Performance, SalesStage
+from catalog.models import Performance
 from checkout.issuance import issue_tickets_locked
 from checkout.models import Order
 from checkout.services import expire_holds_for_performance
@@ -120,37 +120,24 @@ def _reacquire_or_except(*, order, performance, now):
         publication.public_performance(performance_id=performance.id, now=now)
     except publication.PublicNotFound:
         return _paid_unfulfilled(order, PaymentException.Reason.SALES_CLOSED)
-    if now >= performance.starts_at:
+    if now >= performance.starts_at or (performance.sales_open_at is not None and now < performance.sales_open_at):
         return _paid_unfulfilled(order, PaymentException.Reason.SALES_CLOSED)
-    stage_rows = list(SalesStage.objects.select_for_update().filter(performance=performance).order_by("id"))
-    if not stage_rows:
-        return _paid_unfulfilled(order, PaymentException.Reason.STAGE_UNAVAILABLE)
     from cash_sales.services import occupied_capacity
     if performance.capacity - occupied_capacity(
         performance, replacing_manual_order_id=order.id,
     ) < order.quantity:
         return _paid_unfulfilled(order, PaymentException.Reason.CAPACITY_UNAVAILABLE)
-    availability = stages.stage_availability(
-        performance=performance, now=now, replacing_manual_order_id=order.id,
-    )
-    if availability["state"] != "available" or availability["available_quantity"] < order.quantity:
-        return _paid_unfulfilled(order, PaymentException.Reason.STAGE_UNAVAILABLE)
     coupon = None
     if order.coupon_id:
         coupon = Coupon.objects.select_for_update().get(pk=order.coupon_id)
         if not coupon.is_active or coupon.remaining_uses < order.quantity:
             return _paid_unfulfilled(order, PaymentException.Reason.COUPON_UNAVAILABLE)
-    active = next(row for row in stage_rows if row.id == availability["active_stage_id"])
-    active.claimed_quantity += order.quantity
-    active.save(update_fields=["claimed_quantity"])
     if coupon:
         coupon.reserved_uses += order.quantity
         coupon.save(update_fields=["reserved_uses", "updated_at"])
-    # Preserve original sale-time stage and amounts; only allocation moves.
-    order.stage = active
     order.late_reacquired_at = now
     order.status = Order.Status.HELD
-    order.save(update_fields=["stage", "late_reacquired_at", "status"])
+    order.save(update_fields=["late_reacquired_at", "status"])
     issue_tickets_locked(order=order, now=now, late_reacquired=True)
 
 
