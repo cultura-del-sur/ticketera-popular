@@ -84,7 +84,7 @@ approved: 2026-11-28 (Nico)
 
 - Schema changes in `catalog`, `checkout`, `coupons`, `cash_sales`, and `payments`, plus a new `platform_config` app.
 - API contract changes: amounts serialize as decimal strings, the stage endpoints are removed, category endpoints are added, quote and reserve take `lines[]`, and image upload is multipart.
-- New dependency: `django-storages[s3]` plus `boto3`. Railway bucket credentials go in the production and staging env.
+- New dependency: `django-storages[s3]` plus `boto3`. The bucket credentials go in the production and staging env.
 - Every affected test fixture moves from `*_minor` and stages to Decimal amounts and categories. The PostgreSQL race tests must keep proving no oversell under the capacity-only lock.
 
 ## 3. Recommended Approach
@@ -162,7 +162,7 @@ FRs covered: FR-1, FR-2, FR-4 (revised), FR-5 (revised), FR-7, FR-19, FR-20 (new
 
 **Story 6.9: Upload a single event image [FR-1]**
 - Each event has at most one image, uploaded from the editor (JPEG, PNG, or WebP, with a maximum size, alt text required). Replacing it deletes the previous file. The `EventImage` URL list is removed.
-- Storage is `django-storages` S3-compatible (Railway bucket) in staging and production, and the local filesystem in development, selected by environment. Credentials stay outside source (AD-9).
+- Storage is `django-storages` S3-compatible in staging and production, and the local filesystem in development, selected by environment. Credentials stay outside source (AD-9).
 - Public pages render the image with its alt text and keep the nonblocking fallback when the image is missing or fails to load.
 
 **Story 6.10: Superuser reach across venues [FR-19 rev.]**
@@ -241,7 +241,7 @@ NEW: Each event has a fixed per-ticket service charge in ARS, prefilled from the
 - **AD-3 (rewrite):** "One checkout service owns a PostgreSQL transaction that locks performance capacity and coupon uses together. Server time and the optional `sales_open_at` decide whether sales are open. An unpaid hold expires after 15 minutes, releasing capacity and reserved coupon uses. Category choice affects price only, never allocation."
 - **AD-5:** "Reacquire capacity, applicable stage allocation, and coupon uses" → "Reacquire capacity and coupon uses".
 - **AD-6:** "calculates the event's fixed fee or percentage of the undiscounted ticket price" → "applies the event's fixed ARS service charge per ticket". "Persist sale-time price … stage …" → "Persist per order line the category name and unit price, plus discount, fee, total, coupon, payment outcome, source channel, and later adjustments."
-- **AD-9:** "store media durably" → "store media in an S3-compatible bucket via django-storages (Railway) in staging and production; local filesystem in development."
+- **AD-9:** "store media durably" → "store media in an S3-compatible bucket via django-storages in staging and production; local filesystem in development." The storage provider is not chosen: it is part of the hosting decision before launch (PRD OQ-8). Corrected 2026-12-12: an earlier version named Railway, which was never decided.
 - **New AD-12 — Global configuration:** "A `platform_config` app owns a key/value table with UPPER_SNAKE_CASE keys and typed values, editable only by superusers in Django Admin. Services read it through one typed accessor with code defaults. It holds `DEFAULT_SERVICE_CHARGE` and `MAX_TICKETS_PER_ORDER`. Values are read at use time and snapshotted on orders where they affect money."
 - **Conventions, Time and money:** "ARS amounts in integer minor units" → "ARS amounts as `Decimal` (12,2), serialized as decimal strings, quantized with one shared helper".
 - **ER diagram:** remove `PERFORMANCE ||--o{ SALES_STAGE`. Add `PERFORMANCE ||--o{ PRICE_CATEGORY`, `ORDER ||--o{ ORDER_LINE`, `ORDER_LINE ||--o{ TICKET`, and `PRICE_CATEGORY ||--o{ ORDER_LINE`, plus a standalone `CONFIG_ENTRY`.
