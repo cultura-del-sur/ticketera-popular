@@ -550,6 +550,28 @@ class PaymentReconciliationTests(PaymentStartTests):
             self.assertEqual(self.client.post(staff_path).status_code, 200)
         self.assertEqual(Ticket.objects.count(), 1)
 
+    def test_webhook_signature_accepts_order_id_as_received_or_lowercased(self):
+        reconciliation, order, attempt, fake = self.prepare()
+        attempt.destination.webhook_secret_ref = "TICKETERA_TEST_MP_WEBHOOK"
+        attempt.destination.save(update_fields=["webhook_secret_ref"])
+        timestamp, request_id = str(int(timezone.now().timestamp() * 1000)), "request-123"
+
+        def signature(signed_id, secret=b"webhook-secret"):
+            manifest = f"id:{signed_id};request-id:{request_id};ts:{timestamp};"
+            return f"ts={timestamp},v1={hmac.new(secret, manifest.encode(), hashlib.sha256).hexdigest()}"
+
+        def verify(value):
+            return reconciliation.verify_webhook(provider_order_id="ORD-123", topic="order",
+                                                 signature=value, request_id=request_id)
+
+        with patch.dict("os.environ", {"TICKETERA_TEST_MP_WEBHOOK": "webhook-secret"}):
+            self.assertEqual(verify(signature("ORD-123")), attempt.id)
+            self.assertEqual(verify(signature("ord-123")), attempt.id)
+            for rejected in (signature("ORD-124"), signature("ord-123", secret=b"other-secret")):
+                with self.assertRaises(services.PaymentError) as raised:
+                    verify(rejected)
+                self.assertEqual(raised.exception.status, 401)
+
     def test_outbox_failure_rolls_back_issuance_and_approval(self):
         reconciliation, order, attempt, fake = self.prepare()
         fake.order_response.update(status="processed", status_detail="accredited",

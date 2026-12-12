@@ -242,8 +242,15 @@ def verify_webhook(*, provider_order_id, topic, signature, request_id):
     seconds = int(timestamp) / (1000 if len(timestamp) >= 13 else 1)
     if abs(timezone.now().timestamp() - seconds) > 600:
         raise PaymentError("invalid_webhook", "Notificación no válida.", status=401)
-    manifest = f"id:{provider_order_id};request-id:{request_id};ts:{timestamp};"
-    expected = hmac.new(secret.encode(), manifest.encode(), hashlib.sha256).hexdigest()
-    if not hmac.compare_digest(expected, digest.lower()):
+    # The official SDKs sign data.id exactly as received, while MP's prose says
+    # alphanumeric ids are lowercased. Order ids are uppercase ("ORD01..."), so
+    # accept either form; both still require the venue's webhook secret.
+    digest = digest.lower()
+    matched = False
+    for signed_id in dict.fromkeys((provider_order_id, provider_order_id.lower())):
+        manifest = f"id:{signed_id};request-id:{request_id};ts:{timestamp};"
+        expected = hmac.new(secret.encode(), manifest.encode(), hashlib.sha256).hexdigest()
+        matched = hmac.compare_digest(expected, digest) or matched
+    if not matched:
         raise PaymentError("invalid_webhook", "Notificación no válida.", status=401)
     return attempt.id
