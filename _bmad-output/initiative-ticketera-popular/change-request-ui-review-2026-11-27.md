@@ -55,4 +55,4 @@ Creado el 2026-11-27: https://github.com/orgs/cultura-del-sur/projects/3 («Tick
 
 - Cupo por categoría de precio: ¿la capacidad es por función o por categoría?
 - Cómo eliminar las etapas afecta a cupones, invitaciones, reservas y al precio autoritativo (historias 2-3, 3-1, 3-2 y 3-3).
-- Storage de imágenes: S3-compatible vía `django-storages` (bucket de Railway) en prod y filesystem local en dev.
+- Storage de imágenes: S3-compatible vía `django-storages` en prod y filesystem local en dev.
