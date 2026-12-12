@@ -6,6 +6,7 @@ import test from "node:test";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import ts from "typescript";
+import * as artistRows from "../app/workspace/venues/[id]/events/artist-rows.ts";
 
 const require = createRequire(import.meta.url);
 const base = "app/workspace/venues/[id]/events/";
@@ -406,6 +407,7 @@ test("edit form places image between principal information and artists with work
     "./actions": { saveEvent: async () => ({ ok: true, id: "e" }) },
     "./event-payload": { eventInput: (value) => value },
     "./event-image-form": { EventImageForm: () => React.createElement("section", { id: "image-block" }, "02 Imagen") },
+    "./artist-rows": artistRows,
   });
   const html = renderToStaticMarkup(React.createElement(EventForm, {
     venueId: "v", initial: {
