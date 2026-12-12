@@ -33,8 +33,9 @@ export default async function VenuePage({ params }: { params: Promise<{ id: stri
         <ul className="public-event-list">{events.map((event) => {
           const next = nextPerformance(event);
           const date = next && performanceDate(next);
+          const upcoming = event.upcoming_performance_count ?? 0;
           return <li className="public-event-row" key={event.id}>
-            <div className="public-event-row-main"><PublicArtwork title={event.title} image={event.image ?? undefined} compact /><div className="public-event-row-copy"><span className="public-tag">Evento</span><h3>{event.title}</h3><p className="line-clamp-2">{event.description}</p><div className="public-event-meta"><span>{event.performances.length} función{event.performances.length === 1 ? "" : "es"} pública{event.performances.length === 1 ? "" : "s"}</span>{date ? <span>Próxima: {date.weekday} {date.day} de {date.month} · {date.time} h</span> : event.performances.length > 0 && <span>Sin funciones próximas</span>}</div></div></div>
+            <div className="public-event-row-main"><PublicArtwork title={event.title} image={event.image ?? undefined} compact /><div className="public-event-row-copy"><span className="public-tag">Evento</span><h3>{event.title}</h3><p className="line-clamp-2">{event.description}</p><div className="public-event-meta">{upcoming > 0 && <span>{upcoming} {upcoming === 1 ? "función pública" : "funciones públicas"}</span>}{date ? <span>Próxima: {date.weekday} {date.day} de {date.month} · {date.time} h</span> : <span>Sin funciones próximas</span>}</div></div></div>
             <div className="public-event-row-action">{next && <><span className="public-availability" data-state={next.availability.state}>{offerLabel(next.availability.state)}</span>{next.availability.state === "available" && next.availability.price !== null && <strong>Desde {money(next.availability.price)}</strong>}</>}<Link className="public-button public-button-secondary" href={`/venues/${venue.slug}/events/${event.id}`}>Ver evento <span aria-hidden="true">↗</span></Link></div>
           </li>;
         })}</ul>}

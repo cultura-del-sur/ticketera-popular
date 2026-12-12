@@ -135,10 +135,31 @@ class PublicOfferTests(TestCase):
         self.assertEqual([item["id"] for item in mixed["performances"]], [str(past.id), str(self.performance.id)])
         self.assertEqual(mixed["performances"][0]["availability"]["state"], "closed")
         self.assertEqual(mixed["next_performance_id"], str(self.performance.id))
+        self.assertEqual(mixed["upcoming_performance_count"], 1)
         self.assertIsNone(events[str(only_past.id)]["next_performance_id"])
         self.assertEqual(payload["events"][-1]["id"], str(only_past.id))
         detail = self.client.get(self.detail_url).json()
         self.assertEqual(detail["next_performance_id"], str(self.performance.id))
+        self.assertEqual(detail["upcoming_performance_count"], 1)
+
+    def test_next_performance_id_is_one_of_the_listed_performances(self):
+        self.make_performance(self.event, self.now - timedelta(days=3))
+        self.make_performance(self.event, self.now + timedelta(days=9))
+        later = self.make_event("Más tarde")
+        self.make_performance(later, self.now + timedelta(days=5))
+        without_performances = self.make_event("Sin funciones")
+
+        events = self.client.get(f"{self.venue_url}events/").json()
+        for event in events:
+            ids = [item["id"] for item in event["performances"]]
+            if event["next_performance_id"] is not None:
+                self.assertIn(event["next_performance_id"], ids)
+        empty = next(item for item in events if item["id"] == str(without_performances.id))
+        self.assertEqual(empty["performances"], [])
+        self.assertIsNone(empty["next_performance_id"])
+        self.assertEqual(empty["upcoming_performance_count"], 0)
+        self.assertEqual(events[-1]["id"], str(without_performances.id))
+        self.assertEqual({item["id"]: item["upcoming_performance_count"] for item in events}[str(self.event.id)], 2)
 
     def test_performance_starting_now_is_not_next(self):
         starting = self.make_performance(self.event, self.now)
