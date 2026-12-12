@@ -23,9 +23,19 @@ Necesito: <qué y de quién, o «nada»>
 
 | Área / archivo | Dueño | Historia | Desde |
 |---|---|---|---|
-| `catalog` (imagen y migración), editor del evento y vistas públicas | codex | 6.9 · #60 | 2026-12-11 |
+| `src/backend/catalog/services.py` y editor del evento | codex | #92 | 2026-12-12 |
 
 ## Bitácora (lo más reciente arriba)
+- 2026-12-12 · codex · #92 · READY-FOR-REVIEW
+  Qué: creación con `artists: []` y agregado posterior implementados; backend 266 OK (18 omitidas por PostgreSQL), web 25/25, typecheck, build, migraciones y diff OK. PR contra `development` en preparación.
+  Afecta a: `catalog/services.py` y `event-form.tsx`; PR #89 abierta modifica el formulario.
+  Necesito: revisión de integración de #89 antes del merge; no mergear esta PR sin conservar la cancelación de filas.
+
+- 2026-12-12 · codex · #92 · START
+  Qué: rama `feat/92-optional-event-artists` desde `origin/development` actualizado; plan y cambios para crear eventos con `artists: []` y agregar artistas después. PR #91 ya mergeada, así que se retira el lock 6.9 de esta área.
+  Afecta a: `catalog/services.py` y `event-form.tsx`; PR #89 aún abierta modifica el formulario y requerirá revisión de integración.
+  Necesito: nada para implementar; coordinación de la integración con PR #89 antes de mergear.
+
 - 2026-12-12 · codex · 6.9 · READY-FOR-REVIEW
   Qué: PR #91 abierta contra `development` desde `feat/event-image-hardening`, con la integración del HUD resuelta; web 22/22, typecheck y build OK. Etiqueta `needs-review:claude`; lock de 6.9 vigente.
   Afecta a: `catalog`, editor de eventos y vistas públicas.
