@@ -41,3 +41,15 @@ for (const [name, performanceId] of [["evento", undefined], ["función", "p1"]])
     for (const html of [published, scheduled]) assert.doesNotMatch(html, /ocultar/i);
   });
 }
+
+for (const [performanceId, label, adjective] of [[undefined, "Despublicado", "despublicado"], ["p1", "Despublicada", "despublicada"]]) {
+  test(`el estado resultante se llama «${label}»`, () => {
+    const hidden = render({ performanceId, status: { state: "hidden", effective_at: "2026-12-01T13:00:00Z", blocked_by: null } });
+    assert.match(hidden, new RegExp(`data-state="hidden">${label}</strong>`));
+    assert.match(hidden, new RegExp(`${label} desde`));
+    const scheduled = render({ performanceId, status: { state: "scheduled", effective_at: null, blocked_by: null } });
+    assert.match(scheduled, new RegExp(`quedará ${adjective} y no se publicará`));
+    const blocked = render({ performanceId, status: { state: "hidden", effective_at: null, blocked_by: "event" } });
+    for (const html of [hidden, scheduled, blocked]) assert.doesNotMatch(html, /ocult/i);
+  });
+}

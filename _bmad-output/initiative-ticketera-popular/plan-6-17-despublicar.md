@@ -22,7 +22,7 @@ La acción que saca de la vista pública un evento o una función se llama «Des
 ## Decisiones
 
 - La etiqueta queda en «Despublicar», sin «evento» ni «función», como dicen el pedido de cambio y R19.
-- Las etiquetas de estado «Oculto»/«Oculta», el filtro `estado=oculto` y los textos que describen el estado («quedó oculto», «Oculto desde») no cambian: DESIGN.md los usa como vocabulario del estado `hidden`, y la historia solo renombra la acción.
+- Revisión de Nico en la PR #96: el estado resultante también se renombra. «Oculto»/«Oculta» pasa a «Despublicado»/«Despublicada» (según el género de evento o función) en badges, «Despublicado desde», los mensajes «quedó/quedará despublicado», la tabla de eventos, el filtro (`estado=despublicado`) y DESIGN.md con sus mockups. El slug viejo `estado=oculto` se acepta como alias para no romper links guardados. El valor interno `hidden` y la API no cambian.
 
 ## Verificación
 
@@ -32,6 +32,6 @@ La acción que saca de la vista pública un evento o una función se llama «Des
 
 ## Resultados
 
-- Web: `npm test` 34/34 (incluye 2 nuevos en `publication-labels.test.mjs`), `npm run typecheck` sin errores, `npm run build` OK.
-- Backend: `manage.py test` 276/276 OK. Corrido con una base de pruebas propia (`POSTGRES_DB=ticketera_s617`) y `collectstatic` previo: con la base compartida, otra sesión corría pruebas en paralelo y aparecían deadlocks y errores de la base `test_ticketera`; sin `collectstatic`, 6 pruebas del admin fallan por el manifiesto de estáticos. Nada de eso depende de este cambio.
-- Grep `ocultar` en `src/web` y `src/backend`: solo aparece en la aserción negativa del test nuevo.
+- Web: `npm test` 40/40 (4 en `publication-labels.test.mjs` y uno del alias en `event-table.test.mjs`), `npm run typecheck` sin errores, `npm run build` OK.
+- Backend: `manage.py test` 276/276 OK (también después de rebasear sobre 6.15). Corrido con una base de pruebas propia (`POSTGRES_DB=ticketera_s617`) y `collectstatic` previo: con la base compartida, otra sesión corría pruebas en paralelo y aparecían deadlocks y errores de la base `test_ticketera`; sin `collectstatic`, 6 pruebas del admin fallan por el manifiesto de estáticos. Nada de eso depende de este cambio.
+- Grep `ocult` en `src/web`: solo el alias `oculto` del filtro (y su test) y las aserciones negativas de `publication-labels.test.mjs`.

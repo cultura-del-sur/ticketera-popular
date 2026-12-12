@@ -23,17 +23,17 @@ export function PublicationControls({ venueId, eventId, performanceId, timezone,
   const subjectWithArticleCap = `${isPerformance ? "La" : "El"} ${subject}`;
   const publicAdjective = isPerformance ? "pública" : "público";
   const privateAdjective = isPerformance ? "privada" : "privado";
-  const hiddenAdjective = isPerformance ? "oculta" : "oculto";
+  const hiddenAdjective = isPerformance ? "despublicada" : "despublicado";
   const republish = isPerformance ? "publicarla" : "publicarlo";
   const blocked = status.blocked_by === "event";
   const canPublish = isActive && !blocked;
   const published = status.state === "public";
   const scheduled = status.state === "scheduled";
   const labels = isPerformance
-    ? { draft: "Borrador privado", scheduled: "Programada", public: "Publicada", hidden: "Oculta" }
-    : { draft: "Borrador privado", scheduled: "Programado", public: "Publicado", hidden: "Oculto" };
+    ? { draft: "Borrador privado", scheduled: "Programada", public: "Publicada", hidden: "Despublicada" }
+    : { draft: "Borrador privado", scheduled: "Programado", public: "Publicado", hidden: "Despublicado" };
   const statusDescription = blocked
-    ? "La función está oculta porque el evento no está publicado. Publicá primero el evento."
+    ? "La función no se ve porque el evento no está publicado. Publicá primero el evento."
     : !isActive
       ? "Este evento está desactivado. Activá el evento en la ficha y guardá los cambios antes de publicarlo."
       : published
@@ -48,7 +48,7 @@ export function PublicationControls({ venueId, eventId, performanceId, timezone,
   const effectiveDate = status.effective_at && !blocked ? new Intl.DateTimeFormat("es-AR", {
     dateStyle: "long", timeStyle: "short", timeZone: timezone,
   }).format(new Date(status.effective_at)) : null;
-  const dateLabel = scheduled ? "Se publicará el" : published ? isPerformance ? "Publicada el" : "Publicado el" : isPerformance ? "Oculta desde" : "Oculto desde";
+  const dateLabel = scheduled ? "Se publicará el" : published ? isPerformance ? "Publicada el" : "Publicado el" : isPerformance ? "Despublicada desde" : "Despublicado desde";
 
   async function submit(action: "publish" | "hide", schedule = false) {
     if (schedule && !date) { setMessage("Elegí una fecha y hora para programar la publicación."); return; }

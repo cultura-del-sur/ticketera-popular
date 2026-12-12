@@ -21,12 +21,14 @@ export type EventRow = {
 export type TableFilters = { q: string; estado: string; periodo: string };
 
 export const STATUS_SLUGS: Record<string, PublicationState> = {
-  borrador: "draft", programado: "scheduled", publicado: "public", oculto: "hidden",
+  borrador: "draft", programado: "scheduled", publicado: "public", despublicado: "hidden",
 };
+/** Old `estado` slugs kept so saved links still filter. */
+const STATUS_ALIASES: Record<string, string> = { oculto: "despublicado" };
 export const PERIOD_SLUGS: Record<string, "upcoming" | "past"> = { proximos: "upcoming", pasados: "past" };
 
 export const STATUS_LABELS: Record<PublicationState, string> = {
-  draft: "Borrador privado", scheduled: "Programado", public: "Publicado", hidden: "Oculto",
+  draft: "Borrador privado", scheduled: "Programado", public: "Publicado", hidden: "Despublicado",
 };
 
 export const STATUS_OPTIONS: ReadonlyArray<{ value: string; label: string }> = [
@@ -34,7 +36,7 @@ export const STATUS_OPTIONS: ReadonlyArray<{ value: string; label: string }> = [
   { value: "borrador", label: "Borrador privado" },
   { value: "programado", label: "Programado" },
   { value: "publicado", label: "Publicado" },
-  { value: "oculto", label: "Oculto" },
+  { value: "despublicado", label: "Despublicado" },
 ];
 export const PERIOD_OPTIONS: ReadonlyArray<{ value: string; label: string }> = [
   { value: "", label: "Todos" },
@@ -52,7 +54,8 @@ function first(params: Params, name: string): string {
 
 /** Read the URL filters; unknown `estado` or `periodo` values read as «Todos». */
 export function parseFilters(params: Params): TableFilters {
-  const estado = first(params, "estado");
+  const raw = first(params, "estado");
+  const estado = Object.hasOwn(STATUS_ALIASES, raw) ? STATUS_ALIASES[raw] : raw;
   const periodo = first(params, "periodo");
   return {
     q: first(params, "q").trim(),
