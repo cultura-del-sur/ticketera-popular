@@ -19,7 +19,7 @@ export type PublicEvent = {
   description: string;
   service_charge: string;
   artists: { name: string }[];
-  images: { url: string; alt: string }[];
+  image: { url: string; alt: string } | null;
   performances: PublicPerformance[];
 };
 

@@ -6,7 +6,7 @@ from django.utils import timezone
 
 from access.models import Venue
 
-from .models import Event, EventArtist, EventImage, Performance
+from .models import Event, EventArtist, Performance
 from .public import offer_availability, venue_offers
 
 
@@ -17,7 +17,9 @@ class PublicOfferTests(TestCase):
         self.other_venue = Venue.objects.create(name="Otra sala")
         self.event = self.make_event("Primera obra", venue=self.venue)
         EventArtist.objects.create(event=self.event, name="Lula", email="private@example.com", position=0)
-        EventImage.objects.create(event=self.event, url="https://example.com/afiche.jpg", alt="Afiche", position=0)
+        self.event.image = "events/fixture.jpg"
+        self.event.image_alt = "Afiche"
+        self.event.save(update_fields=["image", "image_alt"])
         self.performance = self.make_performance(self.event, self.now + timedelta(days=2))
         self.venue_url = f"/api/v1/public/venues/{self.venue.slug}/"
         self.detail_url = f"/api/v1/public/venues/{self.venue.slug}/events/{self.event.id}/"
@@ -58,7 +60,7 @@ class PublicOfferTests(TestCase):
         self.assertNotIn(str(private_event.id), str(payload))
         self.assertNotIn(str(hidden_performance.id), str(payload))
         self.assertNotIn("private@example.com", str(payload))
-        self.assertEqual(payload["events"][0]["images"][0]["alt"], "Afiche")
+        self.assertEqual(payload["events"][0]["image"]["alt"], "Afiche")
         self.assertEqual(payload["events"][0]["service_charge"], "1000.00")
         self.assertEqual(payload["events"][0]["performances"][0]["availability"]["price"], "10000.00")
         self.assertEqual(self.client.get(f"{self.venue_url}events/").json(), payload["events"])

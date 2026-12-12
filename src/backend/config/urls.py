@@ -1,5 +1,7 @@
 from django.contrib import admin
 from django.urls import include, path
+from django.conf import settings
+from django.conf.urls.static import static
 from catalog.publication_rest import PublicAvailabilityView
 from catalog.publication_rest import PublicEventListView, PublicEventDetailView, PublicVenueView
 from payments.urls import public_urlpatterns as payment_public_urls, venue_urlpatterns as payment_venue_urls
@@ -32,3 +34,6 @@ urlpatterns = [
     path("api/v1/public/venues/<str:venue_ref>/events/", PublicEventListView.as_view()),
     path("api/v1/public/venues/<str:venue_ref>/events/<uuid:event_pk>/", PublicEventDetailView.as_view()),
 ]
+
+if settings.DEPLOY_ENV == "local" and settings.DEBUG:
+    urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)

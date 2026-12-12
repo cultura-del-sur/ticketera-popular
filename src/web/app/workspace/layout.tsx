@@ -1,4 +1,7 @@
 import type { ReactNode } from "react";
+import "filepond/dist/filepond.min.css";
+import "filepond-plugin-image-preview/dist/filepond-plugin-image-preview.css";
+import "filepond-plugin-image-edit/dist/filepond-plugin-image-edit.css";
 import localFont from "next/font/local";
 import { HudWash } from "./hud-wash";
 import "./workspace.css";

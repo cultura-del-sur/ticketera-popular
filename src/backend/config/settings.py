@@ -111,7 +111,26 @@ TIME_ZONE = "UTC"
 USE_TZ = True
 STATIC_URL = "static/"
 STATIC_ROOT = BASE_DIR / "staticfiles"
+MEDIA_URL = "/media/"
+MEDIA_ROOT = BASE_DIR / "media"
 STORAGES = {"staticfiles": {"BACKEND": "whitenoise.storage.CompressedManifestStaticFilesStorage"}}
+if DEPLOY_ENV == "local":
+    STORAGES["default"] = {"BACKEND": "django.core.files.storage.FileSystemStorage"}
+else:
+    bucket_settings = {
+        "bucket_name": os.environ.get("AWS_STORAGE_BUCKET_NAME"),
+        "endpoint_url": os.environ.get("AWS_S3_ENDPOINT_URL"),
+        "access_key": os.environ.get("AWS_ACCESS_KEY_ID"),
+        "secret_key": os.environ.get("AWS_SECRET_ACCESS_KEY"),
+        "region_name": os.environ.get("AWS_S3_REGION_NAME"),
+    }
+    if any(not value for value in bucket_settings.values()):
+        raise RuntimeError("S3 bucket settings are required in staging and production")
+    STORAGES["default"] = {
+        "BACKEND": "storages.backends.s3.S3Storage",
+        "OPTIONS": {**bucket_settings, "addressing_style": "virtual", "querystring_auth": True,
+                    "querystring_expire": 3600, "file_overwrite": False},
+    }
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 SESSION_COOKIE_HTTPONLY = True
 SESSION_COOKIE_SAMESITE = "Lax"
