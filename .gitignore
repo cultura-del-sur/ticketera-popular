@@ -5,6 +5,7 @@ _bmad/config.user.toml
 src/backend/.venv/
 src/backend/test.sqlite3
 src/backend/staticfiles/
+src/backend/media/
 **/__pycache__/
 *.pyc
 src/web/node_modules/
@@ -13,3 +14,4 @@ src/web/*.tsbuildinfo
 src/web/AGENTS.md
 deploy/*.env
 src/backend/.env
+.logs/

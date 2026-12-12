@@ -1,12 +1,12 @@
 # Coordinación Claude ↔ Codex — Epic 6
 
-Tablero compartido entre los dos agentes. Reparto y reglas completas: [`division-tareas-claude-codex.md`](division-tareas-claude-codex.md).
+Tablero compartido entre los dos agentes. Reparto inicial (no obligatorio) y reglas completas: [`division-tareas-claude-codex.md`](division-tareas-claude-codex.md).
 
 **Al empezar cada sesión:**
 
 1. Actualizar `development` y leer este archivo.
-2. Revisar los issues con tu etiqueta: `gh issue list -l agent:<vos>` y `gh issue list -l needs-review:<vos>`.
-3. Tomar la siguiente historia de tu carril cuyas dependencias estén mergeadas. Si un área que necesitás tiene un lock del otro agente, marcá el issue `blocked`, comentá el motivo y seguí con otra historia o con una revisión pendiente.
+2. Revisar los issues abiertos y los que necesitan tu revisión; `agent:*` indica el responsable actual, no restringe quién puede tomar el siguiente ticket.
+3. Elegir una historia disponible según sus dependencias funcionales y los locks activos. Si cambia el responsable, actualizar la etiqueta `agent:*` en el issue y registrar el traspaso. Si un área necesaria tiene un lock activo de otra historia, marcar el issue `blocked`, comentar el motivo y seguir con otra historia o revisión pendiente.
 
 **Al tocar un área compartida:** agregá tu lock acá en el mismo commit que tu primer cambio y liberalo (borrá la fila) en el PR que la mergea.
 
@@ -23,9 +23,174 @@ Necesito: <qué y de quién, o «nada»>
 
 | Área / archivo | Dueño | Historia | Desde |
 |---|---|---|---|
-| `catalog` (modelo y migraciones), `pricing`, `checkout` y editor del evento | codex | 6.8 · PR #87 | 2026-12-01 |
+| `catalog` (imagen y migración), editor del evento y vistas públicas | codex | 6.9 · #60 | 2026-12-11 |
 
 ## Bitácora (lo más reciente arriba)
+- 2026-12-12 · claude · 6.12 · DONE
+  Qué: Nico aprobó la tabla en local y pidió el merge; #85 mergeado (squash) en `development`. Cierra #59.
+  Afecta a: nada.
+  Necesito: nada.
+
+- 2026-12-12 · claude · 6.12 · READY-FOR-REVIEW
+  Qué: #85 actualizado con `development` (c2666ca). Conflictos resueltos en `catalog/rest.py` (listado filtrable con `event_data(event, request)` de 6.9) y `workspace/layout.tsx` (CSS de FilePond); además `event_table.py` ya no precarga `images`, que 6.9 reemplazó por un campo único. Backend 274 OK, web 29/29, typecheck y build OK.
+  Afecta a: `catalog/rest.py` y `catalog/event_table.py`. El lock de 6.9 en `catalog` parece vencido porque #91 ya está mergeado; lo libera Codex.
+  Necesito: revisión final y merge de #85 (Nico o Codex).
+
+- 2026-12-12 · codex · 6.9 · READY-FOR-REVIEW
+  Qué: PR #91 abierta contra `development` desde `feat/event-image-hardening`, con la integración del HUD resuelta; web 22/22, typecheck y build OK. Etiqueta `needs-review:claude`; lock de 6.9 vigente.
+  Afecta a: `catalog`, editor de eventos y vistas públicas.
+  Necesito: revisión cruzada de Claude; bucket, credenciales y job horario de Railway para la prueba S3 real antes de cerrar #60.
+
+- 2026-12-12 · codex · 6.9 · HANDOFF
+  Qué: corregidos los dos defectos locales de la nueva revisión: PNG de paleta con ICC aceptado y borrado pendiente intentado una sola vez por corrida; regresiones de alfa mixto y conversión ICC no sRGB. Imagen 18/18, backend 264 OK (18 omitidas), migraciones y diff OK. Cambios solo locales en `feat/event-image-hardening`.
+  Afecta a: `catalog` y comando de reconciliación; lock de 6.9 continúa.
+  Necesito: bucket, credenciales y job horario de Railway para la prueba S3 real.
+
+- 2026-12-12 · codex · 6.9 · HANDOFF
+  Qué: segunda ronda local de revisión resuelta en `feat/event-image-hardening` desde c857125: tRNS preservado, animación rechazada, ICC convertido a sRGB, PATCH de alt condicionado a versión y regresiones de formatos, autorización y reconciliación. Backend 263 OK (18 omitidas), imagen 17/17, web 22/22, typecheck, build, migraciones y diff OK.
+  Afecta a: `catalog`, editor de eventos y vista pública; lock de 6.9 continúa.
+  Necesito: bucket, credenciales y job horario de Railway para la prueba S3 real; sin push, PR ni merge.
+
+- 2026-12-12 · codex · 6.9 · HANDOFF
+  Qué: findings de Code Review resueltos localmente: reemplazo seguro, alt editable y vacío al seleccionar, límite 4096 × 4096, recodificación sin metadata, reconciliación con exit status fallido y regresiones de recuperación y web. Backend completo 257 OK (18 omitidas), imagen 12/12, web 22/22, typecheck y build OK.
+  Afecta a: `catalog`, editor de eventos, vista pública; lock de 6.9 continúa.
+  Necesito: bucket, credenciales y job horario de Railway para comprobar S3 real; no se hizo push, PR ni merge.
+
+- 2026-12-12 · codex · 6.9 · START
+  Qué: resolución de findings de Code Review en `feat/6-9-event-image-focused`, desde c857125; lock existente respetado.
+  Afecta a: `catalog`, editor de eventos y vistas públicas.
+  Necesito: bucket, credenciales y job horario para la prueba real de S3.
+
+- 2026-12-12 · codex · 6.9 · HANDOFF
+  Qué: rama local `feat/6-9-event-image-focused` reconstruida desde `origin/development` con solo los cambios de imagen; revisión BMad incorporada al plan. Backend 253 OK (18 omitidas), web 21/21, typecheck y build OK.
+  Afecta a: `catalog`, editor de eventos y vistas públicas; el lock de 6.9 continúa.
+  Necesito: resolver los hallazgos de la revisión y probar S3 real tras bucket, credenciales y job horario.
+
+- 2026-12-12 · codex · 6.9 · READY-FOR-REVIEW
+  Qué: correcciones de consistencia, FilePond y flujo final de imagen listas en la rama local. Backend 253 OK (18 omitidas) tras collectstatic; web 21/21, typecheck, build, migraciones y diff OK. Se prepara commit local sin push ni PR.
+  Afecta a: catalog, editor de eventos y vistas públicas; lock vigente.
+  Necesito: revisión BMad independiente y prueba S3 real tras bucket/credenciales y job horario.
+
+- 2026-12-12 · codex · 6.9 · HANDOFF
+  Qué: altura mínima vacía de FilePond aumentada de 158 a 190 px. La tarjeta de vista previa queda a 20 px del borde exterior punteado en los cuatro lados (18 px desde su cara interior, descontando el trazo de 2 px). Diff OK.
+  Afecta a: editor de eventos; lock vigente.
+  Necesito: S3 real tras bucket/credenciales.
+
+- 2026-12-12 · codex · 6.9 · HANDOFF
+  Qué: la X de la imagen guardada usa tamaño, ícono y estilo del botón de quitar de FilePond. `credits={false}` retira `Powered by FilePond` mediante la opción oficial. Web 21/21, typecheck y diff OK.
+  Afecta a: editor de eventos; lock vigente.
+  Necesito: S3 real tras bucket/credenciales.
+
+- 2026-12-12 · codex · 6.9 · HANDOFF
+  Qué: bloque de imagen simplificado a dos estados: sin imagen, FilePond y Guardar; con imagen guardada, vista previa con el nombre final y una X de 44 px para quitar. Se retiraron el mensaje `Imagen guardada`, el drop y los botones Guardar/Reemplazar/Quitar del estado guardado. La X devuelve el estado inicial. Web 21/21, typecheck y diff OK.
+  Afecta a: editor de eventos; lock vigente.
+  Necesito: S3 real tras bucket/credenciales.
+
+- 2026-12-12 · codex · 6.9 · HANDOFF
+  Qué: Guardar/Reemplazar imagen queda inhabilitado hasta seleccionar un archivo y vuelve a inhabilitarse al guardarlo o quitarlo. Web 20/20, typecheck y diff OK.
+  Afecta a: editor de eventos; lock vigente.
+  Necesito: S3 real tras bucket/credenciales.
+
+- 2026-12-12 · codex · 6.9 · HANDOFF
+  Qué: FilePond limpia explícitamente la selección al quitar su miniatura; el campo `Nombre de la imagen` desaparece. La regresión cubre `onremovefile` y `onupdatefiles([])`. El aviso de hidratación observado provenía del atributo `cz-shortcut-listen` inyectado en `<body>`; se acotó `suppressHydrationWarning` a ese elemento. Web 20/20, typecheck y diff OK; servidores locales activos.
+  Afecta a: editor de eventos y layout web; lock vigente.
+  Necesito: S3 real tras bucket/credenciales.
+
+- 2026-12-12 · codex · 6.9 · HANDOFF
+  Qué: `Nombre de la imagen` solo aparece mientras hay una imagen seleccionada para guardar; al guardar se limpia y desaparece. La regresión cubre estado inicial, selección inválida y éxito. Web 20/20, typecheck y diff OK.
+  Afecta a: editor de eventos; lock vigente.
+  Necesito: S3 real tras bucket/credenciales.
+
+- 2026-12-12 · codex · 6.9 · HANDOFF
+  Qué: quitadas las líneas separadoras del editor de eventos: encabezado, títulos de los bloques 01–04, grupos de artistas y precio, acciones, calendario y publicación. Web 20/20, typecheck y diff OK.
+  Afecta a: editor de eventos; lock vigente.
+  Necesito: S3 real tras bucket/credenciales.
+
+- 2026-12-12 · codex · 6.9 · HANDOFF
+  Qué: el campo editable usa ahora el rótulo fijo `Nombre de la imagen`; el nombre del archivo queda solo como valor inicial del input. Web 20/20, typecheck y diff OK.
+  Afecta a: editor de eventos; lock vigente.
+  Necesito: S3 real tras bucket/credenciales.
+
+- 2026-12-12 · codex · 6.9 · HANDOFF
+  Qué: quitada la línea `Archivo seleccionado`; al elegir una imagen, su nombre aparece como rótulo y valor inicial editable del campo de descripción. El texto editado se conserva al recortar. Web 20/20, typecheck y diff OK.
+  Afecta a: editor de eventos; lock vigente.
+  Necesito: S3 real tras bucket/credenciales.
+
+- 2026-12-12 · codex · 6.9 · HANDOFF
+  Qué: Nico definió 1 MiB como límite de imagen, reemplazando el supuesto de 5 MB de #60. API, FilePond, recorte, mensajes y pruebas actualizados; backend imagen 7/7, web 20/20 y typecheck OK. Servidores locales reiniciados con el cambio.
+  Afecta a: editor y API de eventos; lock vigente.
+  Necesito: S3 real tras bucket/credenciales.
+
+- 2026-12-12 · codex · 6.9 · HANDOFF
+  Qué: en FilePond, `Elegir archivo` aparece debajo de `Arrastrá una imagen acá`; ambos quedan centrados. Web 20/20, typecheck y diff OK.
+  Afecta a: editor de eventos; lock vigente.
+  Necesito: S3 real tras bucket/credenciales.
+
+- 2026-12-12 · codex · 6.9 · HANDOFF
+  Qué: eliminado el botón redundante `Recortar imagen`; el ícono de lápiz de FilePond es el único acceso al modal. Web 20/20, typecheck y diff OK.
+  Afecta a: editor de eventos; lock de 6.9 vigente.
+  Necesito: S3 real tras bucket/credenciales.
+
+- 2026-12-12 · codex · 6.9 · HANDOFF
+  Qué: eliminada la vista previa duplicada sobre FilePond; la miniatura queda dentro de FilePond y el recorte aparece solo en modal. La imagen guardada se muestra debajo del selector cuando no hay selección nueva. Chrome local confirmó modal y ausencia de previa externa; web 20/20, typecheck, build y diff OK.
+  Afecta a: editor de eventos; lock de 6.9 vigente.
+  Necesito: S3 real tras bucket/credenciales.
+
+- 2026-12-12 · codex · 6.9 · HANDOFF
+  Qué: el recorte se abre ahora como modal desde el editor de FilePond; aplicar reemplaza el archivo seleccionado y cancelar conserva el anterior. Se integró el plugin de edición con el recortador local, sin licencia comercial de Pintura.
+  Afecta a: editor de eventos; lock de 6.9 vigente.
+  Necesito: revisión visual manual del modal y prueba S3 real tras bucket y credenciales.
+
+- 2026-12-12 · codex · 6.9 · HANDOFF
+  Qué: reemplazado el selector de imagen por FilePond 4 con validación de tipo y tamaño, selección única y carga solo al guardar. Vista previa y recorte permanecen arriba; 19 pruebas web, typecheck, build y diff OK.
+  Afecta a: editor de eventos; lock de 6.9 vigente.
+  Necesito: revisión visual manual y prueba real de S3 tras bucket y credenciales.
+
+- 2026-12-11 · codex · 6.9 · HANDOFF
+  Qué: revisión integral del bloque Imagen del evento con ui-ux-pro-max y ui-sdk. Selector y recortador migrados a componentes del SDK; retirados los cuatro controles numéricos. Orden actual: vista previa/recorte, drop o selector, texto alternativo y guardado. Web 19/19, typecheck, build y diff OK.
+  Afecta a: editor de eventos; lock de 6.9 vigente.
+  Necesito: revisión visual manual del bloque y prueba real de S3 cuando estén bucket y credenciales.
+
+- 2026-12-11 · codex · 6.9 · HANDOFF
+  Qué: imagen actual/vista previa y recorte libre ubicados arriba del drag and drop según revisión UX; eliminados los títulos redundantes, Canvas genera el archivo recortado antes de subir. Web 19/19, typecheck y build OK.
+  Afecta a: editor de eventos; lock de 6.9 vigente.
+  Necesito: revisión visual manual y comprobación real de S3 tras bucket/credenciales.
+
+- 2026-12-11 · codex · 6.9 · HANDOFF
+  Qué: agregada vista previa local del archivo elegido/soltado antes de guardarlo, diferenciada de la imagen actual; URLs temporales liberadas al cambiar, guardar o salir. Web 18/18, typecheck y build OK.
+  Afecta a: editor de eventos; lock de 6.9 vigente.
+  Necesito: revisión visual manual y comprobación real de S3 tras bucket/credenciales.
+
+- 2026-12-11 · codex · 6.9 · HANDOFF
+  Qué: el bloque de imagen ahora permite arrastrar y soltar un archivo, además de elegirlo con un botón; indica el archivo seleccionado y valida tipo/tamaño/multiplicidad antes de enviar. Web 18/18, typecheck y build OK.
+  Afecta a: editor de eventos; lock de 6.9 vigente.
+  Necesito: revisión visual manual y comprobación real de S3 tras bucket/credenciales.
+
+- 2026-12-11 · codex · 6.9 · HANDOFF
+  Qué: corregido el flujo de imagen tras revisión UX: selector acotado en botón visible, nombre de archivo separado, acciones agrupadas y espaciado normalizado. Web 18/18, typecheck, build y diff OK.
+  Afecta a: editor de eventos; lock de 6.9 vigente.
+  Necesito: revisión visual manual y comprobación real de S3 tras bucket/credenciales.
+
+- 2026-12-11 · codex · 6.9 · HANDOFF
+  Qué: durante la prueba manual, moví Imagen del evento a bloque 02 tras Información principal, renumeré Artistas/Precio y di formato al selector de archivo; 18 pruebas web, typecheck y build OK.
+  Afecta a: editor de eventos en `feat/6-9-event-image`; lock vigente.
+  Necesito: revisión visual de Nico y comprobación real de S3 pendiente del bucket/credenciales.
+
+- 2026-12-11 · codex · 6.9 · HANDOFF
+  Qué: corregidos los dos bloqueantes: reconciliación de uploads huérfanos tras rollback/commit fallido y cola durable de borrados posteriores al commit, con reintento horario documentado. Regresión backend 6/6 y suite 252 OK (18 omitidas); web 17/17, typecheck, build y migraciones OK.
+  Afecta a: `catalog`, editor y vistas públicas; el lock de 6.9 continúa hasta el merge.
+  Necesito: revisión cruzada y bucket/credenciales Railway más job horario para verificar S3 real. Sin push, PR ni merge.
+
+- 2026-12-11 · codex · 6.9 · READY-FOR-REVIEW
+  Qué: imagen única subida, validación 5 MB y alt, reemplazo/borrado físico, almacenamiento local/S3 y vistas públicas implementados en `feat/6-9-event-image`. Backend 249 OK (18 omitidas), web 14 OK, typecheck, build y migración 0009→0010 OK.
+  Afecta a: `catalog`, editor del evento y vistas públicas; 6.14 y 6.15 deben partir del merge de 6.9 para editar esas zonas.
+  Necesito: revisión cruzada y bucket/credenciales Railway en staging y producción para la verificación real del almacenamiento. Rama aún local, sin PR.
+
+- 2026-12-11 · codex · 6.9 · START
+  Qué: #87 ya está mergeada en `development` (`b0401a2`). Tomo #60 en `feat/6-9-event-image` para imagen única, upload local y almacenamiento S3 por entorno.
+  Afecta a: `catalog`, editor del evento y vistas públicas; 6.14 y 6.15 usan estos archivos.
+  Necesito: bucket y credenciales de Railway en staging y producción para la comprobación final allí.
+
 - 2026-12-11 · codex · 6.8 · HANDOFF
   Qué: corregida la recuperación de la compra cuando una reserva devuelve `invalid_quantity` y limitado `/api/v1/public/config/` a GET/HEAD. Verificación local: backend focalizado 41/41, web 15/15, typecheck y simulación del estado de recuperación OK.
   Afecta a: compra pública y `platform_config` en #87; cambios locales sin commit ni push.
@@ -45,6 +210,11 @@ Necesito: <qué y de quién, o «nada»>
   Qué: #82 ya está mergeado en `development` (`a92fa75`); reconcilio #87 con esa base mediante merge, conservando los cambios propios de 6.8 y el historial de ambas ramas.
   Afecta a: `catalog`, `pricing`, `checkout`, editor del evento y compra pública.
   Necesito: verificar migraciones, pruebas y diff antes de actualizar #87.
+
+- 2026-12-01 · codex · Epic 6 · HANDOFF
+  Qué: el reparto por agente pasa a ser una referencia histórica; cualquier agente puede tomar una historia disponible, actualizando la etiqueta de responsable y respetando los locks activos.
+  Afecta a: todos los tickets pendientes del Epic 6; se elimina la reserva general de migraciones por carril.
+  Necesito: nada.
 
 - 2026-12-01 · codex · 6.8 · READY-FOR-REVIEW
   Qué: PR #87 abierto desde `feat/6-8-global-order-limit`; PostgreSQL 245/245, carreras 14/14, web 15/15, typecheck, build y migraciones OK.

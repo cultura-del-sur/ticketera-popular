@@ -43,7 +43,7 @@ class ReserveOrderTests(TestCase):
             actor=manager, venue_id=venue.id, active_venue_id=venue.id,
             data={
                 "title": "Música", "description": "En vivo", "artists": [{"name": "Lula"}],
-                "images": [], "service_charge": "10.00",
+                "service_charge": "10.00",
                 },
         )
         self.event.status = "public"

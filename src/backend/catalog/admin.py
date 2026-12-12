@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from .models import Event, EventArtist, EventImage, Performance
+from .models import Event, EventArtist, Performance
 
 
 class EventArtistInline(admin.TabularInline):
@@ -10,20 +10,13 @@ class EventArtistInline(admin.TabularInline):
     can_delete = False
 
 
-class EventImageInline(admin.TabularInline):
-    model = EventImage
-    extra = 0
-    readonly_fields = ("url", "alt", "position")
-    can_delete = False
-
-
 @admin.register(Event)
 class EventAdmin(admin.ModelAdmin):
     list_display = ("title", "venue", "status", "is_active", "service_charge")
     list_filter = ("venue", "status", "is_active")
     search_fields = ("title", "venue__name")
-    readonly_fields = ("venue", "title", "description", "is_active", "status", "service_charge", "created_at", "updated_at")
-    inlines = (EventArtistInline, EventImageInline)
+    readonly_fields = ("venue", "title", "description", "is_active", "status", "service_charge", "image", "image_alt", "created_at", "updated_at")
+    inlines = (EventArtistInline,)
 
     def has_add_permission(self, request):
         return False

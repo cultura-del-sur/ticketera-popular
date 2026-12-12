@@ -28,7 +28,7 @@ class PerformanceTestBase(TestCase):
             actor=self.manager, venue_id=self.venue.id, active_venue_id=self.venue.id,
             data={
                 "title": "Noche de música", "description": "Una noche en El Taller",
-                "artists": [{"name": "Lula"}], "images": [],
+                "artists": [{"name": "Lula"}],
                 "default_price": "1250.00", },
         )
         self.list_url = f"/api/v1/venues/{self.venue.id}/events/{self.event.id}/performances/"
