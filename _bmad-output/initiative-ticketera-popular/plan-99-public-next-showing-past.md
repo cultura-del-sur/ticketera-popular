@@ -57,3 +57,13 @@ Resultados del 2026-12-12: backend completo 278 tests OK con
 `catalog.test_public` fallan con el `publication_rest.py` anterior. Web:
 `npm test` 37/37, `npm run typecheck` sin errores, `npm run build` OK.
 Falta revisar visualmente con los datos demo de `el-taller-demo`.
+
+## Ajustes tras la revisión
+
+Nico confirmó la regla: todo evento sin funciones futuras va al final con «Sin
+funciones próximas», también si no tiene ninguna función pública. El contador de
+la fila cuenta solo funciones futuras y se oculta en 0; el backend lo expone como
+`upcoming_performance_count` con el mismo criterio que `next_performance_id`.
+Un test renderiza las filas de `page.tsx` (pasada + futura, solo pasadas, sin
+funciones). Tras integrar `development` (con #96): backend 280 tests OK,
+`npm test` 43/43, typecheck y build OK.
