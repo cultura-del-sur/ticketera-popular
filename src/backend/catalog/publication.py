@@ -141,7 +141,7 @@ def public_events(*, venue_id, now=None):
         raise PublicNotFound from None
     return list(Event.objects.filter(
         venue_id=identifier, is_active=True, status="public", publication_at__lte=now,
-    ).select_related("venue").prefetch_related("artists", "images"))
+    ).select_related("venue").prefetch_related("artists"))
 
 
 def public_event(*, venue_id, event_id, now=None):
@@ -154,7 +154,7 @@ def public_event(*, venue_id, event_id, now=None):
     event = Event.objects.filter(
         venue_id=venue_identifier, id=event_identifier,
         is_active=True, status="public", publication_at__lte=now,
-    ).select_related("venue").prefetch_related("artists", "images").first()
+    ).select_related("venue").prefetch_related("artists").first()
     if event is None:
         raise PublicNotFound
     return event

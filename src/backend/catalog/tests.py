@@ -9,7 +9,7 @@ from access.models import Venue
 from platform_config.models import ConfigEntry
 
 from . import performances, services
-from .models import Event, EventArtist, EventImage
+from .models import Event, EventArtist
 
 
 class EventManagementTests(TestCase):
@@ -26,7 +26,6 @@ class EventManagementTests(TestCase):
             "title": "Noche de música",
             "description": "Encuentro en El Taller",
             "artists": [{"name": "Lula", "email": "lula@example.com"}, {"name": "Banda Sur", "email": ""}],
-            "images": [{"url": "https://example.com/cartel.jpg", "alt": "Cartel de la noche"}],
             "service_charge": "125.00",
         }
         self.list_url = f"/api/v1/venues/{self.venue.id}/events/"
@@ -43,7 +42,7 @@ class EventManagementTests(TestCase):
     def patch(self, url, payload):
         return self.client.patch(url, data=json.dumps(payload), content_type="application/json")
 
-    def test_create_draft_with_artists_images_and_fixed_charge(self):
+    def test_create_draft_with_artists_and_fixed_charge(self):
         self.login(self.manager, self.venue)
         response = self.post(self.list_url, self.payload)
         self.assertEqual(response.status_code, 201)
@@ -52,10 +51,9 @@ class EventManagementTests(TestCase):
         self.assertEqual(result["status"], "draft")
         self.assertEqual(result["service_charge"], "125.00")
         self.assertEqual(result["artists"], self.payload["artists"])
-        self.assertEqual(result["images"], self.payload["images"])
+        self.assertIsNone(result["image"])
         self.assertEqual(Event.objects.count(), 1)
         self.assertEqual(EventArtist.objects.count(), 2)
-        self.assertEqual(EventImage.objects.count(), 1)
 
     def test_default_is_shown_before_create_and_snapshotted_on_each_event(self):
         self.login(self.manager, self.venue)
@@ -95,7 +93,7 @@ class EventManagementTests(TestCase):
         self.assertEqual(result["status"], "hidden")
         self.assertEqual(result["service_charge"], "250.00")
         self.assertEqual(result["artists"], [{"name": "Lula", "email": "nuevo@example.com"}])
-        self.assertEqual(result["images"], self.payload["images"])
+        self.assertIsNone(result["image"])
 
     def test_charge_requires_an_explicit_decimal_string(self):
         event = services.save_event(actor=self.manager, venue_id=self.venue.id, active_venue_id=self.venue.id, data=self.payload)
@@ -133,13 +131,13 @@ class EventManagementTests(TestCase):
         self.assertEqual(response.status_code, 400)
         self.assertEqual(response.json()["code"], "invalid_request")
         self.assertEqual(set(response.json()["fields"]), {
-            "title", "service_charge", "artists.0.name", "artists.0.email", "images.0.url", "images.0.alt",
+            "title", "service_charge", "artists.0.name", "artists.0.email", "images",
         })
         event.refresh_from_db()
         self.assertEqual(event.title, self.payload["title"])
         self.assertEqual(event.service_charge, 125)
         self.assertEqual(event.artists.count(), 2)
-        self.assertEqual(event.images.count(), 1)
+        self.assertFalse(event.image)
 
     def test_revocation_is_checked_on_next_event_request(self):
         event = services.save_event(actor=self.manager, venue_id=self.venue.id, active_venue_id=self.venue.id, data=self.payload)
@@ -173,7 +171,7 @@ class EventManagementTests(TestCase):
 class EventEditTests(TestCase):
     """Bug 6.20: editing an event saves, or names the failing field."""
 
-    EDITABLE = ("title", "description", "service_charge", "default_price", "artists", "images", "is_active")
+    EDITABLE = ("title", "description", "service_charge", "default_price", "artists", "is_active")
 
     def setUp(self):
         users = get_user_model()
@@ -186,7 +184,6 @@ class EventEditTests(TestCase):
             data={
                 "title": "Noche de música", "description": "Encuentro en El Taller",
                 "artists": [{"name": "Lula", "email": "lula@example.com"}],
-                "images": [{"url": "https://example.com/cartel.jpg", "alt": "Noche de música"}],
                 "service_charge": "250.00", "default_price": "5000.00", },
         )
         self.performance = performances.save_performance(
@@ -241,11 +238,9 @@ class EventEditTests(TestCase):
             {"default_price": "6500.00"},
             {"default_price": None},
             {"artists": [{"name": "Lula", "email": ""}, {"name": "Banda Sur", "email": "banda@example.com"}]},
-            {"images": []},
             {
                 "title": "Todo junto", "description": "Todo cambia", "service_charge": "300.00",
                 "default_price": "7000.00", "artists": [{"name": "Sola", "email": ""}],
-                "images": [{"url": "https://example.com/otro.jpg", "alt": "Todo junto"}],
             },
         ):
             with self.subTest(changes=changes):
@@ -267,7 +262,7 @@ class EventEditTests(TestCase):
             ({"artists": [{"name": "", "email": ""}]}, "artists.0.name"),
             ({"artists": [{"name": "Lula", "email": "no-es-correo"}]}, "artists.0.email"),
             ({"artists": []}, "artists"),
-            ({"images": [{"url": "no-es-url", "alt": "Cartel"}]}, "images.0.url"),
+            ({"images": [{"url": "no-es-url", "alt": "Cartel"}]}, "images"),
             ({"service_charge": "-0.01"}, "service_charge"),
             ({"service_charge": "10000000000.00"}, "service_charge"),
             ({"default_price": "0.00"}, "default_price"),

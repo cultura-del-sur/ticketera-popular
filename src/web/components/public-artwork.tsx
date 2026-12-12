@@ -6,7 +6,7 @@ export function PublicArtwork({ title, image, compact = false }: {
   compact?: boolean;
 }) {
   return <div className={compact ? "public-event-row-image" : "public-artwork"}>
-    {image ? <PublicEventImage url={image.url} alt={image.alt} /> :
+    {image ? <PublicEventImage key={image.url} url={image.url} alt={image.alt} /> :
       <div className="public-artwork-fallback" aria-hidden="true">
         <small>Ticketera Popular presenta</small>
         <strong>{title}</strong>

@@ -10,7 +10,7 @@ from pricing.money import money_string
 
 from . import public, publication
 from .performances import list_performances, performance_data
-from .rest import event_data
+from .rest import event_data, event_image_data
 from .services import EventValidationError, get_event
 
 
@@ -55,7 +55,7 @@ class EventPreviewView(APIView):
             }
             event = get_event(**scope)
             return {
-                **event_data(event), "private": True,
+                **event_data(event, request), "private": True,
                 "performances": [_preview_performance(item) for item in list_performances(**scope)],
             }
         return _private_response(payload)
@@ -68,7 +68,7 @@ class EventPublicationView(APIView):
         return _private_response(lambda: event_data(publication.set_event_publication(
             actor=request.user, venue_id=venue_pk, event_id=event_pk,
             active_venue_id=request.session.get("active_venue_id"), data=request.data,
-        )))
+        ), request))
 
 
 class PerformancePublicationView(APIView):
@@ -97,13 +97,13 @@ def _public_performance(performance, *, now):
     }
 
 
-def _public_event(event, *, include_performances, performances=None, now=None):
+def _public_event(event, *, include_performances, performances=None, now=None, request=None):
     result = {
         "id": str(event.id), "venue_id": str(event.venue_id), "venue_slug": event.venue.slug,
         "title": event.title, "description": event.description,
         "service_charge": money_string(event.service_charge),
         "artists": [{"name": item.name} for item in event.artists.all()],
-        "images": [{"url": item.url, "alt": item.alt} for item in event.images.all()],
+        "image": event_image_data(event, request),
         "status": "public",
     }
     if include_performances:
@@ -135,7 +135,7 @@ class PublicVenueView(APIView):
             return _not_found()
         return Response({
             "venue": _public_venue(venue),
-            "events": [_public_event(event, include_performances=True, performances=performances, now=now)
+            "events": [_public_event(event, include_performances=True, performances=performances, now=now, request=request)
                        for event, performances in offers],
         }, headers={"Cache-Control": "no-store"})
 
@@ -149,7 +149,7 @@ class PublicEventListView(APIView):
             _, offers = public.venue_offers(venue_ref=venue_ref, now=now)
         except publication.PublicNotFound:
             return _not_found()
-        return Response([_public_event(event, include_performances=True, performances=performances, now=now)
+        return Response([_public_event(event, include_performances=True, performances=performances, now=now, request=request)
                          for event, performances in offers], headers={"Cache-Control": "no-store"})
 
 
@@ -163,7 +163,7 @@ class PublicEventDetailView(APIView):
             event = publication.public_event(venue_id=venue.id, event_id=event_pk, now=now)
         except publication.PublicNotFound:
             return Response({"code": "not_found", "message": "El evento no está disponible."}, status=404, headers={"Cache-Control": "no-store"})
-        return Response(_public_event(event, include_performances=True, now=now), headers={"Cache-Control": "no-store"})
+        return Response(_public_event(event, include_performances=True, now=now, request=request), headers={"Cache-Control": "no-store"})
 
 
 class PublicAvailabilityView(APIView):

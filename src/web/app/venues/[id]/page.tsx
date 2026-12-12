@@ -25,7 +25,7 @@ export default async function VenuePage({ params }: { params: Promise<{ id: stri
         <p className="public-lead">Un lugar para encontrarnos. Explorá los eventos y elegí la función que más te guste.</p>
         {featured && <Link className="public-button public-button-accent" href={`/venues/${venue.slug}/events/${featured.id}`}>Explorar cartelera <span aria-hidden="true">↗</span></Link>}
       </div>
-      {featured && <div className="public-hero-art"><PublicArtwork title={featured.title} image={featured.images[0]} /></div>}
+      {featured && <div className="public-hero-art"><PublicArtwork title={featured.title} image={featured.image ?? undefined} /></div>}
     </header>
     <section aria-labelledby="public-agenda-title">
       <div className="public-section-head"><div><p className="public-eyebrow">En escena</p><h2 id="public-agenda-title" className="public-subtitle">Próximos encuentros</h2></div><p>{events.length} evento{events.length === 1 ? "" : "s"}</p></div>
@@ -34,7 +34,7 @@ export default async function VenuePage({ params }: { params: Promise<{ id: stri
           const next = event.performances[0];
           const date = next && performanceDate(next);
           return <li className="public-event-row" key={event.id}>
-            <div className="public-event-row-main"><PublicArtwork title={event.title} image={event.images[0]} compact /><div className="public-event-row-copy"><span className="public-tag">Evento</span><h3>{event.title}</h3><p className="line-clamp-2">{event.description}</p><div className="public-event-meta"><span>{event.performances.length} función{event.performances.length === 1 ? "" : "es"} pública{event.performances.length === 1 ? "" : "s"}</span>{date && <span>Próxima: {date.weekday} {date.day} de {date.month} · {date.time} h</span>}</div></div></div>
+            <div className="public-event-row-main"><PublicArtwork title={event.title} image={event.image ?? undefined} compact /><div className="public-event-row-copy"><span className="public-tag">Evento</span><h3>{event.title}</h3><p className="line-clamp-2">{event.description}</p><div className="public-event-meta"><span>{event.performances.length} función{event.performances.length === 1 ? "" : "es"} pública{event.performances.length === 1 ? "" : "s"}</span>{date && <span>Próxima: {date.weekday} {date.day} de {date.month} · {date.time} h</span>}</div></div></div>
             <div className="public-event-row-action">{next && <><span className="public-availability" data-state={next.availability.state}>{offerLabel(next.availability.state)}</span>{next.availability.state === "available" && next.availability.price !== null && <strong>Desde {money(next.availability.price)}</strong>}</>}<Link className="public-button public-button-secondary" href={`/venues/${venue.slug}/events/${event.id}`}>Ver evento <span aria-hidden="true">↗</span></Link></div>
           </li>;
         })}</ul>}

@@ -18,6 +18,8 @@ class Event(models.Model):
     hidden_at = models.DateTimeField(null=True, blank=True)
     service_charge = models.DecimalField(max_digits=12, decimal_places=2, validators=NONNEGATIVE, default=0)
     default_price = models.DecimalField(max_digits=12, decimal_places=2, validators=NONNEGATIVE, null=True, blank=True)
+    image = models.ImageField(upload_to="events/", blank=True)
+    image_alt = models.CharField(max_length=250, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -33,22 +35,16 @@ class Event(models.Model):
         return self.title
 
 
+class PendingImageDeletion(models.Model):
+    name = models.CharField(max_length=500, unique=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+
 class EventArtist(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     event = models.ForeignKey(Event, on_delete=models.CASCADE, related_name="artists")
     name = models.CharField(max_length=200)
     email = models.EmailField(blank=True)
-    position = models.PositiveIntegerField()
-
-    class Meta:
-        ordering = ["position", "id"]
-
-
-class EventImage(models.Model):
-    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
-    event = models.ForeignKey(Event, on_delete=models.CASCADE, related_name="images")
-    url = models.URLField(max_length=1000)
-    alt = models.CharField(max_length=250)
     position = models.PositiveIntegerField()
 
     class Meta:
