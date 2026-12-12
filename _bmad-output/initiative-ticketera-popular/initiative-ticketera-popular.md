@@ -23,4 +23,7 @@ Ticketera Popular lets community-run, independent cultural spaces publish events
 
 - Decision (2026-11-28, Nico): Epics 1–5 stay in `planning-artifacts/epics.md` (v6 format, delivered); the v7 ticket tree starts with Epic 6 (`tickets/epic-price-categories-dashboard/`). The tracker is GitHub Project #3; the ticket store is the repo.
 - Decision (2026-11-28, Nico): The UI review change (sprint change proposal 2026-11-27, D1–D7) is replanned as Epic 6; delivered work changes forward through migrations, and Story 2.3 is superseded.
+- Decision (2026-11-28, Nico): Local and staging data are test data only; there is no real data before production, so data migrations need no release note for existing records.
+- Decision (2026-11-30, Nico): The product is named CPIKA (slang for "this is going to be great", and it evokes punching tickets). The code still says Ticketera Popular until a rename is requested.
+- Decision (2026-12-12, Nico): The Claude/Codex coordination protocol (`coordinacion.md`, `division-tareas-claude-codex.md`, locks and log) is retired; it served one unsupervised parallel session. Story status and assignee live in the ticket tree and GitHub Project #3.
 - Open question: The initiative's Requirements are not yet derived from the PRD into this file; until then Epic 6 cites source sections directly.
