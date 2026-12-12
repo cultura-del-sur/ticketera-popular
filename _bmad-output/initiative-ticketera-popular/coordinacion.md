@@ -26,6 +26,11 @@ Necesito: <qué y de quién, o «nada»>
 | `catalog` (imagen y migración), editor del evento y vistas públicas | codex | 6.9 · #60 | 2026-12-11 |
 
 ## Bitácora (lo más reciente arriba)
+- 2026-12-12 · claude · #92 y 6.15 · HANDOFF
+  Qué: #93 y #89 actualizados con `development`. #93 sin conflictos de código (backend 276 OK, web 32/32, typecheck y build OK). #89: `event-form.tsx` resuelto contra la imagen única de 6.9 y el tema HUD, y el test del editor de 6.9 recibe `artist-rows` (web 31/31, typecheck y build OK).
+  Afecta a: `event-form.tsx`. Orden propuesto: #93 primero. Después #89 debe arrancar el alta sin filas de artista y pasarle `./artist-rows` al test de #93.
+  Necesito: merge de #93 (Nico) para adaptar #89.
+
 - 2026-12-12 · claude · 6.12 · DONE
   Qué: Nico aprobó la tabla en local y pidió el merge; #85 mergeado (squash) en `development`. Cierra #59.
   Afecta a: nada.
