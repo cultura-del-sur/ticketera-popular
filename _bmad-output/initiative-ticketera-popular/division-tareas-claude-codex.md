@@ -1,16 +1,18 @@
-# División de tareas: Claude y Codex — backlog del Epic 6
+# Reparto inicial y coordinación — backlog del Epic 6
 
 Fecha: 2026-11-28 · Fuentes: `tickets/epic-price-categories-dashboard/tickets/tickets.toml` (orden de construcción y dependencias) y GitHub Project #3 (estado de cada card).
 
-## Criterio de reparto
+**Vigencia:** el reparto y la secuencia de abajo documentan el plan inicial, pero no restringen qué agente puede tomar un ticket. Cualquier agente puede asumir una historia disponible; al hacerlo actualiza la etiqueta `agent:*`, registra el traspaso y respeta los locks de historias activas. Las dependencias funcionales y la revisión cruzada siguen vigentes.
+
+## Criterio del reparto inicial
 
 - **Carga estimada por riesgo:** alto = 3 puntos, medio = 2, bajo = 1 (es el campo `risk` de cada entrada).
-- **Dos carriles con pocos archivos en común**, para que los dos trabajen en paralelo sin pisarse:
+- **Dos carriles iniciales con pocos archivos en común**, para que los dos trabajen en paralelo sin pisarse:
   - **Codex — núcleo de precios** (modelo, migraciones, checkout, conciliación). Es una cadena en serie (3 → 4 → 5 → 16 → 7 → 8 → 6), así que conviene que la haga un solo agente de punta a punta y no haya traspasos entre historias que tocan los mismos archivos.
   - **Claude — plataforma, roles y UI** (configuración global, superuser, dashboard, imagen, editor) más la verificación final (ensayo 19 y barrido 18).
 - **Revisión cruzada:** cada historia de riesgo alto o medio la revisa el otro agente antes del merge.
 
-## Resumen
+## Resumen del reparto inicial
 
 | Agente | Historias | Puntos |
 |---|---|---|
@@ -18,9 +20,9 @@ Fecha: 2026-11-28 · Fuentes: `tickets/epic-price-categories-dashboard/tickets/t
 | Claude | 6.2, 6.10, 6.11, 6.12, 6.9, 6.15, 6.17, 6.14, 6.19, 6.13, 6.18 | **15** |
 | Ya hechas | 6.1 (#69), 6.20 (#75) | — |
 
-Codex tiene menos historias pero más pesadas (tres de riesgo alto); Claude tiene más historias, casi todas de riesgo bajo.
+Este balance de puntos fue una estimación del plan inicial, no una cuota ni una regla de asignación.
 
-## Codex — núcleo de precios (15 pts)
+## Asignación inicial a Codex — núcleo de precios (15 pts)
 
 | Orden | Historia | Issue | Riesgo | Depende de | Revisa |
 |---|---|---|---|---|---|
@@ -34,7 +36,7 @@ Codex tiene menos historias pero más pesadas (tres de riesgo alto); Claude tien
 
 Después de 6.6: **discovery de 6.B1 (rediseño de preventas, #70)**, que se apoya en el modelo de categorías que construyó Codex. No suma puntos: necesita una pasada de discovery con Nico antes de ser construible.
 
-## Claude — plataforma, roles, UI y cierre (15 pts)
+## Asignación inicial a Claude — plataforma, roles, UI y cierre (15 pts)
 
 | Orden | Historia | Issue | Riesgo | Depende de | Revisa |
 |---|---|---|---|---|---|
@@ -54,7 +56,7 @@ Después de 6.18: **discovery de 6.B2 (perfil Artist asignable a users, #71)**; 
 
 Que Claude haga el ensayo 6.19 sirve además como verificación independiente del núcleo de precios que construyó Codex.
 
-## Secuencia en olas
+## Secuencia inicial en olas
 
 | Ola | Codex | Claude | Punto de sincronización |
 |---|---|---|---|
@@ -68,10 +70,10 @@ Huecos previsibles: si en la ola 2 todavía no está el boceto de Sally, Claude 
 
 ## Reglas de coordinación
 
-1. **Una historia, un dueño y una rama** (`feat/6-<id>-<slug>`). Nadie toca la rama del otro; los cambios propuestos van como comentarios de review.
+1. **Una historia activa, un responsable y una rama** (`feat/6-<id>-<slug>`). El responsable puede ser cualquiera de los dos agentes. Al cambiar, se actualiza `agent:*` y se registra el traspaso. Nadie toca la rama del otro; los cambios propuestos van como comentarios de review.
 2. **Al avanzar una historia**, actualizar el estado y el asignado en el árbol (`status`/`assignee` del archivo de la historia) y en el GitHub Project #3.
-3. **Migraciones:** solo Codex crea migraciones en las apps de pedidos y precios mientras dure la cadena de precios; si Claude necesita una en esas apps (por ejemplo en 6.9), la coordina antes para no generar conflictos de numeración.
-4. **Archivos compartidos del editor del evento** (6.8, 6.9, 6.15, 6.17, 6.13): se trabajan en el orden de la tabla y cada uno arranca sobre el merge del anterior.
+3. **Migraciones:** cualquier agente puede crearlas. Antes de tocar una app compartida, revisa los locks y los PR abiertos, y coordina la numeración y los conflictos con las historias activas.
+4. **Archivos compartidos del editor del evento** (6.8, 6.9, 6.15, 6.17, 6.13): se coordinan mediante locks y dependencias funcionales; la secuencia inicial de la tabla no impone un orden de trabajo.
 5. **Suite de carrera de PostgreSQL en verde** en toda historia que toque checkout o conciliación (6.3, 6.4, 6.6, 6.7, 6.8), según la restricción C4 del epic.
 6. **Pendientes humanos:** bocetos de Sally para 6.12 y 6.13, y bucket de Railway con credenciales para 6.9.
 
@@ -85,7 +87,7 @@ Ambos agentes operan con la cuenta `limonrojo-nm`, así que el assignee no alcan
 
 | Etiqueta | Significado |
 |---|---|
-| `agent:claude` / `agent:codex` | Dueño de la historia (se pone al tomarla) |
+| `agent:claude` / `agent:codex` | Responsable actual de una historia activa; la etiqueta se cambia al traspasarla y no reserva tickets futuros |
 | `needs-review:claude` / `needs-review:codex` | PR listo, espera la revisión del otro agente |
 | `blocked` | Espera algo; el comentario dice qué y de quién |
 | `needs-human` | Requiere a Nico, a Sally o una acción manual (bucket, decisión de producto) |
@@ -110,7 +112,7 @@ Crear `_bmad-output/initiative-ticketera-popular/coordinacion.md`, con dos parte
 ```
 
 - **Lock antes de tocar** un área compartida (migraciones, editor del evento, checkout); se libera al mergear.
-- Si el área ya tiene un lock del otro agente, no se toca: se marca `blocked` y se espera o se le pide a Nico.
+- Si el área ya tiene un lock de otra historia, no se toca: se marca `blocked` y se coordina el traspaso o se sigue con otra tarea.
 
 ### 3. Formato de cada mensaje
 
@@ -131,6 +133,6 @@ Necesito: <qué y de quién, o «nada»>
 
 ### 5. Rol de Nico
 
-- Arranca cada sesión indicando la historia («Codex: 6.4») y resuelve las etiquetas `needs-human`.
-- Si los dos agentes necesitan la misma área a la vez, decide la prioridad siguiendo el orden de construcción del `tickets.toml`.
+- Puede indicar una historia o reasignarla entre agentes y resuelve las etiquetas `needs-human`.
+- Si los dos agentes necesitan la misma área a la vez, decide la prioridad considerando dependencias funcionales y trabajo activo.
 - Mergea los PR después de la revisión cruzada.
