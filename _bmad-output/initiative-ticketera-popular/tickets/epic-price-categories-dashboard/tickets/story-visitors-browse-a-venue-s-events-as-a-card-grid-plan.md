@@ -1,7 +1,7 @@
 ---
 title: "Visitors browse a venue's events as a card grid"
 ticket: 14
-status: in-review
+status: done
 assignee: "limonrojo-nm"
 type: feature
 created: '2026-12-12'
