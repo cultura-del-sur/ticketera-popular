@@ -32,4 +32,4 @@ Permitir que la ficha del evento se guarde sin artistas, conforme al issue #92 y
 - `makemigrations --check --dry-run`: sin cambios. `git diff --check`: OK.
 - Vista pública: `EventShowcase` solo muestra la línea «Con …» cuando `event.artists.length > 0`; la vista previa consume `artists: []` sin conversión.
 - Suite backend completa tras `collectstatic`: 266 tests OK, 18 omitidos (pruebas que requieren PostgreSQL). La primera corrida sin `collectstatic` falló en seis vistas de Django Admin por faltar el manifiesto de estáticos; se corrigió el entorno y se repitió con resultado verde. La suite de carreras PostgreSQL no aplica porque no se modifica checkout ni conciliación.
-- PR #89 sigue abierta y conflictiva con `development`; modifica el mismo formulario. La integración deberá conservar su botón de cancelación y este estado inicial vacío.
+- PR #93 abierta contra `development`. PR #89 sigue abierta y conflictiva con `development`; modifica el mismo formulario. La integración deberá conservar su botón de cancelación y este estado inicial vacío.

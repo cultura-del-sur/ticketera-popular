@@ -27,7 +27,7 @@ Necesito: <qué y de quién, o «nada»>
 
 ## Bitácora (lo más reciente arriba)
 - 2026-12-12 · codex · #92 · READY-FOR-REVIEW
-  Qué: creación con `artists: []` y agregado posterior implementados; backend 266 OK (18 omitidas por PostgreSQL), web 25/25, typecheck, build, migraciones y diff OK. PR contra `development` en preparación.
+  Qué: PR #93 abierta contra `development` con creación `artists: []` y agregado posterior; backend 266 OK (18 omitidas por PostgreSQL), web 25/25, typecheck, build, migraciones y diff OK.
   Afecta a: `catalog/services.py` y `event-form.tsx`; PR #89 abierta modifica el formulario.
   Necesito: revisión de integración de #89 antes del merge; no mergear esta PR sin conservar la cancelación de filas.
 
