@@ -7,7 +7,7 @@ from django.utils import timezone
 from access.models import Venue
 
 from .models import Event, EventArtist, Performance
-from .public import offer_availability, venue_offers
+from .public import next_performance, offer_availability, venue_offers
 
 
 class PublicOfferTests(TestCase):
@@ -123,3 +123,46 @@ class PublicOfferTests(TestCase):
         _, offers = venue_offers(venue_ref=self.venue.slug, now=self.now)
         self.assertEqual(offers[-1][0].id, past.id)
         self.assertEqual(offer_availability(performance=past_performance, now=self.now)["state"], "closed")
+
+    def test_next_performance_skips_performances_that_already_started(self):
+        past = self.make_performance(self.event, self.now - timedelta(days=3))
+        only_past = self.make_event("Solo pasadas")
+        self.make_performance(only_past, self.now - timedelta(days=1))
+
+        payload = self.client.get(self.venue_url).json()
+        events = {item["id"]: item for item in payload["events"]}
+        mixed = events[str(self.event.id)]
+        self.assertEqual([item["id"] for item in mixed["performances"]], [str(past.id), str(self.performance.id)])
+        self.assertEqual(mixed["performances"][0]["availability"]["state"], "closed")
+        self.assertEqual(mixed["next_performance_id"], str(self.performance.id))
+        self.assertEqual(mixed["upcoming_performance_count"], 1)
+        self.assertIsNone(events[str(only_past.id)]["next_performance_id"])
+        self.assertEqual(payload["events"][-1]["id"], str(only_past.id))
+        detail = self.client.get(self.detail_url).json()
+        self.assertEqual(detail["next_performance_id"], str(self.performance.id))
+        self.assertEqual(detail["upcoming_performance_count"], 1)
+
+    def test_next_performance_id_is_one_of_the_listed_performances(self):
+        self.make_performance(self.event, self.now - timedelta(days=3))
+        self.make_performance(self.event, self.now + timedelta(days=9))
+        later = self.make_event("Más tarde")
+        self.make_performance(later, self.now + timedelta(days=5))
+        without_performances = self.make_event("Sin funciones")
+
+        events = self.client.get(f"{self.venue_url}events/").json()
+        for event in events:
+            ids = [item["id"] for item in event["performances"]]
+            if event["next_performance_id"] is not None:
+                self.assertIn(event["next_performance_id"], ids)
+        empty = next(item for item in events if item["id"] == str(without_performances.id))
+        self.assertEqual(empty["performances"], [])
+        self.assertIsNone(empty["next_performance_id"])
+        self.assertEqual(empty["upcoming_performance_count"], 0)
+        self.assertEqual(events[-1]["id"], str(without_performances.id))
+        self.assertEqual({item["id"]: item["upcoming_performance_count"] for item in events}[str(self.event.id)], 2)
+
+    def test_performance_starting_now_is_not_next(self):
+        starting = self.make_performance(self.event, self.now)
+        self.assertEqual(offer_availability(performance=starting, now=self.now)["state"], "closed")
+        self.assertEqual(next_performance([starting, self.performance], now=self.now), self.performance)
+        self.assertIsNone(next_performance([starting], now=self.now))
