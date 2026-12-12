@@ -1,12 +1,14 @@
 import logging
+import io
 import uuid
 import warnings
 
 from pricing.money import ZERO, parse_ars
 from django.core.validators import validate_email
 from django.core.exceptions import ValidationError
+from django.core.files.base import ContentFile
 from django.db import transaction
-from PIL import Image
+from PIL import Image, ImageCms, ImageOps
 
 from access import services as access_services
 from platform_config.services import get_default_service_charge, get_max_tickets_per_order
@@ -24,11 +26,13 @@ def retry_image_deletion(deletion_id, storage):
     try:
         pending = PendingImageDeletion.objects.filter(pk=deletion_id).first()
         if pending is None:
-            return
+            return True
         storage.delete(pending.name)
         pending.delete()
+        return True
     except Exception:
         logger.exception("Image deletion failed; pending deletion %s remains for retry", deletion_id)
+        return False
 
 
 def _schedule_image_deletion(name, storage):
@@ -161,7 +165,7 @@ def save_event(*, actor, venue_id, data, active_venue_id, event_id=None):
     return get_event(actor=actor, venue_id=venue_id, event_id=event.id, active_venue_id=active_venue_id)
 
 
-def _image_extension(uploaded):
+def _clean_image(uploaded):
     if uploaded is None or not hasattr(uploaded, "size") or uploaded.size > MAX_EVENT_IMAGE_BYTES:
         raise EventValidationError({"image": "Subí una imagen de hasta 1 MB."})
     try:
@@ -169,14 +173,38 @@ def _image_extension(uploaded):
             warnings.simplefilter("error", Image.DecompressionBombWarning)
             image = Image.open(uploaded)
             image_format = image.format
-            image.verify()
-    except (OSError, ValueError, Image.DecompressionBombWarning, Image.DecompressionBombError):
+            if image_format not in IMAGE_EXTENSIONS:
+                raise EventValidationError({"image": "Subí un JPEG, PNG o WebP válido."})
+            if image.width > 4096 or image.height > 4096:
+                raise EventValidationError({"image": "La imagen no puede superar 4096 × 4096 píxeles."})
+            if getattr(image, "is_animated", False) or getattr(image, "n_frames", 1) > 1:
+                raise EventValidationError({"image": "Las imágenes animadas no están permitidas. Subí una imagen estática."})
+            image.load()
+            image = ImageOps.exif_transpose(image)
+            has_alpha = image.mode in {"RGBA", "LA"} or "transparency" in image.info
+            alpha = image.convert("RGBA").getchannel("A") if has_alpha else None
+            icc = image.info.get("icc_profile")
+            if icc:
+                source_profile = ImageCms.ImageCmsProfile(io.BytesIO(icc))
+                clean = ImageCms.profileToProfile(
+                    image.convert("RGB") if has_alpha or image.mode == "P" else image,
+                    source_profile, ImageCms.createProfile("sRGB"), outputMode="RGB",
+                )
+            else:
+                clean = image.convert("RGB")
+            if alpha is not None and image_format != "JPEG":
+                clean.putalpha(alpha)
+            clean.info.clear()
+            output = io.BytesIO()
+            options = {"quality": 80} if image_format in {"JPEG", "WEBP"} else {}
+            clean.save(output, format=image_format, **options)
+    except (OSError, ValueError, ImageCms.PyCMSError, Image.DecompressionBombWarning, Image.DecompressionBombError):
         raise EventValidationError({"image": "Subí un JPEG, PNG o WebP válido."}) from None
     finally:
         uploaded.seek(0)
-    if image_format not in IMAGE_EXTENSIONS:
-        raise EventValidationError({"image": "Subí un JPEG, PNG o WebP válido."})
-    return IMAGE_EXTENSIONS[image_format]
+    if output.tell() > MAX_EVENT_IMAGE_BYTES:
+        raise EventValidationError({"image": "La imagen procesada supera 1 MB. Elegí otra o recortala."})
+    return IMAGE_EXTENSIONS[image_format], ContentFile(output.getvalue())
 
 
 @transaction.atomic
@@ -184,11 +212,11 @@ def save_event_image(*, actor, venue_id, event_id, active_venue_id, uploaded, al
     scoped = get_event(actor=actor, venue_id=venue_id, event_id=event_id, active_venue_id=active_venue_id)
     if not isinstance(alt, str) or not alt.strip() or len(alt.strip()) > 250:
         raise EventValidationError({"image_alt": "Describí la imagen en hasta 250 caracteres."})
-    extension = _image_extension(uploaded)
+    extension, clean_file = _clean_image(uploaded)
     event = Event.objects.select_for_update().get(pk=scoped.pk)
     old_name = event.image.name
     storage = event.image.storage
-    event.image.save(f"{event.id}/{uuid.uuid4()}.{extension}", uploaded, save=False)
+    event.image.save(f"{event.id}/{uuid.uuid4()}.{extension}", clean_file, save=False)
     new_name = event.image.name
     event.image_alt = alt.strip()
     try:
@@ -201,6 +229,21 @@ def save_event_image(*, actor, venue_id, event_id, active_venue_id, uploaded, al
         raise
     if old_name:
         _schedule_image_deletion(old_name, storage)
+    return event
+
+
+@transaction.atomic
+def update_event_image_alt(*, actor, venue_id, event_id, active_venue_id, alt, image_version):
+    scoped = get_event(actor=actor, venue_id=venue_id, event_id=event_id, active_venue_id=active_venue_id)
+    if not isinstance(alt, str) or not alt.strip() or len(alt.strip()) > 250:
+        raise EventValidationError({"image_alt": "Describí la imagen en hasta 250 caracteres."})
+    event = Event.objects.select_for_update().get(pk=scoped.pk)
+    if not event.image:
+        raise EventValidationError({"image": "El evento no tiene imagen para describir."})
+    if not isinstance(image_version, str) or image_version != event.image.name:
+        raise EventValidationError({"image_version": "La imagen cambió. Actualizá la página antes de editar su descripción."})
+    event.image_alt = alt.strip()
+    event.save(update_fields=["image_alt", "updated_at"])
     return event
 
 

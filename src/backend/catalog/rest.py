@@ -15,7 +15,7 @@ def event_image_data(event, request=None):
     if not event.image:
         return None
     url = event.image.url
-    return {"url": request.build_absolute_uri(url) if request is not None else url, "alt": event.image_alt}
+    return {"url": request.build_absolute_uri(url) if request is not None else url, "alt": event.image_alt, "version": event.image.name}
 
 
 def event_data(event, request=None):
@@ -73,12 +73,15 @@ class EventViewSet(viewsets.ViewSet):
         result = _run(lambda: event_data(services.save_event(actor=request.user, venue_id=venue_pk, event_id=pk, data=request.data, active_venue_id=request.session.get("active_venue_id")), request))
         return result if isinstance(result, Response) else Response(result, headers={"Cache-Control": "no-store"})
 
-    @action(detail=True, methods=["post", "delete"], parser_classes=[MultiPartParser], url_path="image")
+    @action(detail=True, methods=["post", "patch", "delete"], parser_classes=[MultiPartParser], url_path="image")
     def image(self, request, pk=None, venue_pk=None):
         scope = {"actor": request.user, "venue_id": venue_pk, "event_id": pk,
                  "active_venue_id": request.session.get("active_venue_id")}
         if request.method == "DELETE":
             result = _run(lambda: event_data(services.delete_event_image(**scope), request))
+        elif request.method == "PATCH":
+            result = _run(lambda: event_data(services.update_event_image_alt(
+                **scope, alt=request.data.get("image_alt"), image_version=request.data.get("image_version")), request))
         else:
             result = _run(lambda: event_data(services.save_event_image(
                 **scope, uploaded=request.FILES.get("image"), alt=request.data.get("image_alt")), request))

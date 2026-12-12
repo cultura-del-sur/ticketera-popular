@@ -40,6 +40,13 @@ test("uploadEventImage sends multipart image and alt to the scoped endpoint and 
     assert.equal(calls[0].options.body.get("image"), file);
     assert.equal(calls[0].options.body.get("image_alt"), "Cartel");
     assert.equal(calls[0].options.headers["Content-Type"], undefined);
+    assert.deepEqual(await actions.updateEventImageAlt("venue 1", "event 2", "Nuevo alt", "events/old.png"), {
+      ok: true, image: { url: "https://api.example.test/media/cartel.png", alt: "Cartel" },
+    });
+    assert.equal(calls[1].options.method, "PATCH");
+    assert.equal(calls[1].options.body.get("image_alt"), "Nuevo alt");
+    assert.equal(calls[1].options.body.get("image_version"), "events/old.png");
+    assert.equal(calls[1].options.body.get("image"), null);
     globalThis.fetch = async () => ({ ok: false, json: async () => ({ message: "Revisá", fields: { image_alt: "Falta alt" } }) });
     assert.deepEqual(await actions.uploadEventImage("v", "e", file, ""), {
       ok: false, message: "Revisá", fields: { image_alt: "Falta alt" },
@@ -119,19 +126,18 @@ test("FilePond selection previews the image, releases temporary URLs, and handle
   assert.match(pond().props.labelIdle, /Elegir archivo/);
   assert.match(pond().props.labelIdle, /workspace-image-drop-copy">Arrastrá una imagen acá<\/span><span class="filepond--label-action">Elegir archivo/);
   assert.doesNotMatch(JSON.stringify(tree), /Nombre de la imagen/);
-  assert.doesNotMatch(JSON.stringify(tree), /Archivo seleccionado|Ningún archivo seleccionado|Texto alternativo/);
+  assert.doesNotMatch(JSON.stringify(tree), /Archivo seleccionado|Ningún archivo seleccionado/);
   const droppedFile = new File(["x"], "a.png", { type: "image/png" });
   pond().props.onupdatefiles([{ file: droppedFile }]);
   tree = render();
-  assert.match(JSON.stringify(tree), /a.png/);
   assert.equal(saveButton().props.disabled, false);
-  assert.match(JSON.stringify(tree), /Nombre de la imagen/);
-  assert.doesNotMatch(JSON.stringify(tree), /Archivo seleccionado|Texto alternativo/);
+  assert.match(JSON.stringify(tree), /Texto alternativo/);
+  assert.doesNotMatch(JSON.stringify(tree), /Archivo seleccionado/);
   assert.deepEqual(pond().props.files, [droppedFile]);
   assert.equal(nodes(tree).some((node) => node.type === "img"), false);
   assert.doesNotMatch(JSON.stringify(tree), /Vista previa/);
   const altInput = nodes(tree).find((node) => node.type === "input" && node.props.maxLength === 250);
-  assert.equal(altInput.props.value, "a.png");
+  assert.equal(altInput.props.value, "");
   altInput.props.onChange({ target: { value: "Cartel del evento" } });
   tree = render();
   assert.equal(nodes(tree).find((node) => node.type === "input" && node.props.maxLength === 250).props.value, "Cartel del evento");
@@ -164,7 +170,7 @@ test("FilePond selection previews the image, releases temporary URLs, and handle
   pond().props.onwarning({ main: "Formato no admitido" }, { file: new File(["x"], "bad.pdf", { type: "application/pdf" }) });
   tree = render();
   assert.match(JSON.stringify(tree), /Subí un JPEG, PNG o WebP válido/);
-  assert.doesNotMatch(JSON.stringify(tree), /Nombre de la imagen/);
+  assert.equal(nodes(tree).some((node) => node.type === "input" && node.props.maxLength === 250), false);
   assert.equal(nodes(tree).some((node) => node.type === "img"), false);
   assert.deepEqual(revoked, ["blob:preview-1", "blob:preview-2"]);
   pond().props.onerror({ main: "Archivo grande" }, { file: new File([new Uint8Array(1024 * 1024 + 1)], "big.png", { type: "image/png" }) });
@@ -172,22 +178,22 @@ test("FilePond selection previews the image, releases temporary URLs, and handle
   assert.match(JSON.stringify(tree), /Subí una imagen de hasta 1 MB/);
   pond().props.onupdatefiles([{ file: droppedFile }]);
   tree = render();
-  assert.match(JSON.stringify(tree), /a.png/);
-  assert.doesNotMatch(JSON.stringify(tree), /Archivo seleccionado|Texto alternativo/);
-  assert.equal(nodes(tree).find((node) => node.type === "input" && node.props.maxLength === 250).props.value, "a.png");
+  assert.doesNotMatch(JSON.stringify(tree), /Archivo seleccionado/);
+  assert.equal(nodes(tree).find((node) => node.type === "input" && node.props.maxLength === 250).props.value, "");
+  nodes(tree).find((node) => node.type === "input" && node.props.maxLength === 250).props.onChange({ target: { value: "Cartel final" } });
+  tree = render();
   assert.deepEqual(pond().props.files, [droppedFile]);
   assert.deepEqual(revoked, ["blob:preview-1", "blob:preview-2"]);
-  result = { ok: true, image: { url: "/media/events/a.png", alt: "a.png" } };
+  result = { ok: true, image: { url: "/media/events/a.png", alt: "Cartel final" } };
   await submit();
   tree = render();
   assert.equal(refreshes, 1);
-  assert.equal(saveButton(), undefined);
-  assert.equal(submittedAlt, "a.png");
-  assert.doesNotMatch(JSON.stringify(tree), /Imagen guardada|Imagen actual|Reemplazar imagen|Arrastrá una imagen acá/);
+  assert.equal(saveButton().props.disabled, true);
+  assert.equal(submittedAlt, "Cartel final");
+  assert.match(JSON.stringify(tree), /Reemplazar imagen|Arrastrá una imagen acá/);
   assert.doesNotMatch(JSON.stringify(tree), /Nombre de la imagen/);
-  assert.equal(nodes(tree).some((node) => node.type === "input" && node.props.maxLength === 250), false);
-  assert.equal(pond(), undefined);
-  assert.equal(nodes(tree).find((node) => node.type === "img").props.alt, "a.png");
+  assert.equal(pond().props.files.length, 0);
+  assert.equal(nodes(tree).find((node) => node.type === "img").props.alt, "Cartel final");
   assert.match(JSON.stringify(tree), /figcaption/);
   const removeButton = nodes(tree).find((node) => node.type === "button" && node.props["aria-label"] === "Quitar imagen");
   assert.match(removeButton.props.className, /filepond--file-action-button/);
@@ -224,7 +230,10 @@ test("an image already saved loads as a named preview and its X restores the ini
   let cursor = 0;
   let deletes = 0;
   let refreshes = 0;
-  const saved = { url: "/media/events/saved.png", alt: "Afiche editado" };
+  let replacement = { ok: false, message: "Falló la carga" };
+  let altUpdates = 0;
+  let submittedVersion;
+  const saved = { url: "/media/events/saved.png", alt: "Afiche editado", version: "events/saved.png" };
   const form = load(`${base}event-image-form.tsx`, {
     react: {
       useState(initial) { const index = cursor++; if (!(index in values)) values[index] = initial; return [values[index], (value) => { values[index] = value; }]; },
@@ -241,18 +250,39 @@ test("an image already saved loads as a named preview and its X restores the ini
     "filepond-plugin-image-edit": { __esModule: true, default() {} },
     "./event-image": { EventImage: "img" },
     "./event-image-cropper": { EventImageCropDialog: "crop-dialog" },
-    "./event-image-actions": { uploadEventImage: async () => ({ ok: true, image: saved }), deleteEventImage: async () => { deletes++; return { ok: true, image: null }; } },
+    "./event-image-actions": { uploadEventImage: async () => replacement, updateEventImageAlt: async (_venue, _event, _alt, version) => { altUpdates++; submittedVersion = version; return { ok: true, image: { ...saved, alt: "Alt corregido" } }; }, deleteEventImage: async () => { deletes++; return { ok: true, image: null }; } },
   });
   const render = () => { cursor = 0; return form.EventImageForm({ venueId: "v", eventId: "e", image: saved }); };
   const nodes = (node) => node == null || typeof node !== "object" ? [] : [node, ...React.Children.toArray(node.props?.children).flatMap(nodes)];
   let tree = render();
   assert.equal(nodes(tree).find((node) => node.type === "img").props.alt, "Afiche editado");
   assert.equal(nodes(tree).find((node) => node.type === "figcaption").props.children, "Afiche editado");
-  assert.equal(nodes(tree).some((node) => node.type === "file-pond" || node.type === "form"), false);
+  assert.equal(nodes(tree).some((node) => node.type === "file-pond"), true);
+  const forms = () => nodes(tree).filter((node) => node.type === "form");
+  const pond = () => nodes(tree).find((node) => node.type === "file-pond");
+  pond().props.onupdatefiles([{ file: new File(["x"], "new.png", { type: "image/png" }) }]);
+  tree = render();
+  await forms()[1].props.onSubmit({ preventDefault() {} });
+  tree = render();
+  assert.equal(nodes(tree).find((node) => node.type === "img").props.alt, "Afiche editado");
+  assert.match(JSON.stringify(tree), /Falló la carga/);
+  assert.equal(deletes, 0);
+  replacement = { ok: true, image: { url: "/media/events/new.png", alt: "Nuevo cartel", version: "events/new.png" } };
+  await forms()[1].props.onSubmit({ preventDefault() {} });
+  tree = render();
+  assert.equal(nodes(tree).find((node) => node.type === "img").props.alt, "Nuevo cartel");
+  const altField = nodes(tree).find((node) => node.type === "input" && node.props.value === "Nuevo cartel");
+  altField.props.onChange({ target: { value: "Alt corregido" } });
+  tree = render();
+  await forms()[0].props.onSubmit({ preventDefault() {} });
+  tree = render();
+  assert.equal(altUpdates, 1);
+  assert.equal(submittedVersion, "events/new.png");
+  assert.equal(nodes(tree).find((node) => node.type === "img").props.alt, "Alt corregido");
   await nodes(tree).find((node) => node.type === "button" && node.props["aria-label"] === "Quitar imagen").props.onClick();
   tree = render();
   assert.equal(deletes, 1);
-  assert.equal(refreshes, 1);
+  assert.equal(refreshes, 3);
   assert.equal(nodes(tree).some((node) => node.type === "img"), false);
   assert.equal(nodes(tree).some((node) => node.type === "file-pond"), true);
 });
@@ -335,6 +365,36 @@ test("public image falls back when the browser reports a load error", () => {
   const fallback = PublicEventImage({ url: "/broken.png", alt: "Cartel del concierto" });
   assert.equal(fallback.type, "div");
   assert.match(fallback.props.children, /Imagen no disponible/);
+});
+
+test("mocked editor response passes image data to public artwork; fallback handles load failure", async () => {
+  const actions = load(`${base}event-image-actions.ts`, {
+    "next/headers": { cookies: async () => ({ get: (key) => ({ value: key === "sessionid" ? "session" : "csrf" }) }) },
+    "@/lib/api": { apiBase: "https://api.example.test" },
+  });
+  const originalFetch = globalThis.fetch;
+  let result;
+  try {
+    globalThis.fetch = async () => ({ ok: true, json: async () => ({ image: { url: "/media/events/cartel.png", alt: "Cartel del concierto" } }) });
+    result = await actions.uploadEventImage("venue", "event", new File(["image"], "cartel.png", { type: "image/png" }), "Cartel del concierto");
+  } finally { globalThis.fetch = originalFetch; }
+  assert.equal(result.ok, true);
+  const event = { title: "Concierto", image: result.image };
+  let failed = false;
+  const { PublicEventImage } = load("components/public-event-image.tsx", {
+    react: { useState: () => [failed, (value) => { failed = value; }] },
+    "react/jsx-runtime": require("react/jsx-runtime"),
+  });
+  const { PublicArtwork } = load("components/public-artwork.tsx", {
+    "react/jsx-runtime": require("react/jsx-runtime"),
+    "@/components/public-event-image": { PublicEventImage },
+  });
+  const artwork = PublicArtwork({ title: event.title, image: event.image });
+  const image = PublicEventImage(artwork.props.children.props);
+  assert.equal(image.props.src, event.image.url);
+  assert.equal(image.props.alt, event.image.alt);
+  image.props.onError();
+  assert.match(JSON.stringify(PublicEventImage(artwork.props.children.props)), /Imagen no disponible/);
 });
 
 test("edit form places image between principal information and artists with working form ownership", () => {

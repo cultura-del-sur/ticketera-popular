@@ -3,9 +3,9 @@
 import { cookies } from "next/headers";
 import { apiBase } from "@/lib/api";
 
-export type ImageResult = { ok: true; image: { url: string; alt: string } | null } | { ok: false; message: string; fields?: Record<string, string> };
+export type ImageResult = { ok: true; image: { url: string; alt: string; version: string } | null } | { ok: false; message: string; fields?: Record<string, string> };
 
-async function imageRequest(venueId: string, eventId: string, method: "POST" | "DELETE", body?: FormData): Promise<ImageResult> {
+async function imageRequest(venueId: string, eventId: string, method: "POST" | "PATCH" | "DELETE", body?: FormData): Promise<ImageResult> {
   const jar = await cookies();
   const session = jar.get("sessionid")?.value;
   const csrf = jar.get("csrftoken")?.value;
@@ -39,4 +39,11 @@ export async function uploadEventImage(venueId: string, eventId: string, file: F
 
 export async function deleteEventImage(venueId: string, eventId: string): Promise<ImageResult> {
   return imageRequest(venueId, eventId, "DELETE");
+}
+
+export async function updateEventImageAlt(venueId: string, eventId: string, alt: string, imageVersion: string): Promise<ImageResult> {
+  const body = new FormData();
+  body.append("image_alt", alt);
+  body.append("image_version", imageVersion);
+  return imageRequest(venueId, eventId, "PATCH", body);
 }

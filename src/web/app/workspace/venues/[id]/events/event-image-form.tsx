@@ -12,7 +12,7 @@ import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { EventImage } from "./event-image";
 import { EventImageCropDialog } from "./event-image-cropper";
-import { deleteEventImage, uploadEventImage } from "./event-image-actions";
+import { deleteEventImage, updateEventImageAlt, uploadEventImage } from "./event-image-actions";
 
 const MAX_IMAGE_BYTES = 1024 * 1024;
 const IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"];
@@ -26,7 +26,7 @@ type PondImageEditor = {
 };
 
 export function EventImageForm({ venueId, eventId, image }: {
-  venueId: string; eventId: string; image: { url: string; alt: string } | null;
+  venueId: string; eventId: string; image: { url: string; alt: string; version: string } | null;
 }) {
   const router = useRouter();
   const sourceObjectUrl = useRef<string | null>(null);
@@ -36,13 +36,15 @@ export function EventImageForm({ venueId, eventId, image }: {
   const [savedImage, setSavedImage] = useState(image);
   const [cropOpen, setCropOpen] = useState(false);
   const [alt, setAlt] = useState("");
+  const [savedAlt, setSavedAlt] = useState(image?.alt ?? "");
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
   const [fields, setFields] = useState<Record<string, string>>({});
+  const [savedAltError, setSavedAltError] = useState("");
   const imageEditor = useMemo<PondImageEditor>(() => ({ open: () => setCropOpen(true) }), []);
 
   useEffect(() => () => { if (sourceObjectUrl.current) URL.revokeObjectURL(sourceObjectUrl.current); }, []);
-  useEffect(() => setSavedImage(image), [image]);
+  useEffect(() => { setSavedImage(image); setSavedAlt(image?.alt ?? ""); }, [image]);
 
   function clearPreview() {
     if (sourceObjectUrl.current) URL.revokeObjectURL(sourceObjectUrl.current);
@@ -59,7 +61,7 @@ export function EventImageForm({ venueId, eventId, image }: {
     if (!candidate) { setFile(null); setAlt(""); return; }
     setFile(candidate);
     setSourceFile(candidate);
-    setAlt(candidate.name.slice(0, 250));
+    setAlt("");
     const url = URL.createObjectURL(candidate);
     sourceObjectUrl.current = url;
     setSourceUrl(url);
@@ -118,6 +120,8 @@ export function EventImageForm({ venueId, eventId, image }: {
       setFile(null);
       setAlt("");
       setSavedImage(result.image);
+      setSavedAlt(result.image?.alt ?? "");
+      setSavedAltError("");
       router.refresh();
     } catch {
       setMessage("No pudimos actualizar la imagen. Reintentá.");
@@ -133,23 +137,43 @@ export function EventImageForm({ venueId, eventId, image }: {
       setFile(null);
       setAlt("");
       setSavedImage(null);
+      setSavedAlt("");
+      setSavedAltError("");
       router.refresh();
     } catch {
       setMessage("No pudimos eliminar la imagen. Reintentá.");
     } finally { setSaving(false); }
   }
 
+  async function saveAlt(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setSaving(true); setMessage(""); setSavedAltError("");
+    try {
+      const result = await updateEventImageAlt(venueId, eventId, savedAlt.trim(), savedImage!.version);
+      if (!result.ok) { setMessage(result.message); setSavedAltError(result.fields?.image_alt ?? result.fields?.image_version ?? ""); return; }
+      setSavedImage(result.image);
+      router.refresh();
+    } catch {
+      setMessage("No pudimos actualizar la descripción. Reintentá.");
+    } finally { setSaving(false); }
+  }
+
   return <section className="workspace-editor-panel" aria-labelledby="editor-image-title">
-    <div className="workspace-editor-panel-heading"><span>02</span><div><p className="workspace-eyebrow">IMAGEN DEL EVENTO</p><h2 id="editor-image-title">Una imagen para la cartelera</h2><p>JPEG, PNG o WebP de hasta 1 MB, con descripción para lectores de pantalla.</p></div></div>
+    <div className="workspace-editor-panel-heading"><span>02</span><div><p className="workspace-eyebrow">IMAGEN DEL EVENTO</p><h2 id="editor-image-title">Una imagen para la cartelera</h2><p>JPEG, PNG o WebP de hasta 1 MB y 4096 × 4096 píxeles, con texto alternativo.</p></div></div>
     <div className="workspace-editor-fields">
       {message && <Alert>{message}</Alert>}
-      {savedImage ? <figure className="workspace-image-saved">
+      {savedImage && <figure className="workspace-image-saved">
         <EventImage key={savedImage.url} url={savedImage.url} alt={savedImage.alt} />
         <button type="button" className="workspace-image-remove filepond--file-action-button" aria-label="Quitar imagen" title="Quitar imagen" disabled={saving} onClick={remove}>
           <svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><path d="M11.586 13l-2.293 2.293a1 1 0 0 0 1.414 1.414L13 14.414l2.293 2.293a1 1 0 0 0 1.414-1.414L14.414 13l2.293-2.293a1 1 0 0 0-1.414-1.414L13 11.586l-2.293-2.293a1 1 0 0 0-1.414 1.414L11.586 13z" fill="currentColor" fillRule="nonzero" /></svg>
         </button>
         <figcaption>{savedImage.alt}</figcaption>
-      </figure> : <form onSubmit={upload} className="workspace-image-form">
+      </figure>}
+      {savedImage && <form onSubmit={saveAlt} className="workspace-image-form">
+        <label className="block workspace-image-alt-label">Texto alternativo<input required maxLength={250} value={savedAlt} onChange={(event) => setSavedAlt(event.target.value)} className="mt-1 block w-full rounded-md border px-3 py-2" aria-invalid={Boolean(savedAltError)} />{savedAltError && <span role="alert" className="block text-sm text-destructive">{savedAltError}</span>}</label>
+        <div className="workspace-image-actions"><Button type="submit" disabled={saving || savedAlt.trim() === savedImage.alt}>{saving ? "Guardando…" : "Guardar descripción"}</Button></div>
+      </form>}
+      <form onSubmit={upload} className="workspace-image-form">
         <div>
           <FilePond className="workspace-image-pond" files={sourceFile ? [sourceFile] : []}
             onupdatefiles={updatePond} onremovefile={(_, item) => removePondFile(item)}
@@ -164,11 +188,11 @@ export function EventImageForm({ venueId, eventId, image }: {
             labelMaxFileSizeExceeded="La imagen supera 1 MB" labelMaxFileSize="El tamaño máximo es 1 MB" />
           {fields.image && <span id="event-image-file-error" role="alert" className="block text-sm text-destructive">{fields.image}</span>}
         </div>
-        {file && <label className="block workspace-image-alt-label">Nombre de la imagen<input required maxLength={250} value={alt} onChange={(event) => setAlt(event.target.value)} className="mt-1 block w-full rounded-md border px-3 py-2" aria-invalid={Boolean(fields.image_alt)} />{fields.image_alt && <span className="block text-sm text-destructive">{fields.image_alt}</span>}</label>}
+        {file && <label className="block workspace-image-alt-label">Texto alternativo<input required maxLength={250} value={alt} onChange={(event) => setAlt(event.target.value)} className="mt-1 block w-full rounded-md border px-3 py-2" aria-invalid={Boolean(fields.image_alt)} />{fields.image_alt && <span role="alert" className="block text-sm text-destructive">{fields.image_alt}</span>}</label>}
         <div className="workspace-image-actions">
-          <Button type="submit" disabled={saving || !file}>{saving ? "Guardando…" : "Guardar imagen"}</Button>
+          <Button type="submit" disabled={saving || !file}>{saving ? "Guardando…" : savedImage ? "Reemplazar imagen" : "Guardar imagen"}</Button>
         </div>
-      </form>}
+      </form>
       {cropOpen && sourceFile && sourceUrl && <EventImageCropDialog file={sourceFile} url={sourceUrl} onCropped={useCroppedFile} onCancel={cancelCrop} />}
     </div>
   </section>;

@@ -76,6 +76,8 @@ than the longest image transaction; it can be changed with `--grace-hours`.
 The command is safe to rerun. Configure this recurring job before accepting
 uploads in staging or production, and verify both a rollback orphan and a
 failed delete against the real bucket once its credentials are available.
+If any individual object cannot be deleted, the command continues with the
+remaining objects and exits unsuccessfully so the cron monitor can alert.
 
 ## Inspecting failures safely
 

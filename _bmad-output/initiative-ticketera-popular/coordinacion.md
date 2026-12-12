@@ -27,6 +27,26 @@ Necesito: <qué y de quién, o «nada»>
 
 ## Bitácora (lo más reciente arriba)
 - 2026-12-12 · codex · 6.9 · HANDOFF
+  Qué: corregidos los dos defectos locales de la nueva revisión: PNG de paleta con ICC aceptado y borrado pendiente intentado una sola vez por corrida; regresiones de alfa mixto y conversión ICC no sRGB. Imagen 18/18, backend 264 OK (18 omitidas), migraciones y diff OK. Cambios solo locales en `feat/event-image-hardening`.
+  Afecta a: `catalog` y comando de reconciliación; lock de 6.9 continúa.
+  Necesito: bucket, credenciales y job horario de Railway para la prueba S3 real.
+
+- 2026-12-12 · codex · 6.9 · HANDOFF
+  Qué: segunda ronda local de revisión resuelta en `feat/event-image-hardening` desde c857125: tRNS preservado, animación rechazada, ICC convertido a sRGB, PATCH de alt condicionado a versión y regresiones de formatos, autorización y reconciliación. Backend 263 OK (18 omitidas), imagen 17/17, web 22/22, typecheck, build, migraciones y diff OK.
+  Afecta a: `catalog`, editor de eventos y vista pública; lock de 6.9 continúa.
+  Necesito: bucket, credenciales y job horario de Railway para la prueba S3 real; sin push, PR ni merge.
+
+- 2026-12-12 · codex · 6.9 · HANDOFF
+  Qué: findings de Code Review resueltos localmente: reemplazo seguro, alt editable y vacío al seleccionar, límite 4096 × 4096, recodificación sin metadata, reconciliación con exit status fallido y regresiones de recuperación y web. Backend completo 257 OK (18 omitidas), imagen 12/12, web 22/22, typecheck y build OK.
+  Afecta a: `catalog`, editor de eventos, vista pública; lock de 6.9 continúa.
+  Necesito: bucket, credenciales y job horario de Railway para comprobar S3 real; no se hizo push, PR ni merge.
+
+- 2026-12-12 · codex · 6.9 · START
+  Qué: resolución de findings de Code Review en `feat/6-9-event-image-focused`, desde c857125; lock existente respetado.
+  Afecta a: `catalog`, editor de eventos y vistas públicas.
+  Necesito: bucket, credenciales y job horario para la prueba real de S3.
+
+- 2026-12-12 · codex · 6.9 · HANDOFF
   Qué: rama local `feat/6-9-event-image-focused` reconstruida desde `origin/development` con solo los cambios de imagen; revisión BMad incorporada al plan. Backend 253 OK (18 omitidas), web 21/21, typecheck y build OK.
   Afecta a: `catalog`, editor de eventos y vistas públicas; el lock de 6.9 continúa.
   Necesito: resolver los hallazgos de la revisión y probar S3 real tras bucket, credenciales y job horario.

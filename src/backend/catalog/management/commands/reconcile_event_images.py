@@ -2,7 +2,7 @@ import logging
 from datetime import timedelta
 
 from django.core.files.storage import default_storage
-from django.core.management.base import BaseCommand
+from django.core.management.base import BaseCommand, CommandError
 from django.utils import timezone
 
 from catalog.models import Event, PendingImageDeletion
@@ -33,13 +33,17 @@ class Command(BaseCommand):
         if options["grace_hours"] < 1:
             raise ValueError("grace-hours must be positive")
         storage = default_storage
-        for deletion_id in PendingImageDeletion.objects.values_list("pk", flat=True).iterator():
-            retry_image_deletion(deletion_id, storage)
+        failures = 0
+        failed_pending_names = set()
+        for deletion_id, name in PendingImageDeletion.objects.values_list("pk", "name").iterator():
+            if not retry_image_deletion(deletion_id, storage):
+                failures += 1
+                failed_pending_names.add(name)
 
         cutoff = timezone.now() - timedelta(hours=options["grace_hours"])
         referenced = set(Event.objects.exclude(image="").values_list("image", flat=True))
         for name in stored_images(storage):
-            if name in referenced:
+            if name in referenced or name in failed_pending_names:
                 continue
             try:
                 if storage.get_modified_time(name) >= cutoff:
@@ -51,4 +55,7 @@ class Command(BaseCommand):
             except FileNotFoundError:
                 continue
             except Exception:
+                failures += 1
                 logger.exception("Could not reconcile orphan event image %s", name)
+        if failures:
+            raise CommandError(f"Could not reconcile {failures} event image object(s).")
