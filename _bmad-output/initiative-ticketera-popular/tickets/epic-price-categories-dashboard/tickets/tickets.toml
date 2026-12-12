@@ -152,15 +152,25 @@ risk = "low"
 id = 9
 type = "story"
 title = "Administrators upload one image per event to durable storage"
-status = "in-progress"
-assignee = "codex"
-description = "Replaces the EventImage URL list with one uploaded image with alt text, stored through django-storages in a private S3-compatible bucket in staging and production and the filesystem in development; adds the bucket variables to deploy/api.env.example. A person creates the bucket, on the provider chosen before launch (PRD OQ-8), and sets its credentials in staging and production. Story 14 shows the image."
-verify = "Locally, uploading a PNG with alt text shows it on the public event page and replacing it deletes the old file; in staging the file lands in the bucket; a file over the size limit or missing alt text is refused; the staging check is run by the person who set the bucket up."
+description = "Replaces the EventImage URL list with one uploaded image with alt text, stored through django-storages: the filesystem in development and a private S3-compatible bucket in staging and production, selected by environment; adds the bucket variables to deploy/api.env.example. Story 14 shows the image; story 21 verifies the real bucket once hosting is chosen."
+verify = "Locally, uploading a PNG with alt text shows it on the public event page and replacing it deletes the old file; a file over the size limit or missing alt text is refused; with the bucket variables set, the backend selects S3 storage with signed read URLs and fails to start without them."
 covers = ["R13"]
 after = [8]
+hitl = false
+risk = "medium"
+notes = ["Decision (2026-12-12, Nico): split; the staging bucket check moved to story 21 so this story closes with its code (PR #91).", "Assumption: the size limit is 5 MB until the user sets another."]
+
+[[entry]]
+id = 21
+type = "story"
+title = "Event images are verified in the staging bucket"
+description = "Once the hosting and storage provider is chosen (PRD OQ-8), a person creates the private S3-compatible bucket, sets its credentials in staging and production, schedules reconcile_event_images every hour, and checks the real flow in staging."
+verify = "In staging, uploading a PNG with alt text lands in the bucket and shows on the public event page through a signed URL; replacing it removes the old object; the hourly reconcile_event_images run succeeds and catalog_pendingimagedeletion stays empty."
+covers = ["R13"]
+after = [9]
 hitl = true
 risk = "medium"
-notes = ["A person creates the bucket, on the provider chosen before launch (PRD OQ-8), and sets its credentials in staging and production.", "Assumption: the size limit is 5 MB until the user sets another."]
+notes = ["Decision (2026-12-12, Nico): split from story 9; blocked until the hosting provider is chosen (PRD OQ-8). Railway was never chosen.", "The person who sets the bucket up runs the staging check."]
 
 [[entry]]
 id = 12
