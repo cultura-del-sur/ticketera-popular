@@ -12,6 +12,20 @@ Aplicación para espacios culturales independientes. El código está en `src/`:
 
 Requiere Docker, Python 3.14, `uv`, Node.js 24 y npm. Desde la raíz del repositorio:
 
+### Con `ticketera-dev` (recomendado)
+
+`./ticketera-dev` levanta todo desde una terminal: PostgreSQL en Docker y el backend y la web en el host (sin Docker, para que el autoreload sea inmediato). Muestra los logs en pestañas (Tab o 1-3 para cambiar, T para la vista combinada, q para salir) y los guarda en `.logs/`.
+
+- `./ticketera-dev --migrate`: aplica las migraciones antes de iniciar el backend.
+- `./ticketera-dev -s`: un único stream combinado, sin pestañas.
+- `./ticketera-dev --no-web` o `--no-backend`: levanta solo una parte.
+- `./ticketera-dev logs backend -f`: sigue el log de un proceso.
+- `./ticketera-dev down`: detiene PostgreSQL y procesos que hayan quedado de una sesión anterior.
+
+Si falta `src/backend/.env`, lo crea a partir de `.env.example`. Si `node_modules` está desactualizado, corre `npm ci`. El backend usa el puerto que Docker publica para PostgreSQL, aunque `compose.override.yaml` lo cambie.
+
+### Paso a paso
+
 1. Iniciar PostgreSQL: `docker compose up -d postgres`.
 2. En `src/backend/`, ejecutar `uv sync --python 3.14`, configurar las variables de `.env.example` en el entorno y ejecutar `uv run python manage.py migrate`.
 3. En `src/backend/`, iniciar la API: `uv run python manage.py runserver 127.0.0.1:8000`.
