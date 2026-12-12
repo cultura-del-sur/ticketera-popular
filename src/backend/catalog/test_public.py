@@ -161,6 +161,18 @@ class PublicOfferTests(TestCase):
         self.assertEqual(events[-1]["id"], str(without_performances.id))
         self.assertEqual({item["id"]: item["upcoming_performance_count"] for item in events}[str(self.event.id)], 2)
 
+    def test_each_performance_says_whether_it_is_upcoming(self):
+        past = self.make_performance(self.event, self.now - timedelta(days=3))
+        starting = self.make_performance(self.event, self.now)
+
+        detail = self.client.get(self.detail_url).json()
+        upcoming = {item["id"]: item["upcoming"] for item in detail["performances"]}
+        self.assertEqual(upcoming, {str(past.id): False, str(starting.id): False, str(self.performance.id): True})
+        self.assertEqual(sum(upcoming.values()), detail["upcoming_performance_count"])
+        listed = self.client.get(f"{self.venue_url}events/").json()
+        row = next(item for item in listed if item["id"] == str(self.event.id))
+        self.assertEqual({item["id"]: item["upcoming"] for item in row["performances"]}, upcoming)
+
     def test_performance_starting_now_is_not_next(self):
         starting = self.make_performance(self.event, self.now)
         self.assertEqual(offer_availability(performance=starting, now=self.now)["state"], "closed")

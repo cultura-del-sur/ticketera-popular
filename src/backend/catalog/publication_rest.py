@@ -37,10 +37,11 @@ def _private_response(command):
         return Response({"code": "invalid_request", "message": str(error), "fields": error.fields}, status=400)
 
 
-def _preview_performance(performance):
+def _preview_performance(performance, *, now):
     return {
         **performance_data(performance),
-        "availability": availability_data(public.offer_availability(performance=performance)),
+        "availability": availability_data(public.offer_availability(performance=performance, now=now)),
+        "upcoming": public.is_upcoming(performance, now=now),
     }
 
 
@@ -54,9 +55,10 @@ class EventPreviewView(APIView):
                 "active_venue_id": request.session.get("active_venue_id"),
             }
             event = get_event(**scope)
+            now = timezone.now()
             return {
                 **event_data(event, request), "private": True,
-                "performances": [_preview_performance(item) for item in list_performances(**scope)],
+                "performances": [_preview_performance(item, now=now) for item in list_performances(**scope)],
             }
         return _private_response(payload)
 
@@ -94,6 +96,7 @@ def _public_performance(performance, *, now):
         "venue_timezone": performance.event.venue.timezone,
         "status": "public",
         "availability": availability,
+        "upcoming": public.is_upcoming(performance, now=now),
     }
 
 
