@@ -33,10 +33,11 @@ for (const [name, performanceId] of [["evento", undefined], ["función", "p1"]])
   test(`la acción para dejar de publicar ${name === "evento" ? "el evento" : "la función"} dice «Despublicar»`, () => {
     const published = render({ performanceId, status: { state: "public", effective_at: null, blocked_by: null } });
     assert.match(published, /<summary>Despublicar<\/summary>/);
-    assert.match(published, /Confirmo que quiero despublicar/);
+    const subject = name === "evento" ? "este evento" : "esta función";
+    assert.ok(published.includes(`Confirmo que quiero despublicar ${subject}.`));
     assert.match(published, />Despublicar<\/button>/);
     const scheduled = render({ performanceId, status: { state: "scheduled", effective_at: null, blocked_by: null } });
-    assert.match(scheduled, /cancelar la programación y despublicar/);
+    assert.ok(scheduled.includes(`Confirmo que quiero cancelar la programación y despublicar ${subject}.`));
     assert.match(scheduled, />Cancelar y despublicar<\/button>/);
     for (const html of [published, scheduled]) assert.doesNotMatch(html, /ocultar/i);
   });

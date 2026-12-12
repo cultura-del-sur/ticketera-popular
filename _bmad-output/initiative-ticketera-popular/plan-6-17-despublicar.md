@@ -11,7 +11,7 @@ La acción que saca de la vista pública un evento o una función se llama «Des
 - Dado un evento o una función publicada, cuando se abre su editor, entonces el panel de publicación ofrece «Despublicar», la casilla de confirmación dice «Confirmo que quiero despublicar…» y el botón dice «Despublicar».
 - Dada una publicación programada, cuando se abre el editor, entonces la confirmación dice «cancelar la programación y despublicar» y el botón «Cancelar y despublicar».
 - Dada la web, cuando se busca «Ocultar»/«ocultar», entonces no queda ninguna etiqueta de acción con ese texto.
-- Dado un pedido inválido a la API de publicación, cuando el backend devuelve el error, entonces el mensaje nombra la acción «despublicar».
+- Si la acción es inválida, la API responde «Elegí publicar o despublicar.» Si se envía `hide` con `publish_at` o `publish_at_local`, responde «Despublicar no lleva fecha de publicación.»
 
 ## Archivos
 
