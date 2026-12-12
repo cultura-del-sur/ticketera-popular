@@ -26,6 +26,11 @@ Necesito: <qué y de quién, o «nada»>
 | `catalog` (imagen y migración), editor del evento y vistas públicas | codex | 6.9 · #60 | 2026-12-11 |
 
 ## Bitácora (lo más reciente arriba)
+- 2026-12-12 · codex · 6.9 · READY-FOR-REVIEW
+  Qué: PR #91 abierta contra `development` desde `feat/event-image-hardening`, con la integración del HUD resuelta; web 22/22, typecheck y build OK. Etiqueta `needs-review:claude`; lock de 6.9 vigente.
+  Afecta a: `catalog`, editor de eventos y vistas públicas.
+  Necesito: revisión cruzada de Claude; bucket, credenciales y job horario de Railway para la prueba S3 real antes de cerrar #60.
+
 - 2026-12-12 · codex · 6.9 · HANDOFF
   Qué: corregidos los dos defectos locales de la nueva revisión: PNG de paleta con ICC aceptado y borrado pendiente intentado una sola vez por corrida; regresiones de alfa mixto y conversión ICC no sRGB. Imagen 18/18, backend 264 OK (18 omitidas), migraciones y diff OK. Cambios solo locales en `feat/event-image-hardening`.
   Afecta a: `catalog` y comando de reconciliación; lock de 6.9 continúa.
