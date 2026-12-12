@@ -23,9 +23,13 @@ Necesito: <qué y de quién, o «nada»>
 
 | Área / archivo | Dueño | Historia | Desde |
 |---|---|---|---|
-| `src/backend/catalog/services.py` y editor del evento | codex | #92 | 2026-12-12 |
 
 ## Bitácora (lo más reciente arriba)
+- 2026-12-12 · claude · 6.15 · READY-FOR-REVIEW
+  Qué: #93 mergeado (squash, `cdf2cdb`) por pedido de Nico; #92 en Done. #89 adaptado encima: el alta arranca sin filas de artista, el test de #93 recibe `artist-rows` y `useRef`, y hay un test nuevo que agrega y cancela una fila en el alta. Web 35/35, typecheck y build OK.
+  Afecta a: `event-form.tsx`. Se libera el lock de #92, que quedó vigente tras su merge.
+  Necesito: aprobación de Nico para mergear #89.
+
 - 2026-12-12 · claude · #92 y 6.15 · HANDOFF
   Qué: #93 y #89 actualizados con `development`. #93 sin conflictos de código (backend 276 OK, web 32/32, typecheck y build OK). #89: `event-form.tsx` resuelto contra la imagen única de 6.9 y el tema HUD, y el test del editor de 6.9 recibe `artist-rows` (web 31/31, typecheck y build OK).
   Afecta a: `event-form.tsx`. Orden propuesto: #93 primero. Después #89 debe arrancar el alta sin filas de artista y pasarle `./artist-rows` al test de #93.

@@ -23,8 +23,8 @@ export function EventForm({ venueId, initial, defaultServiceCharge = "0.00" }: {
     service_charge: moneyInput(initial.service_charge),
     default_price: initial.default_price === null ? null : moneyInput(initial.default_price),
   } : empty(moneyInput(defaultServiceCharge)));
-  const [artists, setArtists] = useState(() => artistRows(initial?.artists ?? [{ name: "", email: "" }], !initial));
-  const nextArtistId = useRef(initial ? 0 : 1);
+  const [artists, setArtists] = useState(() => artistRows(initial?.artists ?? [], false));
+  const nextArtistId = useRef(0);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
   const [fields, setFields] = useState<Record<string, string>>({});
