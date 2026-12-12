@@ -1,0 +1,718 @@
+#!/usr/bin/env python3
+"""ticketera-dev: levanta el entorno local de Ticketera Popular desde una terminal.
+
+    ./ticketera-dev            # up: PostgreSQL (Docker), backend y web, en pestañas
+    ./ticketera-dev -s         # igual, pero un único stream combinado (sin TUI)
+    ./ticketera-dev up --migrate
+    ./ticketera-dev logs backend -f
+    ./ticketera-dev down       # detiene huérfanos de una sesión previa y el contenedor de PostgreSQL
+
+Solo PostgreSQL corre en Docker (`compose.yaml`, servicio `postgres`). El
+backend (Django con `uv`) y la web (Next.js con `npm`) corren en el host para
+que el autoreload sea inmediato y no haya que reconstruir imágenes.
+
+Cada proceso escribe su propio log en .logs/{db,backend,web}.log.
+Modo pestañas (default): Tab/←/→ o 1-3 cambian de pestaña, T alterna entre
+pestañas y vista combinada, ↑/↓/PgUp/PgDn/Home/End hacen scroll, Ctrl+L
+redibuja, q o Ctrl+C salen. Los colores de cada proceso se conservan (cada uno
+corre sobre un pty); los .log quedan en texto plano. Modo -s: stream combinado
+con prefijo de color, sin interacción.
+Al salir se detienen backend y web (PostgreSQL queda corriendo salvo --stop-db).
+
+El puerto publicado de PostgreSQL se lee de Docker (respeta
+compose.override.yaml) y se pasa al backend como POSTGRES_HOST/POSTGRES_PORT,
+que tienen prioridad sobre src/backend/.env.
+
+Solo usa la librería estándar de Python.
+"""
+
+import argparse
+import collections
+import curses
+import fcntl
+import os
+import pty
+import re
+import shutil
+import signal
+import socket
+import subprocess
+import struct
+import sys
+import termios
+import threading
+import time
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent
+BACKEND_DIR = ROOT / "src" / "backend"
+WEB_DIR = ROOT / "src" / "web"
+LOG_DIR = ROOT / ".logs"
+PID_FILE = LOG_DIR / "pids"
+
+BACKEND_PORT = int(os.environ.get("TICKETERA_BACKEND_PORT", "8000"))
+WEB_PORT = int(os.environ.get("TICKETERA_WEB_PORT", "3000"))
+DB_SERVICE = "postgres"
+NODE_MAJOR = 24
+
+# Lo que corre cada proceso de ticketera-dev; los ids de pids se reutilizan tras
+# un reinicio o un crash, así que solo se mata un grupo cuyo comando coincida.
+OWN_COMMAND_MARKERS = ("runserver", "next", "npm", "compose logs")
+
+COLORS = {"db": "36", "backend": "32", "web": "35", "ticketera": "33"}
+USE_COLOR = sys.stdout.isatty()
+print_lock = threading.Lock()
+CSI_RE = re.compile(r"\x1b\[([0-9;?]*)([ -/]*[@-~])")
+# OSC (p. ej. hipervínculos), DCS y escapes de dos caracteres: se descartan.
+OTHER_ESC_RE = re.compile(r"\x1b[\]P^_X].*?(?:\x07|\x1b\\)|\x1b[()][0-9A-Za-z]|\x1b[=>78cDEHM]")
+# Líneas de todos los procesos, en orden de llegada, para la vista combinada.
+combined: collections.deque = collections.deque(maxlen=10000)
+
+
+def say(tag: str, msg: str) -> None:
+    with print_lock:
+        if USE_COLOR:
+            print(f"\033[{COLORS.get(tag, '0')}m[{tag:<9}]\033[0m {msg}", flush=True)
+        else:
+            print(f"[{tag:<9}] {msg}", flush=True)
+
+
+def strip_ansi(text: str) -> str:
+    return CSI_RE.sub("", OTHER_ESC_RE.sub("", text))
+
+
+# ------------------------------------------------------------------- ANSI
+
+# Estilo de un segmento: (fg, bg, flags); fg/bg = -1 (default) o 0-255.
+BOLD, DIM, UNDERLINE, REVERSE, ITALIC = 1, 2, 4, 8, 16
+_SGR_FLAGS = {1: BOLD, 2: DIM, 3: ITALIC, 4: UNDERLINE, 7: REVERSE}
+_SGR_CLEAR = {22: BOLD | DIM, 23: ITALIC, 24: UNDERLINE, 27: REVERSE}
+
+
+def _rgb_to_256(r: int, g: int, b: int) -> int:
+    if r == g == b:
+        if r < 8:
+            return 16
+        if r > 248:
+            return 231
+        return 232 + round((r - 8) / 247 * 23)
+    return 16 + 36 * round(r / 255 * 5) + 6 * round(g / 255 * 5) + round(b / 255 * 5)
+
+
+def _apply_sgr(params: str, fg: int, bg: int, flags: int) -> tuple:
+    codes = [int(c) if c.isdigit() else 0 for c in params.split(";")] if params else [0]
+    i = 0
+    while i < len(codes):
+        c = codes[i]
+        if c == 0:
+            fg, bg, flags = -1, -1, 0
+        elif c in _SGR_FLAGS:
+            flags |= _SGR_FLAGS[c]
+        elif c in _SGR_CLEAR:
+            flags &= ~_SGR_CLEAR[c]
+        elif 30 <= c <= 37:
+            fg = c - 30
+        elif 90 <= c <= 97:
+            fg = c - 90 + 8
+        elif 40 <= c <= 47:
+            bg = c - 40
+        elif 100 <= c <= 107:
+            bg = c - 100 + 8
+        elif c == 39:
+            fg = -1
+        elif c == 49:
+            bg = -1
+        elif c in (38, 48) and i + 1 < len(codes):
+            color = None
+            if codes[i + 1] == 5 and i + 2 < len(codes):
+                color, i = codes[i + 2], i + 2
+            elif codes[i + 1] == 2 and i + 4 < len(codes):
+                color, i = _rgb_to_256(*codes[i + 2:i + 5]), i + 4
+            if color is not None:
+                fg, bg = (color, bg) if c == 38 else (fg, color)
+        i += 1
+    return fg, bg, flags
+
+
+def parse_ansi(line: str) -> list:
+    """Convierte una línea con escapes ANSI en [(texto, estilo)], sin escapes."""
+    line = OTHER_ESC_RE.sub("", line).replace("\t", "    ")
+    if "\r" in line:  # barras de progreso: queda lo último que se dibujó
+        line = next((p for p in reversed(line.split("\r")) if p), "")
+    segs, pos = [], 0
+    fg, bg, flags = -1, -1, 0
+    for m in CSI_RE.finditer(line):
+        if m.start() > pos:
+            segs.append((line[pos:m.start()], (fg, bg, flags)))
+        if m.group(2) == "m" and "?" not in m.group(1):
+            fg, bg, flags = _apply_sgr(m.group(1), fg, bg, flags)
+        pos = m.end()
+    if pos < len(line):
+        segs.append((line[pos:], (fg, bg, flags)))
+    return segs
+
+
+def die(msg: str) -> None:
+    say("ticketera", f"ERROR: {msg}")
+    sys.exit(1)
+
+
+# ---------------------------------------------------------------- helpers
+
+
+def run(cmd, **kw) -> subprocess.CompletedProcess:
+    return subprocess.run(cmd, capture_output=True, text=True, **kw)
+
+
+def port_in_use(port: int) -> bool:
+    with socket.socket() as s:
+        s.settimeout(0.5)
+        return s.connect_ex(("127.0.0.1", port)) == 0
+
+
+def port_owner(port: int) -> str:
+    r = run(["lsof", "-nP", f"-iTCP:{port}", "-sTCP:LISTEN", "-t"])
+    pids = r.stdout.split()
+    if not pids:
+        return ""
+    return run(["ps", "-o", "pid=,command=", "-p", ",".join(pids)]).stdout.strip()
+
+
+def _group_alive(pgid: int) -> bool:
+    try:
+        os.killpg(pgid, 0)
+        return True
+    except (ProcessLookupError, PermissionError):
+        return False
+
+
+def kill_stale_groups() -> None:
+    """Mata los process groups que dejó una sesión anterior que no terminó limpia."""
+    if not PID_FILE.exists():
+        return
+    for line in PID_FILE.read_text().split():
+        name, _, pgid_s = line.partition("=")
+        if not pgid_s.isdigit() or not _group_alive(int(pgid_s)):
+            continue
+        pgid = int(pgid_s)
+        command = run(["ps", "-o", "command=", "-p", pgid_s]).stdout
+        if not any(m in command for m in OWN_COMMAND_MARKERS):
+            continue
+        say("ticketera", f"Deteniendo `{name}` huérfano de una sesión anterior (pgid {pgid}).")
+        os.killpg(pgid, signal.SIGTERM)
+        for _ in range(20):
+            if not _group_alive(pgid):
+                break
+            time.sleep(0.5)
+        else:
+            os.killpg(pgid, signal.SIGKILL)
+    PID_FILE.unlink(missing_ok=True)
+
+
+def write_pid_file(procs) -> None:
+    PID_FILE.write_text("\n".join(f"{p.name}={p.popen.pid}" for p in procs if p.popen) + "\n")
+
+
+def require(tool: str, hint: str) -> None:
+    if not shutil.which(tool):
+        die(f"no se encontró `{tool}` en el PATH ({hint}).")
+
+
+def docker_running() -> bool:
+    return run(["docker", "info"]).returncode == 0
+
+
+def ensure_docker(timeout: int = 180) -> None:
+    require("docker", "instalá Docker Desktop")
+    if docker_running():
+        say("db", "Docker ya está corriendo.")
+        return
+    say("db", "Docker no está corriendo; abriendo Docker Desktop...")
+    if sys.platform == "darwin":
+        run(["open", "-a", "Docker"])
+    else:
+        die("iniciá Docker manualmente y reintentá.")
+    start = time.time()
+    while time.time() - start < timeout:
+        if docker_running():
+            say("db", f"Docker listo ({int(time.time() - start)}s).")
+            return
+        time.sleep(2)
+    die(f"Docker no respondió tras {timeout}s.")
+
+
+def compose(*args: str, **kw) -> subprocess.CompletedProcess:
+    # Desde la raíz: docker compose combina compose.yaml y compose.override.yaml.
+    return run(["docker", "compose", *args], cwd=ROOT, **kw)
+
+
+def wait_db_healthy(timeout: int = 90) -> None:
+    container = compose("ps", "-q", DB_SERVICE).stdout.strip()
+    if not container:
+        die(f"no se encontró el contenedor de `{DB_SERVICE}`.")
+    start = time.time()
+    while time.time() - start < timeout:
+        r = run(["docker", "inspect", "-f", "{{.State.Health.Status}}", container])
+        if r.stdout.strip() == "healthy":
+            return
+        time.sleep(1.5)
+    die("PostgreSQL no llegó a estado healthy (ver `./ticketera-dev logs db`).")
+
+
+def db_published_port() -> str:
+    """Puerto del host donde Docker publica el 5432 del contenedor (5432 o el del override)."""
+    out = compose("port", DB_SERVICE, "5432").stdout.strip()
+    port = out.rsplit(":", 1)[-1] if out else ""
+    if not port.isdigit():
+        die(f"no se pudo leer el puerto publicado de `{DB_SERVICE}` (`docker compose port` dio: {out!r}).")
+    return port
+
+
+def check_node() -> None:
+    require("node", f"instalá Node.js {NODE_MAJOR}")
+    require("npm", f"instalá Node.js {NODE_MAJOR}")
+    version = run(["node", "--version"]).stdout.strip()
+    m = re.match(r"v(\d+)", version)
+    if m and int(m.group(1)) != NODE_MAJOR:
+        say("web", f"AVISO: Node {version}; el proyecto usa Node {NODE_MAJOR}.")
+
+
+def ensure_backend_env() -> None:
+    env_file, example = BACKEND_DIR / ".env", BACKEND_DIR / ".env.example"
+    if not env_file.exists() and example.exists():
+        shutil.copyfile(example, env_file)
+        say("backend", "No había src/backend/.env; se creó a partir de .env.example.")
+
+
+# -------------------------------------------------------------- processes
+
+
+class Proc:
+    def __init__(self, name: str, cmd, cwd: Path, env: dict, echo: bool):
+        self.name, self.cmd, self.cwd, self.env, self.echo = name, cmd, cwd, env, echo
+        self.log_path = LOG_DIR / f"{name}.log"
+        self.popen: subprocess.Popen | None = None
+        self.lines: collections.deque = collections.deque(maxlen=5000)
+        self._master: int | None = None
+
+    def start(self) -> None:
+        # Salida a un pty para que Django, Next y docker compose emitan colores.
+        # stdin a /dev/null: con la terminal heredada, el autoreload de Django
+        # (ensure_echo_on) reactiva el eco y rompe la TUI.
+        master, slave = pty.openpty()
+        fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", 50, 200, 0, 0))
+        self.popen = subprocess.Popen(
+            self.cmd,
+            cwd=self.cwd,
+            env=self.env,
+            stdin=subprocess.DEVNULL,
+            stdout=slave,
+            stderr=slave,
+            start_new_session=True,  # su propio process group, para matar todo el árbol
+        )
+        os.close(slave)
+        self._master = master
+        threading.Thread(target=self._pump, daemon=True).start()
+
+    def _pump(self) -> None:
+        assert self._master is not None
+        with open(self.log_path, "a", buffering=1) as log:
+            log.write(f"\n===== {time.strftime('%F %T')} start: {' '.join(self.cmd)} =====\n")
+            buf = b""
+            while True:
+                try:
+                    chunk = os.read(self._master, 65536)
+                except OSError:  # EIO: el hijo cerró el pty
+                    chunk = b""
+                if not chunk:
+                    break
+                buf += chunk
+                *done, buf = buf.split(b"\n")
+                for raw in done:
+                    self._ingest(raw.decode("utf-8", "replace").rstrip("\r"), log)
+            if buf:
+                self._ingest(buf.decode("utf-8", "replace").rstrip("\r"), log)
+        os.close(self._master)
+
+    def _ingest(self, line: str, log) -> None:
+        segs = parse_ansi(line)
+        log.write("".join(t for t, _ in segs) + "\n")
+        self.lines.append(segs)
+        combined.append((self.name, segs))
+        if self.echo:
+            say(self.name, line if USE_COLOR else strip_ansi(line))
+
+    def alive(self) -> bool:
+        return self.popen is not None and self.popen.poll() is None
+
+    def stop(self) -> None:
+        if not self.alive():
+            return
+        assert self.popen
+        try:
+            os.killpg(self.popen.pid, signal.SIGTERM)
+            self.popen.wait(timeout=10)
+        except subprocess.TimeoutExpired:
+            os.killpg(self.popen.pid, signal.SIGKILL)
+        except ProcessLookupError:
+            pass
+
+
+# -------------------------------------------------------------------- TUI
+
+
+class CursesStyles:
+    """Traduce estilos ANSI a atributos de curses, creando color pairs a demanda."""
+
+    FIRST_PAIR = 16  # 1-15 quedan para la UI
+
+    def __init__(self):
+        self.ncolors = curses.COLORS
+        self.next_pair = self.FIRST_PAIR
+        self.cache: dict = {}
+
+    def _color(self, c: int) -> int:
+        if c < 0 or c < self.ncolors:
+            return c
+        if c < 16:
+            return c - 8
+        if c >= 232:
+            return curses.COLOR_WHITE if c >= 244 else curses.COLOR_BLACK
+        r, g, b = (c - 16) // 36, (c - 16) // 6 % 6, (c - 16) % 6
+        return (r > 2) * 1 + (g > 2) * 2 + (b > 2) * 4
+
+    def _pair(self, fg: int, bg: int) -> int:
+        key = (fg, bg)
+        if key == (-1, -1):
+            return 0
+        if key not in self.cache:
+            pair = 0
+            if self.next_pair < curses.COLOR_PAIRS:
+                try:
+                    curses.init_pair(self.next_pair, fg, bg)
+                    pair, self.next_pair = self.next_pair, self.next_pair + 1
+                except (curses.error, ValueError, OverflowError):
+                    pass
+            self.cache[key] = pair
+        try:
+            return curses.color_pair(self.cache[key])
+        except (curses.error, OverflowError):
+            return 0
+
+    def attr(self, style: tuple) -> int:
+        fg, bg, flags = style
+        a = 0
+        if self.ncolors < 16 and 8 <= fg < 16:
+            a |= curses.A_BOLD
+        a |= self._pair(self._color(fg), self._color(bg))
+        if flags & BOLD:
+            a |= curses.A_BOLD
+        if flags & DIM:
+            a |= curses.A_DIM
+        if flags & UNDERLINE:
+            a |= curses.A_UNDERLINE
+        if flags & REVERSE:
+            a |= curses.A_REVERSE
+        if flags & ITALIC:
+            a |= getattr(curses, "A_ITALIC", 0)
+        return a
+
+
+def tui(stdscr, procs: list, stop: threading.Event) -> None:
+    curses.curs_set(0)
+    curses.use_default_colors()
+    palette = {"db": curses.COLOR_CYAN, "backend": curses.COLOR_GREEN, "web": curses.COLOR_MAGENTA}
+    pairs = {}
+    for i, (name, col) in enumerate(palette.items(), start=1):
+        curses.init_pair(i, col, -1)
+        pairs[name] = curses.color_pair(i)
+    curses.init_pair(10, curses.COLOR_RED, -1)
+    red = curses.color_pair(10)
+    styles = CursesStyles()
+    stdscr.timeout(150)
+
+    merged = False
+    sel = 0
+    scroll = {}  # offset desde el final por vista; 0 = seguir el final
+
+    def put(y, x, text, attr=0):
+        try:
+            stdscr.addnstr(y, x, text, max(0, curses.COLS - x - 1), attr)
+        except curses.error:
+            pass
+
+    def put_segments(y, x, segs):
+        for text, style in segs:
+            room = curses.COLS - x - 1
+            if room <= 0:
+                return
+            put(y, x, text[:room], styles.attr(style))
+            x += min(len(text), room)
+
+    while not stop.is_set():
+        h, w = stdscr.getmaxyx()
+        body_h = max(1, h - 2)
+        view = "ALL" if merged else procs[sel].name
+        key = stdscr.getch()
+        if key in (ord("q"), ord("Q")):
+            return
+        elif key in (ord("t"), ord("T")):
+            merged = not merged
+        elif key in (9, curses.KEY_RIGHT) and not merged:
+            sel = (sel + 1) % len(procs)
+        elif key in (curses.KEY_LEFT, curses.KEY_BTAB) and not merged:
+            sel = (sel - 1) % len(procs)
+        elif ord("1") <= key <= ord("9") and key - ord("1") < len(procs):
+            merged, sel = False, key - ord("1")
+        elif key in (curses.KEY_UP, ord("k")):
+            scroll[view] = scroll.get(view, 0) + 1
+        elif key in (curses.KEY_DOWN, ord("j")):
+            scroll[view] = max(0, scroll.get(view, 0) - 1)
+        elif key == curses.KEY_PPAGE:
+            scroll[view] = scroll.get(view, 0) + body_h
+        elif key == curses.KEY_NPAGE:
+            scroll[view] = max(0, scroll.get(view, 0) - body_h)
+        elif key in (curses.KEY_END, ord("G")):
+            scroll[view] = 0
+        elif key == curses.KEY_HOME:
+            scroll[view] = 10**9
+        elif key in (curses.KEY_RESIZE, 12):  # 12 = Ctrl+L: redibujar todo
+            stdscr.clear()
+        view = "ALL" if merged else procs[sel].name
+
+        items = list(combined) if merged else [(procs[sel].name, l) for l in list(procs[sel].lines)]
+        off = min(scroll.get(view, 0), max(0, len(items) - body_h))
+        scroll[view] = off
+        end = len(items) - off
+        chunk = items[max(0, end - body_h):end]
+
+        stdscr.erase()
+        # Barra de pestañas
+        x = 0
+        put(0, x, " ALL ", curses.A_REVERSE if merged else curses.A_DIM)
+        x += 6
+        for i, p in enumerate(procs):
+            if p.alive():
+                mark, mattr = "●", pairs[p.name]
+            else:
+                mark, mattr = f"✗{p.popen.returncode}" if p.popen else "…", red
+            label = f" {i + 1} {p.name} "
+            active = not merged and i == sel
+            put(0, x, label, (curses.A_REVERSE | curses.A_BOLD) if active else pairs[p.name])
+            put(0, x + len(label), mark + " ", mattr)
+            x += len(label) + len(mark) + 2
+        mode = "vista combinada" if merged else "pestañas"
+        put(0, max(x, w - len(mode) - 2), mode, curses.A_DIM)
+        put(1, 0, "─" * (w - 1), curses.A_DIM)
+        # Cuerpo
+        for row, (name, line) in enumerate(chunk, start=2):
+            if merged:
+                tag = f"{name:<8} "
+                put(row, 0, tag, pairs[name])
+                put_segments(row, len(tag), line)
+            else:
+                put_segments(row, 0, line)
+        # Pie
+        state = "siguiendo" if off == 0 else f"scroll -{off} (End = seguir)"
+        put(h - 1, 0, f" T vista · Tab/←→/1-{len(procs)} pestaña · ↑↓ PgUp/PgDn scroll · Ctrl+L redibujar · q salir   [{state}]", curses.A_DIM)
+        stdscr.refresh()
+
+
+# --------------------------------------------------------------- commands
+
+
+def cmd_up(args) -> int:
+    LOG_DIR.mkdir(exist_ok=True)
+    if not sys.stdout.isatty():
+        args.single = True  # sin terminal interactiva no hay TUI
+    echo = args.single and not args.quiet
+
+    for d in (BACKEND_DIR, WEB_DIR):
+        if not d.is_dir():
+            die(f"no existe {d}")
+    if not args.no_backend:
+        require("uv", "instalá uv: `brew install uv`")
+    if not args.no_web:
+        check_node()
+
+    # 1) Docker + PostgreSQL
+    ensure_docker()
+    say("db", f"Levantando `{DB_SERVICE}` (docker compose up -d {DB_SERVICE})...")
+    r = compose("up", "-d", DB_SERVICE)
+    if r.returncode != 0:
+        die(f"docker compose falló:\n{r.stderr}")
+    wait_db_healthy()
+    db_port = db_published_port()
+    say("db", f"PostgreSQL healthy en 127.0.0.1:{db_port}.")
+
+    # Evitar pisar procesos existentes
+    kill_stale_groups()
+    for name, port, skip in (("backend", BACKEND_PORT, args.no_backend), ("web", WEB_PORT, args.no_web)):
+        if not skip and port_in_use(port):
+            owner = port_owner(port)
+            die(
+                f"el puerto {port} ({name}) ya está en uso"
+                + (f" por:\n{owner}\nDetenelo con `kill <pid>` y reintentá." if owner else ".")
+            )
+
+    procs: list[Proc] = []
+
+    # Log de PostgreSQL: `docker compose logs -f postgres` (también cuenta como proceso)
+    procs.append(
+        Proc("db", ["docker", "compose", "logs", "-f", "--tail", "20", DB_SERVICE], ROOT, os.environ.copy(), echo)
+    )
+
+    # 2) Backend en el host con uv (no en Docker)
+    if not args.no_backend:
+        ensure_backend_env()
+        benv = os.environ.copy()
+        # Las variables del entorno ganan sobre src/backend/.env (load_dotenv no
+        # las pisa): así el backend apunta siempre a la DB que acabamos de levantar.
+        benv.update(
+            PYTHONUNBUFFERED="1",
+            POSTGRES_HOST="127.0.0.1",
+            POSTGRES_PORT=db_port,
+        )
+        benv.pop("VIRTUAL_ENV", None)  # que uv use src/backend/.venv y no avise por otro venv activo
+        manage = ["uv", "run", "python", "manage.py"]
+        if args.migrate:
+            say("backend", "Corriendo `manage.py migrate`...")
+            m = subprocess.run([*manage, "migrate", "--noinput"], cwd=BACKEND_DIR, env=benv, capture_output=True, text=True)
+            with open(LOG_DIR / "backend.log", "a") as f:
+                f.write(m.stdout + m.stderr)
+            if m.returncode != 0:
+                die(f"migrate falló (ver {LOG_DIR / 'backend.log'}):\n{m.stderr[-800:]}")
+        else:
+            c = subprocess.run([*manage, "migrate", "--check"], cwd=BACKEND_DIR, env=benv, capture_output=True, text=True)
+            if c.returncode != 0:
+                say("backend", "AVISO: hay migraciones sin aplicar; reiniciá con `./ticketera-dev --migrate`.")
+        runserver = [*manage, "runserver", f"127.0.0.1:{BACKEND_PORT}"]
+        if args.noreload:
+            runserver.append("--noreload")
+        procs.append(Proc("backend", runserver, BACKEND_DIR, benv, echo))
+
+    # 3) Web (Next.js) en el host con npm
+    if not args.no_web:
+        # npm ci deja node_modules/.package-lock.json; si el lock del repo es más
+        # nuevo (p. ej. tras un pull que sumó dependencias), se reinstala.
+        installed = WEB_DIR / "node_modules" / ".package-lock.json"
+        lock = WEB_DIR / "package-lock.json"
+        if not installed.exists() or lock.stat().st_mtime > installed.stat().st_mtime:
+            say("web", "node_modules falta o está desactualizado; corriendo `npm ci`...")
+            i = subprocess.run(["npm", "ci"], cwd=WEB_DIR, capture_output=True, text=True)
+            with open(LOG_DIR / "web.log", "a") as f:
+                f.write(i.stdout + i.stderr)
+            if i.returncode != 0:
+                die(f"npm ci falló (ver {LOG_DIR / 'web.log'}):\n{i.stderr[-800:]}")
+        wenv = os.environ.copy()
+        wenv.update(API_BASE_URL=f"http://127.0.0.1:{BACKEND_PORT}", FORCE_COLOR="1")
+        procs.append(
+            Proc(
+                "web",
+                ["npm", "run", "dev", "--", "--hostname", "127.0.0.1", "--port", str(WEB_PORT)],
+                WEB_DIR,
+                wenv,
+                echo,
+            )
+        )
+
+    stop = threading.Event()
+    # SIGHUP: cerrar la terminal. Los hijos tienen su propia sesión y no lo
+    # reciben, así que sin esto quedarían huérfanos ocupando los puertos.
+    for sig in (signal.SIGTERM, signal.SIGHUP):
+        signal.signal(sig, lambda *_: stop.set())
+
+    try:
+        for p in procs:
+            p.start()
+            say(p.name, f"iniciado -> log: {p.log_path}")
+        write_pid_file(procs)
+
+        if args.single:
+            say("ticketera", "Todo en marcha. Ctrl+C para detener backend y web.")
+            say(
+                "ticketera",
+                f"Web: http://127.0.0.1:{WEB_PORT}  |  API: http://127.0.0.1:{BACKEND_PORT}  |  "
+                f"Admin: http://127.0.0.1:{BACKEND_PORT}/admin/",
+            )
+            signal.signal(signal.SIGINT, lambda *_: stop.set())
+            reported: set[str] = set()
+            while not stop.is_set():
+                for p in procs:
+                    if p.name not in reported and not p.alive() and p.popen:
+                        reported.add(p.name)
+                        say(
+                            "ticketera",
+                            f"`{p.name}` terminó con código {p.popen.returncode} "
+                            f"(ver {p.log_path}). Los demás siguen corriendo.",
+                        )
+                time.sleep(0.5)
+        else:
+            curses.wrapper(tui, procs, stop)
+    except KeyboardInterrupt:
+        pass
+    finally:
+        say("ticketera", "Deteniendo procesos...")
+        for p in reversed(procs):
+            p.stop()
+        PID_FILE.unlink(missing_ok=True)
+        if args.stop_db:
+            say("db", "Deteniendo PostgreSQL...")
+            compose("stop", DB_SERVICE)
+        else:
+            say("db", "PostgreSQL queda corriendo (`./ticketera-dev down` para detenerlo).")
+        if not args.single:
+            say("ticketera", f"Web: http://127.0.0.1:{WEB_PORT}  |  API: http://127.0.0.1:{BACKEND_PORT}  (detenidos)")
+    return 0
+
+
+def cmd_down(_args) -> int:
+    kill_stale_groups()
+    if not docker_running():
+        say("db", "Docker no está corriendo; nada que detener.")
+        return 0
+    r = compose("stop", DB_SERVICE)
+    say("db", "PostgreSQL detenido." if r.returncode == 0 else r.stderr)
+    return r.returncode
+
+
+def cmd_logs(args) -> int:
+    path = LOG_DIR / f"{args.name}.log"
+    if not path.exists():
+        die(f"todavía no hay log: {path}")
+    tail = ["tail", "-n", str(args.lines)] + (["-f"] if args.follow else []) + [str(path)]
+    try:
+        return subprocess.call(tail)
+    except KeyboardInterrupt:
+        return 0
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description="Entorno local de Ticketera Popular en una terminal.")
+    sub = ap.add_subparsers(dest="cmd")
+
+    up = sub.add_parser("up", help="levantar PostgreSQL, backend y web (default)")
+    up.add_argument("--migrate", action="store_true", help="correr migrate antes del backend")
+    up.add_argument("--noreload", action="store_true", help="runserver --noreload (para el debugger)")
+    up.add_argument("-s", "--single", action="store_true", help="un único stream combinado en vez de pestañas")
+    up.add_argument("--quiet", action="store_true", help="con -s: no mostrar logs en la terminal, solo en archivos")
+    up.add_argument("--no-backend", action="store_true")
+    up.add_argument("--no-web", action="store_true")
+    up.add_argument("--stop-db", action="store_true", help="al salir, detener también PostgreSQL")
+
+    sub.add_parser("down", help="detener procesos huérfanos y el contenedor de PostgreSQL")
+
+    lg = sub.add_parser("logs", help="ver el log de un proceso")
+    lg.add_argument("name", choices=["db", "backend", "web"])
+    lg.add_argument("-f", "--follow", action="store_true")
+    lg.add_argument("-n", "--lines", type=int, default=50)
+
+    argv = sys.argv[1:]
+    if not argv or argv[0] not in ("up", "down", "logs", "-h", "--help"):
+        argv = ["up", *argv]  # `./ticketera-dev -s` == `./ticketera-dev up -s`
+    args = ap.parse_args(argv)
+    return {"up": cmd_up, "down": cmd_down, "logs": cmd_logs}[args.cmd](args)
+
+
+if __name__ == "__main__":
+    sys.exit(main())
