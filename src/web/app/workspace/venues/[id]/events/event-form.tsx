@@ -13,7 +13,7 @@ import type { PublicationStatus } from "./publication-controls";
 
 export type VenueEvent = EventInput & { id: string; status: string; publication_status: PublicationStatus; image: { url: string; alt: string; version: string } | null };
 
-const empty = (serviceCharge: string): EventInput => ({ title: "", description: "", service_charge: serviceCharge, default_price: null, artists: [{ name: "", email: "" }] });
+const empty = (serviceCharge: string): EventInput => ({ title: "", description: "", service_charge: serviceCharge, default_price: null, artists: [] });
 const EVENT_FORM_ID = "event-details-form";
 
 export function EventForm({ venueId, initial, defaultServiceCharge = "0.00" }: { venueId: string; initial?: VenueEvent; defaultServiceCharge?: string }) {

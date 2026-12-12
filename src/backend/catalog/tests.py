@@ -55,6 +55,34 @@ class EventManagementTests(TestCase):
         self.assertEqual(Event.objects.count(), 1)
         self.assertEqual(EventArtist.objects.count(), 2)
 
+    def test_create_without_artists_then_add_them_later(self):
+        self.login(self.manager, self.venue)
+        response = self.post(self.list_url, {**self.payload, "artists": []})
+        self.assertEqual(response.status_code, 201, response.content)
+        self.assertEqual(response.json()["artists"], [])
+        self.assertEqual(EventArtist.objects.count(), 0)
+        detail = f"{self.list_url}{response.json()['id']}/"
+        self.assertEqual(self.client.get(detail).json()["artists"], [])
+        self.assertEqual(self.client.get(f"{detail}preview/").json()["artists"], [])
+
+        added = [{"name": "Lula", "email": ""}]
+        response = self.patch(detail, {"artists": added})
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual(response.json()["artists"], added)
+        self.assertEqual(self.client.get(detail).json()["artists"], added)
+        self.assertEqual(EventArtist.objects.count(), 1)
+
+    def test_added_artist_requires_name_but_not_email(self):
+        self.login(self.manager, self.venue)
+        response = self.post(self.list_url, {**self.payload, "artists": [{"name": "", "email": ""}]})
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(set(response.json()["fields"]), {"artists.0.name"})
+        self.assertFalse(Event.objects.exists())
+        response = self.post(self.list_url, {**self.payload, "artists": [{"name": "Lula", "email": "bad"}]})
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(set(response.json()["fields"]), {"artists.0.email"})
+        self.assertFalse(Event.objects.exists())
+
     def test_default_is_shown_before_create_and_snapshotted_on_each_event(self):
         self.login(self.manager, self.venue)
         defaults = self.client.get(f"{self.list_url}defaults/")
@@ -152,7 +180,7 @@ class EventManagementTests(TestCase):
         with self.assertRaises(access_services.AccessDenied):
             services.save_event(actor=self.other, venue_id=self.venue.id, active_venue_id=self.other_venue.id, data=self.payload)
         with self.assertRaises(services.EventValidationError):
-            services.save_event(actor=self.manager, venue_id=self.venue.id, active_venue_id=self.venue.id, data={**self.payload, "artists": []})
+            services.save_event(actor=self.manager, venue_id=self.venue.id, active_venue_id=self.venue.id, data={**self.payload, "artists": ""})
         self.assertFalse(Event.objects.exists())
 
     def test_assigned_but_inactive_venue_is_denied_by_service_and_api(self):
@@ -261,7 +289,7 @@ class EventEditTests(TestCase):
             ({"description": ""}, "description"),
             ({"artists": [{"name": "", "email": ""}]}, "artists.0.name"),
             ({"artists": [{"name": "Lula", "email": "no-es-correo"}]}, "artists.0.email"),
-            ({"artists": []}, "artists"),
+            ({"artists": ""}, "artists"),
             ({"images": [{"url": "no-es-url", "alt": "Cartel"}]}, "images"),
             ({"service_charge": "-0.01"}, "service_charge"),
             ({"service_charge": "10000000000.00"}, "service_charge"),
