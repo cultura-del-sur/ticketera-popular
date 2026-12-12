@@ -108,10 +108,12 @@ def _public_event(event, *, include_performances, performances=None, now=None, r
     }
     if include_performances:
         now = now or timezone.now()
-        result["performances"] = [
-            _public_performance(item, now=now) for item in
-            (performances if performances is not None else publication.public_performances(event=event, now=now))
-        ]
+        if performances is None:
+            performances = publication.public_performances(event=event, now=now)
+        result["performances"] = [_public_performance(item, now=now) for item in performances]
+        upcoming = public.next_performance(performances, now=now)
+        result["next_performance_id"] = str(upcoming.id) if upcoming else None
+        result["upcoming_performance_count"] = len(public.upcoming_performances(performances, now=now))
     return result
 
 

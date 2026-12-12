@@ -54,3 +54,10 @@ La página pública del espacio (`/venues/<slug>`) lista los eventos publicados 
 - Web: `npm test` 37/37 (5 nuevos en `tests/public-event-grid.test.mjs`), `npm run typecheck` sin errores, `npm run build` ok.
 - Backend: `manage.py test` 276 tests OK (sin cambios de backend). Requiere `collectstatic` previo para los tests del admin y una base de prueba propia (`POSTGRES_DB=ticketera_w614`) si otra sesión usa `test_ticketera` a la vez.
 - Visual con el backend local (`el-taller-demo`, 8 eventos, todos sin imagen): a 375 px la grilla tiene una columna (318 px) sin desplazamiento horizontal; a 1280 px, tres columnas de 368 px. Con una imagen inyectada de 600×900, la imagen llena exacto el recuadro 4:3 de la tarjeta. Los datos locales no tienen imágenes subidas, así que la imagen real de 6.9 solo se verificó con esa inyección y en los tests.
+
+## Alineación con #101 (próxima función ya pasada)
+
+- Se integraron con merge `origin/development` (con #96) y `origin/fix/public-next-showing-past` (#101, sin mergear todavía: hay que mergearla antes que esta). El único conflicto fue `page.tsx`, y quedó la grilla.
+- La tarjeta usa `nextPerformance(event)` (basado en `next_performance_id`) y cuenta `upcoming_performance_count`. Sin próxima función muestra «Sin funciones próximas», sin estado de venta ni precio.
+- `tests/public-next-performance.test.mjs` (de #101) ahora renderiza la página a través de `PublicEventCard`, y `tests/public-event-grid.test.mjs` cubre tres casos: pasada + futura, solo pasadas y sin funciones.
+- Resultados: web 50/50 tests, typecheck y build ok; backend 280 OK. Visual con el backend de la rama (puerto 8014) contra `el-taller-demo`: 1 columna a 375 px y 3 a 1280 px. Dos eventos muestran su próxima función; los otros seis muestran «Sin funciones próximas», sin contador ni estado.

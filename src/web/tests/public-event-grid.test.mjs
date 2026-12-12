@@ -40,7 +40,7 @@ function performance(id, startsAt, local, state = "available", price = "5000.00"
 function event(id, title, overrides = {}) {
   return {
     id, venue_id: "v", venue_slug: "el-taller", title, description: "Descripción", service_charge: "0.00",
-    artists: [], image: null, performances: [], ...overrides,
+    artists: [], image: null, performances: [], next_performance_id: null, upcoming_performance_count: 0, ...overrides,
   };
 }
 
@@ -69,6 +69,7 @@ test("card shows uploaded image, title, next performance, availability and link"
         performance("p1", "2026-12-18T23:30:00Z", "2026-12-18T20:30:00"),
         performance("p2", "2026-12-19T23:30:00Z", "2026-12-19T20:30:00"),
       ],
+      next_performance_id: "p1", upcoming_performance_count: 2,
     }),
   }));
   assert.match(html, /<li class="public-event-card">/);
@@ -82,20 +83,44 @@ test("card shows uploaded image, title, next performance, availability and link"
   assert.doesNotMatch(html, /Descripción/);
 });
 
-test("card without image shows the fallback poster and an event without performances says so", () => {
-  const html = renderToStaticMarkup(React.createElement(card.PublicEventCard, {
-    venueSlug: "el-taller", event: event("e2", "Taller de Títeres"),
+function renderCard(overrides) {
+  return renderToStaticMarkup(React.createElement(card.PublicEventCard, {
+    venueSlug: "el-taller", event: event("e2", "Taller de Títeres", overrides),
   }));
+}
+const past = performance("past", "2026-11-01T23:00:00Z", "2026-11-01T20:00:00", "closed", null);
+const future = performance("future", "2027-01-10T23:00:00Z", "2027-01-10T20:00:00", "available", "10000.00");
+
+test("card with a past and a future performance shows the future one and counts only it", () => {
+  const html = renderCard({ performances: [past, future], next_performance_id: "future", upcoming_performance_count: 1 });
+  assert.match(html, /Próxima: domingo 10 de ene · 20:00 h/);
+  assert.match(html, /1 función pública</);
+  assert.match(html, /Entradas disponibles/);
+  assert.match(html, /Desde \$ 10000.00/);
+  assert.doesNotMatch(html, /Sin funciones próximas|Venta cerrada|01 de nov/);
+});
+
+test("card with only past performances says so, with no counter, sale state or price", () => {
+  const html = renderCard({ performances: [past], next_performance_id: null, upcoming_performance_count: 0 });
+  assert.match(html, /Sin funciones próximas/);
+  assert.doesNotMatch(html, /Próxima:|función pública|funciones públicas|public-availability|Venta cerrada|Desde/);
+});
+
+test("card without performances or image shows the fallback poster and no upcoming performance", () => {
+  const html = renderCard({});
   assert.match(html, /class="public-event-card-image"><div class="public-artwork-fallback" aria-hidden="true">/);
   assert.match(html, /<strong>Taller de Títeres<\/strong>/);
   assert.match(html, /Sin funciones próximas/);
-  assert.doesNotMatch(html, /public-event-card-count/);
-  assert.doesNotMatch(html, /public-availability/);
+  assert.doesNotMatch(html, /public-event-card-count|public-availability/);
+  assert.match(html, /href="\/venues\/el-taller\/events\/e2"/);
 });
 
 test("venue page renders events as a grid of cards in the order the API returns", async () => {
   const html = await renderVenue([
-    event("b", "Segundo en la API", { performances: [performance("p", "2026-12-20T23:00:00Z", "2026-12-20T20:00:00", "not_yet_open", null)] }),
+    event("b", "Segundo en la API", {
+      performances: [performance("p", "2026-12-20T23:00:00Z", "2026-12-20T20:00:00", "not_yet_open", null)],
+      next_performance_id: "p", upcoming_performance_count: 1,
+    }),
     event("a", "Primero alfabético"),
     event("c", "Tercero"),
   ]);

@@ -1,13 +1,13 @@
 import Link from "next/link";
 import { PublicArtwork } from "@/components/public-artwork";
 import { money } from "@/lib/money";
-import { offerLabel, type PublicEvent } from "@/lib/public-offers";
+import { nextPerformance, offerLabel, type PublicEvent } from "@/lib/public-offers";
 import { performanceDate } from "../public-format";
 
 export function PublicEventCard({ event, venueSlug }: { event: PublicEvent; venueSlug: string }) {
-  const next = event.performances[0];
+  const next = nextPerformance(event);
   const date = next && performanceDate(next);
-  const count = event.performances.length;
+  const count = event.upcoming_performance_count ?? 0;
   const titleId = `public-event-${event.id}`;
   return <li className="public-event-card">
     <article aria-labelledby={titleId}>

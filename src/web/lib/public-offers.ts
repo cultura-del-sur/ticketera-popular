@@ -21,7 +21,17 @@ export type PublicEvent = {
   artists: { name: string }[];
   image: { url: string; alt: string } | null;
   performances: PublicPerformance[];
+  /** Earliest public performance that has not started yet; null when all have passed. The admin preview omits it. */
+  next_performance_id?: string | null;
+  /** Public performances that have not started yet, with the same rule as next_performance_id. */
+  upcoming_performance_count?: number;
 };
+
+/** The performance the venue grid presents as «Próxima», chosen by the backend. */
+export function nextPerformance(event: Pick<PublicEvent, "performances" | "next_performance_id">): PublicPerformance | undefined {
+  if (!event.next_performance_id) return undefined;
+  return event.performances.find((performance) => performance.id === event.next_performance_id);
+}
 
 export function offerLabel(state: PublicPerformance["availability"]["state"]): string {
   return {
