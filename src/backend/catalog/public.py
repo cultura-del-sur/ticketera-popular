@@ -23,6 +23,16 @@ def public_venue(*, venue_ref):
     return venue
 
 
+def next_performance(performances, *, now):
+    """Return the earliest performance that has not started yet, or None.
+
+    A performance starting exactly at ``now`` is already ``closed`` (see
+    ``offer_availability``), so it is not the next one.
+    """
+    upcoming = [performance for performance in performances if performance.starts_at > now]
+    return min(upcoming, key=lambda performance: (performance.starts_at, str(performance.id)), default=None)
+
+
 def venue_offers(*, venue_ref, now=None):
     """Return visible events and performances in provisional grid order."""
     now = now or timezone.now()
@@ -34,8 +44,8 @@ def venue_offers(*, venue_ref, now=None):
 
     def order_key(item):
         event, performances = item
-        upcoming = [performance.starts_at for performance in performances if performance.starts_at >= now]
-        return (0, min(upcoming), event.title.casefold(), str(event.id)) if upcoming else (
+        upcoming = next_performance(performances, now=now)
+        return (0, upcoming.starts_at, event.title.casefold(), str(event.id)) if upcoming else (
             1, now, event.title.casefold(), str(event.id),
         )
 
