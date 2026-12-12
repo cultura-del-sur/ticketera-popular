@@ -31,9 +31,9 @@ const event = (id, performances, next, upcoming) => ({
   artists: [], image: null, performances, next_performance_id: next, upcoming_performance_count: upcoming,
 });
 
+let lastHtml = "";
 async function renderVenue(events) {
   const { default: VenuePage } = load("app/venues/[id]/page.tsx", {
-    "@/lib/money": { money: (value) => `$ ${value}` },
     "next/link": { default: ({ href, children, ...props }) => React.createElement("a", { href, ...props }, children) },
     "next/navigation": { redirect: () => { throw new Error("unexpected redirect"); } },
     "@/components/ui/alert": { Alert: ({ children }) => React.createElement("div", { role: "alert" }, children) },
@@ -42,15 +42,22 @@ async function renderVenue(events) {
       venue: { id: "venue", slug: "el-taller", name: "El Taller", timezone: "America/Argentina/Buenos_Aires" }, events,
     }) }) },
     "@/lib/public-offers": publicOffers,
-    "../public-format": publicFormat,
+    "./event-card": load("app/venues/[id]/event-card.tsx", {
+      "@/lib/money": { money: (value) => `$ ${value}` },
+      "next/link": { default: ({ href, children, ...props }) => React.createElement("a", { href, ...props }, children) },
+      "@/components/public-artwork": { PublicArtwork: () => null },
+      "@/lib/public-offers": publicOffers,
+      "../public-format": publicFormat,
+    }),
   });
   const html = renderToStaticMarkup(await VenuePage({ params: Promise.resolve({ id: "el-taller" }) }));
-  const rows = html.split('<li class="public-event-row"').slice(1).map((row) => row.split("</li>")[0]);
+  lastHtml = html;
+  const rows = html.split('<li class="public-event-card"').slice(1).map((row) => row.split("</li>")[0]);
   assert.equal(rows.length, events.length);
   return Object.fromEntries(events.map(({ id }) => [id, rows.find((row) => row.includes(`/venues/el-taller/events/${id}"`))]));
 }
 
-test("the venue row shows the upcoming performance and counts only upcoming ones", async () => {
+test("the venue grid card shows the upcoming performance and counts only upcoming ones", async () => {
   const { mixed } = await renderVenue([event("mixed", [past, future], "future", 1)]);
   assert.match(mixed, /1 función pública</);
   assert.match(mixed, /Próxima: .* 10 de ene .* 20:00 h/);
@@ -58,12 +65,21 @@ test("the venue row shows the upcoming performance and counts only upcoming ones
   assert.doesNotMatch(mixed, /Sin funciones próximas|Venta cerrada/);
 });
 
-test("rows without upcoming performances say so, with no counter or sale state", async () => {
+test("grid cards without upcoming performances say so, with no counter or sale state", async () => {
   const rows = await renderVenue([event("onlyPast", [past], null, 0), event("empty", [], null, 0)]);
   for (const row of Object.values(rows)) {
     assert.match(row, /Sin funciones próximas/);
     assert.doesNotMatch(row, /función pública|funciones públicas|Próxima:|public-availability/);
   }
+});
+
+test("the hero button jumps to the agenda and the artwork is labelled as the next event", async () => {
+  await renderVenue([event("first", [future], "future", 1), event("second", [past], null, 0)]);
+  const hero = lastHtml.split("</header>")[0];
+  assert.match(hero, /<a class="public-button public-button-accent" href="#cartelera">Explorar cartelera/);
+  assert.match(hero, /<figcaption><a href="\/venues\/el-taller\/events\/first">.*Próximo.*Evento first/);
+  assert.doesNotMatch(hero, /Explorar cartelera[^]*?events\/first[^]*?<\/a>\s*<\/div>/);
+  assert.match(lastHtml, /<section id="cartelera"/);
 });
 
 test("nextPerformance resolves the backend id against the listed performances", () => {

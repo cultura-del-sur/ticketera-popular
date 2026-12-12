@@ -1,11 +1,10 @@
-import { money } from "@/lib/money";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Alert } from "@/components/ui/alert";
 import { PublicArtwork } from "@/components/public-artwork";
 import { publicApiGet } from "@/lib/api";
-import { nextPerformance, offerLabel, type PublicEvent } from "@/lib/public-offers";
-import { performanceDate } from "../public-format";
+import type { PublicEvent } from "@/lib/public-offers";
+import { PublicEventCard } from "./event-card";
 
 type PublicVenue = { venue: { id: string; slug: string; name: string; timezone: string }; events: PublicEvent[] };
 
@@ -23,22 +22,17 @@ export default async function VenuePage({ params }: { params: Promise<{ id: stri
         <p className="public-eyebrow">Agenda cultural · {venue.timezone}</p>
         <h1 className="public-title">{venue.name}</h1>
         <p className="public-lead">Un lugar para encontrarnos. Explorá los eventos y elegí la función que más te guste.</p>
-        {featured && <Link className="public-button public-button-accent" href={`/venues/${venue.slug}/events/${featured.id}`}>Explorar cartelera <span aria-hidden="true">↗</span></Link>}
+        {featured && <a className="public-button public-button-accent" href="#cartelera">Explorar cartelera <span aria-hidden="true">↓</span></a>}
       </div>
-      {featured && <div className="public-hero-art"><PublicArtwork title={featured.title} image={featured.image ?? undefined} /></div>}
+      {featured && <figure className="public-hero-feature">
+        <div className="public-hero-art"><PublicArtwork title={featured.title} image={featured.image ?? undefined} /></div>
+        <figcaption><Link href={`/venues/${venue.slug}/events/${featured.id}`}><span className="public-eyebrow">Próximo</span><span className="public-hero-feature-title">{featured.title}</span><span aria-hidden="true">↗</span></Link></figcaption>
+      </figure>}
     </header>
-    <section aria-labelledby="public-agenda-title">
+    <section id="cartelera" className="public-agenda" aria-labelledby="public-agenda-title">
       <div className="public-section-head"><div><p className="public-eyebrow">En escena</p><h2 id="public-agenda-title" className="public-subtitle">Próximos encuentros</h2></div><p>{events.length} evento{events.length === 1 ? "" : "s"}</p></div>
       {events.length === 0 ? <Alert>Este espacio todavía no tiene eventos publicados.</Alert> :
-        <ul className="public-event-list">{events.map((event) => {
-          const next = nextPerformance(event);
-          const date = next && performanceDate(next);
-          const upcoming = event.upcoming_performance_count ?? 0;
-          return <li className="public-event-row" key={event.id}>
-            <div className="public-event-row-main"><PublicArtwork title={event.title} image={event.image ?? undefined} compact /><div className="public-event-row-copy"><span className="public-tag">Evento</span><h3>{event.title}</h3><p className="line-clamp-2">{event.description}</p><div className="public-event-meta">{upcoming > 0 && <span>{upcoming} {upcoming === 1 ? "función pública" : "funciones públicas"}</span>}{date ? <span>Próxima: {date.weekday} {date.day} de {date.month} · {date.time} h</span> : <span>Sin funciones próximas</span>}</div></div></div>
-            <div className="public-event-row-action">{next && <><span className="public-availability" data-state={next.availability.state}>{offerLabel(next.availability.state)}</span>{next.availability.state === "available" && next.availability.price !== null && <strong>Desde {money(next.availability.price)}</strong>}</>}<Link className="public-button public-button-secondary" href={`/venues/${venue.slug}/events/${event.id}`}>Ver evento <span aria-hidden="true">↗</span></Link></div>
-          </li>;
-        })}</ul>}
+        <ul className="public-event-grid">{events.map((event) => <PublicEventCard key={event.id} event={event} venueSlug={venue.slug} />)}</ul>}
     </section>
   </main>;
 }
