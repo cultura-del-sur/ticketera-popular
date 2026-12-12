@@ -138,7 +138,7 @@ def list_event_rows(*, actor, venue_id, active_venue_id, query=None, now=None):
         rows = rows.filter(table_group__in=[0, 1])
     elif filters.period == "past":
         rows = rows.filter(table_group=2)
-    rows = rows.select_related("venue").prefetch_related("artists", "images").order_by(
+    rows = rows.select_related("venue").prefetch_related("artists").order_by(
         "table_group", F("next_start").asc(nulls_last=True), F("last_start").desc(nulls_last=True), "-created_at", "id",
     )
     return list(rows), total

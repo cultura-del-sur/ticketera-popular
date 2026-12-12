@@ -10,10 +10,10 @@ Run `deploy/compose.yaml` independently for staging and production, with a
 different image tag, host, managed PostgreSQL instance/database, secret store,
 SMTP credentials, Mercado Pago credential references, and backup schedule for
 each. The template contains API, web, and durable mail worker processes; it
-does **not** create a database or persist uploaded media. Event images are
-currently external URLs. Any future uploaded file must use durable object
-storage with a tested backup/retention policy before being accepted in a live
-event. Never use container-local files as an event's media store.
+does **not** create a database or persist uploaded media. Event images require
+the configured durable S3-compatible bucket in staging and production, with a
+tested backup/retention policy before use in a live event. Never use
+container-local files as an event's media store.
 
 Keep real environment files outside the repository with owner-only access.
 Start from `deploy/api.env.example` and `deploy/web.env.example` as field
@@ -51,7 +51,7 @@ From the repository root, with `TICKETERA_API_ENV_FILE` and
 4. Start services with `docker compose -f deploy/compose.yaml up -d` and
    inspect `/health/live/` (process) and `/health/ready/` (database). The
    worker uses `python manage.py deliver_notifications`; its outbox table is
-   the durable queue, so process restarts must retain database state.
+the durable queue, so process restarts must retain database state.
 5. Confirm ingress TLS, CSRF/session flows, seller verification, webhook
    delivery, and worker health before opening sales. Record image digest,
    migration level, environment, and rehearsal evidence.
@@ -60,6 +60,24 @@ Use a managed PostgreSQL backup schedule and retention policy outside this
 repository. Periodically restore a snapshot into an isolated database and
 verify ticket/order/outbox counts. No backup or restore is performed by
 Compose. A failed restore test blocks production readiness.
+
+## Event image recovery
+
+Event images use the configured default Django storage: local media in development
+and the private S3-compatible bucket in staging and production. Run
+`python manage.py reconcile_event_images` every hour in each environment (for
+example, a Railway cron service using the API image and the same database and
+bucket variables). Monitor command failures and the count of
+`catalog_pendingimagedeletion` rows. A failed post-commit deletion stays in that
+table until the command succeeds. An upload whose database transaction rolls
+back has no row to record it, so the command scans the `events/` prefix and
+removes unreferenced objects older than 24 hours. Keep the grace period longer
+than the longest image transaction; it can be changed with `--grace-hours`.
+The command is safe to rerun. Configure this recurring job before accepting
+uploads in staging or production, and verify both a rollback orphan and a
+failed delete against the real bucket once its credentials are available.
+If any individual object cannot be deleted, the command continues with the
+remaining objects and exits unsuccessfully so the cron monitor can alert.
 
 ## Inspecting failures safely
 

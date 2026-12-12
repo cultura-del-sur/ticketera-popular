@@ -7,7 +7,7 @@ Ticketera Popular is being rebuilt for community-run, independent cultural space
 
 ## Multi-agent work (Epic 6)
 
-Claude and Codex build Epic 6 in parallel. Before starting any session, read `_bmad-output/initiative-ticketera-popular/division-tareas-claude-codex.md` (who owns which story and the coordination rules) and `_bmad-output/initiative-ticketera-popular/coordinacion.md` (current locks and log). Only take stories labeled `agent:<you>`, respect the other agent's locks, and log every START, BLOCKED, READY-FOR-REVIEW, DONE or HANDOFF there and on the story's issue.
+Claude and Codex build Epic 6 in parallel. Before starting any session, read `_bmad-output/initiative-ticketera-popular/division-tareas-claude-codex.md` (the initial, nonbinding assignment and coordination rules) and `_bmad-output/initiative-ticketera-popular/coordinacion.md` (current locks and log). Either agent may take an available story regardless of its `agent:*` label; update the label when ownership changes, respect active locks, and log every START, BLOCKED, READY-FOR-REVIEW, DONE or HANDOFF there and on the story's issue.
 
 ## Where things are
 

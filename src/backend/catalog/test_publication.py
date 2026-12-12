@@ -27,7 +27,6 @@ class PublicationTests(TestCase):
             data={
                 "title": "Noche privada", "description": "Descripción actual",
                 "artists": [{"name": "Lula", "email": "contacto@example.com"}],
-                "images": [{"url": "https://example.com/afiche.jpg", "alt": "Afiche"}],
             },
         )
         self.performance = performances.save_performance(

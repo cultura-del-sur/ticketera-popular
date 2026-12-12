@@ -170,7 +170,6 @@ class SuperuserReachTests(TestCase):
             data={
                 "title": "Noche de música", "description": "Música en vivo",
                 "artists": [{"name": "Lula", "email": "contacto@example.com"}],
-                "images": [{"url": "https://example.com/afiche.jpg", "alt": "Afiche"}],
             },
         )
 
