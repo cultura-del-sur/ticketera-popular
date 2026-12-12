@@ -87,10 +87,17 @@ class PublicationTests(TestCase):
             self.assertNotIn("email", str(detail.json()))
             self.assertEqual(self.client.get(self.preview_url).json()["status"], "public")
 
-    def test_performance_publish_allows_no_opening_and_validates_scheduled_time(self):
+    def test_invalid_publication_requests_name_despublicar(self):
         malformed = self.post(self.event_publication_url, {"action": []})
         self.assertEqual(malformed.status_code, 400)
-        self.assertIn("action", malformed.json()["fields"])
+        self.assertEqual(malformed.json()["fields"]["action"], "Elegí publicar o despublicar.")
+        dated_hide = self.post(self.performance_publication_url, {
+            "action": "hide", "publish_at": "2026-12-01T12:00:00Z",
+        })
+        self.assertEqual(dated_hide.status_code, 400)
+        self.assertEqual(dated_hide.json()["fields"]["publish_at"], "Despublicar no lleva fecha de publicación.")
+
+    def test_performance_publish_allows_no_opening_and_validates_scheduled_time(self):
         no_opening = self.post(self.performance_publication_url, {"action": "publish"})
         self.assertEqual(no_opening.status_code, 200)
         bad_time = self.post(self.performance_publication_url, {

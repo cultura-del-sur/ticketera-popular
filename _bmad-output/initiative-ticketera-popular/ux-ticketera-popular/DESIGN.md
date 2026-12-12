@@ -174,7 +174,7 @@ Listado de eventos de un espacio para Superadmin y Administración del espacio (
 | Evento | Título del evento como enlace al editor. Si el evento está desactivado, debajo dice «Desactivado». | Texto que se parte en varias líneas; nunca se trunca. |
 | Próxima función | Fecha y hora de la próxima función en la zona horaria del espacio. Sin funciones futuras: «Sin próximas · última vie 14 nov». Sin funciones: «Sin funciones». | Fecha corta: «Vie 4 dic · 20:00». |
 | Funciones | Cantidad de funciones del evento, de cualquier estado. | Número alineado a la derecha. |
-| Estado | Estado de publicación del evento con las etiquetas de `publication-status`: «Borrador privado», «Programado», «Publicado» u «Oculto». Si está programado, agrega la fecha efectiva: «Programado · 1 dic, 10:00». | Badge con texto; el color nunca es la única señal. |
+| Estado | Estado de publicación del evento con las etiquetas de `publication-status`: «Borrador privado», «Programado», «Publicado» o «Despublicado». Si está programado, agrega la fecha efectiva: «Programado · 1 dic, 10:00». | Badge con texto; el color nunca es la única señal. |
 | Vendidas | Entradas emitidas sobre capacidad total, sumando todas las funciones del evento. | «128 / 200», cifras tabulares alineadas a la derecha. Una barra fina de proporción es decorativa y opcional. |
 
 La tabla no muestra montos. Si más adelante se agrega una columna de recaudación, se escribe como en la web: «$ 10.000».
@@ -184,7 +184,7 @@ La tabla no muestra montos. Si más adelante se agrega una columna de recaudaci�
 | Filtro | Control | Valores | Parámetro propuesto |
 | --- | --- | --- | --- |
 | Buscar | Campo de texto con etiqueta visible «Buscar por título» | Texto libre; no distingue mayúsculas ni acentos | `q` |
-| Estado | Select «Estado» | «Todos», «Borrador privado», «Programado», «Publicado», «Oculto» | `estado` |
+| Estado | Select «Estado» | «Todos», «Borrador privado», «Programado», «Publicado», «Despublicado» | `estado` |
 | Período | Select «Período» | «Todos», «Próximos», «Pasados» | `periodo` |
 
 - Sin parámetros, la tabla muestra todos los eventos. Ningún filtro oculta eventos por defecto.

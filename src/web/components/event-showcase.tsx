@@ -8,7 +8,7 @@ import { performanceDate } from "@/app/venues/public-format";
 type Preview = { backHref: string; manageBase: string; eventStatus: string; performanceStatuses: Record<string, string> };
 
 function publicationLabel(state: string) {
-  return ({ draft: "Borrador privado", scheduled: "Publicación programada", public: "Público", hidden: "Oculto" } as Record<string, string>)[state] ?? "Estado sin confirmar";
+  return ({ draft: "Borrador privado", scheduled: "Publicación programada", public: "Público", hidden: "Despublicado" } as Record<string, string>)[state] ?? "Estado sin confirmar";
 }
 
 export function EventShowcase({ event, venueSlug, preview }: { event: PublicEvent; venueSlug: string; preview?: Preview }) {

@@ -21,7 +21,7 @@ export default async function PerformancePage({ params, searchParams }: { params
   const assignmentsResponse = await apiGet(`/venues/${encodeURIComponent(id)}/events/${encodeURIComponent(eventId)}/performances/${encodeURIComponent(performanceId)}/door-assignments/`);
   const assignments = assignmentsResponse?.ok ? await assignmentsResponse.json() as DoorAssignment[] : null;
   const base = `/workspace/venues/${id}/events/${eventId}/performances/${performanceId}`;
-  const publicationLabel = { draft: "Borrador privado", scheduled: "Programada", public: "Pública", hidden: "Oculta" }[performance.publication_status.state];
+  const publicationLabel = { draft: "Borrador privado", scheduled: "Programada", public: "Pública", hidden: "Despublicada" }[performance.publication_status.state];
   return <main className="performance-page mx-auto">
     <Link className="performance-back" href={`/workspace/venues/${id}/events/${eventId}/performances`}>← Volver a funciones</Link>
     <header className="performance-hero"><div><p className="performance-eyebrow">PROGRAMACIÓN · DETALLE DE FUNCIÓN</p><h1>Editar función<em>.</em></h1><p>{performance.starts_at_local.replace("T", " · ")} · horario local del espacio</p></div><span className="performance-state">{publicationLabel}</span></header>
