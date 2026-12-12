@@ -139,8 +139,10 @@ test("venue page without events keeps the empty message", async () => {
   assert.doesNotMatch(html, /public-event-grid/);
 });
 
-test("grid columns collapse to one on narrow phones and grow on wide screens", () => {
+test("grid columns collapse to one on narrow phones and grow to at most three", () => {
   const css = readFileSync(path.resolve("app/venues/public.css"), "utf8");
   const rule = css.match(/\.public-event-grid \{([^}]*)\}/)[1];
-  assert.match(rule, /grid-template-columns: repeat\(auto-fill, minmax\(min\(100%, 280px\), 1fr\)\)/);
+  // min(100%, …) gives one column on phones; the third of the row (minus two gaps) caps it at three.
+  assert.match(rule, /grid-template-columns: repeat\(auto-fill, minmax\(min\(100%, max\(280px, \(100% - 2 \* var\(--grid-gap\)\) \/ 3\)\), 1fr\)\)/);
+  assert.match(rule, /gap: var\(--grid-gap\)/);
 });

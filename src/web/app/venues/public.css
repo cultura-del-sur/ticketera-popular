@@ -37,6 +37,14 @@
 .public-hero { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(280px, .95fr); gap: clamp(30px, 6vw, 82px); align-items: center; }
 .public-hero-copy { min-width: 0; }
 .public-hero-copy .public-button { margin-top: 29px; }
+.public-hero-feature { display: grid; gap: 0; margin: 0; min-width: 0; }
+.public-hero-feature figcaption a { display: flex; align-items: baseline; gap: 12px; padding: 14px 18px; border: 1px solid var(--border); border-top: 0; background: var(--surface-raised); color: inherit; text-decoration: none; }
+.public-hero-feature figcaption a:hover .public-hero-feature-title, .public-hero-feature figcaption a:focus-visible .public-hero-feature-title { text-decoration: underline; text-underline-offset: 3px; }
+.public-hero-feature figcaption .public-eyebrow { margin: 0; flex: none; }
+.public-hero-feature-title { flex: 1; min-width: 0; font-weight: 700; overflow-wrap: anywhere; }
+.public-agenda { scroll-margin-top: 24px; }
+html:has(.ticket-public) { scroll-behavior: smooth; }
+@media (prefers-reduced-motion: reduce) { html:has(.ticket-public) { scroll-behavior: auto; } }
 .public-hero-art { display: grid; place-items: center; min-height: 440px; padding: 32px; overflow: hidden; border: 1px solid var(--border); background: var(--surface-raised); }
 .public-image-gallery { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; margin-top: 18px; }
 .public-image-gallery .public-artwork { min-height: 220px; max-height: 290px; }
@@ -53,7 +61,8 @@
 .public-venue-hero { padding: 42px 0 20px; border-bottom: 1px solid var(--foreground); }
 .public-venue-hero .public-lead { max-width: 610px; }
 .public-performance-list { list-style: none; margin: 0; padding: 0; }
-.public-event-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); gap: clamp(18px, 2.5vw, 28px); list-style: none; margin: 0; padding: 0; }
+/* Máximo 3 columnas: cada columna mide al menos un tercio del ancho (menos los gaps). */
+.public-event-grid { --grid-gap: clamp(24px, 3.5vw, 44px); display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, max(280px, (100% - 2 * var(--grid-gap)) / 3)), 1fr)); gap: var(--grid-gap); list-style: none; margin: 0; padding: 0; }
 .public-event-card { min-width: 0; }
 .public-event-card article { display: flex; flex-direction: column; height: 100%; border: 1px solid var(--border); border-top-color: var(--foreground); background: var(--surface-raised); }
 .public-event-card-image { display: grid; place-items: center; aspect-ratio: 4 / 3; overflow: hidden; border-bottom: 1px solid var(--border); background: var(--surface-raised); }

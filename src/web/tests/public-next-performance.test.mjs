@@ -31,6 +31,7 @@ const event = (id, performances, next, upcoming) => ({
   artists: [], image: null, performances, next_performance_id: next, upcoming_performance_count: upcoming,
 });
 
+let lastHtml = "";
 async function renderVenue(events) {
   const { default: VenuePage } = load("app/venues/[id]/page.tsx", {
     "next/link": { default: ({ href, children, ...props }) => React.createElement("a", { href, ...props }, children) },
@@ -50,6 +51,7 @@ async function renderVenue(events) {
     }),
   });
   const html = renderToStaticMarkup(await VenuePage({ params: Promise.resolve({ id: "el-taller" }) }));
+  lastHtml = html;
   const rows = html.split('<li class="public-event-card"').slice(1).map((row) => row.split("</li>")[0]);
   assert.equal(rows.length, events.length);
   return Object.fromEntries(events.map(({ id }) => [id, rows.find((row) => row.includes(`/venues/el-taller/events/${id}"`))]));
@@ -69,6 +71,15 @@ test("grid cards without upcoming performances say so, with no counter or sale s
     assert.match(row, /Sin funciones próximas/);
     assert.doesNotMatch(row, /función pública|funciones públicas|Próxima:|public-availability/);
   }
+});
+
+test("the hero button jumps to the agenda and the artwork is labelled as the next event", async () => {
+  await renderVenue([event("first", [future], "future", 1), event("second", [past], null, 0)]);
+  const hero = lastHtml.split("</header>")[0];
+  assert.match(hero, /<a class="public-button public-button-accent" href="#cartelera">Explorar cartelera/);
+  assert.match(hero, /<figcaption><a href="\/venues\/el-taller\/events\/first">.*Próximo.*Evento first/);
+  assert.doesNotMatch(hero, /Explorar cartelera[^]*?events\/first[^]*?<\/a>\s*<\/div>/);
+  assert.match(lastHtml, /<section id="cartelera"/);
 });
 
 test("nextPerformance resolves the backend id against the listed performances", () => {

@@ -22,11 +22,14 @@ export default async function VenuePage({ params }: { params: Promise<{ id: stri
         <p className="public-eyebrow">Agenda cultural · {venue.timezone}</p>
         <h1 className="public-title">{venue.name}</h1>
         <p className="public-lead">Un lugar para encontrarnos. Explorá los eventos y elegí la función que más te guste.</p>
-        {featured && <Link className="public-button public-button-accent" href={`/venues/${venue.slug}/events/${featured.id}`}>Explorar cartelera <span aria-hidden="true">↗</span></Link>}
+        {featured && <a className="public-button public-button-accent" href="#cartelera">Explorar cartelera <span aria-hidden="true">↓</span></a>}
       </div>
-      {featured && <div className="public-hero-art"><PublicArtwork title={featured.title} image={featured.image ?? undefined} /></div>}
+      {featured && <figure className="public-hero-feature">
+        <div className="public-hero-art"><PublicArtwork title={featured.title} image={featured.image ?? undefined} /></div>
+        <figcaption><Link href={`/venues/${venue.slug}/events/${featured.id}`}><span className="public-eyebrow">Próximo</span><span className="public-hero-feature-title">{featured.title}</span><span aria-hidden="true">↗</span></Link></figcaption>
+      </figure>}
     </header>
-    <section aria-labelledby="public-agenda-title">
+    <section id="cartelera" className="public-agenda" aria-labelledby="public-agenda-title">
       <div className="public-section-head"><div><p className="public-eyebrow">En escena</p><h2 id="public-agenda-title" className="public-subtitle">Próximos encuentros</h2></div><p>{events.length} evento{events.length === 1 ? "" : "s"}</p></div>
       {events.length === 0 ? <Alert>Este espacio todavía no tiene eventos publicados.</Alert> :
         <ul className="public-event-grid">{events.map((event) => <PublicEventCard key={event.id} event={event} venueSlug={venue.slug} />)}</ul>}
