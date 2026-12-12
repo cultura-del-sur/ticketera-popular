@@ -20,13 +20,13 @@ class PublicNotFound(Exception):
 
 def _publication_at(data, *, venue_timezone, now):
     if not isinstance(data, dict) or not isinstance(data.get("action"), str) or data["action"] not in {"publish", "hide"}:
-        raise EventValidationError({"action": "Elegí publicar u ocultar."})
+        raise EventValidationError({"action": "Elegí publicar o despublicar."})
     fields = set(data) - {"action", "publish_at", "publish_at_local"}
     if fields:
         raise EventValidationError({field: "Campo desconocido." for field in fields})
     if data["action"] == "hide":
         if "publish_at" in data or "publish_at_local" in data:
-            raise EventValidationError({"publish_at": "Ocultar no lleva fecha de publicación."})
+            raise EventValidationError({"publish_at": "Despublicar no lleva fecha de publicación."})
         return None
     if "publish_at" in data and "publish_at_local" in data:
         raise EventValidationError({"publish_at_local": "Ingresá una sola fecha de publicación."})
