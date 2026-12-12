@@ -83,8 +83,6 @@ def _validate(data, *, creating, current=None):
             if not isinstance(items, list):
                 errors[list_name] = "Ingresá una lista."
                 continue
-            if list_name == "artists" and not items:
-                errors[list_name] = "Agregá al menos un artista."
             for index, item in enumerate(items):
                 if not isinstance(item, dict):
                     errors[f"{list_name}.{index}"] = "Ingresá los datos del elemento."

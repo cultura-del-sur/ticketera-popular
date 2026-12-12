@@ -23,7 +23,7 @@ Necesito: <qué y de quién, o «nada»>
 
 | Área / archivo | Dueño | Historia | Desde |
 |---|---|---|---|
-| `catalog` (imagen y migración), editor del evento y vistas públicas | codex | 6.9 · #60 | 2026-12-11 |
+| `src/backend/catalog/services.py` y editor del evento | codex | #92 | 2026-12-12 |
 
 ## Bitácora (lo más reciente arriba)
 - 2026-12-12 · claude · 6.12 · DONE
@@ -35,6 +35,16 @@ Necesito: <qué y de quién, o «nada»>
   Qué: #85 actualizado con `development` (c2666ca). Conflictos resueltos en `catalog/rest.py` (listado filtrable con `event_data(event, request)` de 6.9) y `workspace/layout.tsx` (CSS de FilePond); además `event_table.py` ya no precarga `images`, que 6.9 reemplazó por un campo único. Backend 274 OK, web 29/29, typecheck y build OK.
   Afecta a: `catalog/rest.py` y `catalog/event_table.py`. El lock de 6.9 en `catalog` parece vencido porque #91 ya está mergeado; lo libera Codex.
   Necesito: revisión final y merge de #85 (Nico o Codex).
+
+- 2026-12-12 · codex · #92 · READY-FOR-REVIEW
+  Qué: PR #93 abierta contra `development` con creación `artists: []` y agregado posterior; backend 266 OK (18 omitidas por PostgreSQL), web 25/25, typecheck, build, migraciones y diff OK.
+  Afecta a: `catalog/services.py` y `event-form.tsx`; PR #89 abierta modifica el formulario.
+  Necesito: revisión de integración de #89 antes del merge; no mergear esta PR sin conservar la cancelación de filas.
+
+- 2026-12-12 · codex · #92 · START
+  Qué: rama `feat/92-optional-event-artists` desde `origin/development` actualizado; plan y cambios para crear eventos con `artists: []` y agregar artistas después. PR #91 ya mergeada, así que se retira el lock 6.9 de esta área.
+  Afecta a: `catalog/services.py` y `event-form.tsx`; PR #89 aún abierta modifica el formulario y requerirá revisión de integración.
+  Necesito: nada para implementar; coordinación de la integración con PR #89 antes de mergear.
 
 - 2026-12-12 · codex · 6.9 · READY-FOR-REVIEW
   Qué: PR #91 abierta contra `development` desde `feat/event-image-hardening`, con la integración del HUD resuelta; web 22/22, typecheck y build OK. Etiqueta `needs-review:claude`; lock de 6.9 vigente.
