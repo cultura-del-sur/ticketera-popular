@@ -65,9 +65,8 @@ Compose. A failed restore test blocks production readiness.
 
 Event images use the configured default Django storage: local media in development
 and the private S3-compatible bucket in staging and production. Run
-`python manage.py reconcile_event_images` every hour in each environment (for
-example, a Railway cron service using the API image and the same database and
-bucket variables). Monitor command failures and the count of
+`python manage.py reconcile_event_images` every hour in each environment, with the scheduler of the chosen hosting
+provider, using the API image and the same database and bucket variables. Monitor command failures and the count of
 `catalog_pendingimagedeletion` rows. A failed post-commit deletion stays in that
 table until the command succeeds. An upload whose database transaction rolls
 back has no row to record it, so the command scans the `events/` prefix and

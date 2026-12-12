@@ -6,13 +6,13 @@
 - Dado un evento con imagen, cuando se la reemplaza o elimina, el archivo anterior se borra del almacenamiento después de guardar el cambio.
 - Un archivo demasiado grande, inválido o sin texto alternativo devuelve un error de campo sin cambiar la imagen anterior. Un usuario fuera del espacio no puede leer ni modificar el editor de imágenes.
 - Si falta la imagen o falla su carga, la página pública conserva el fallback y el resto de la información sigue accesible.
-- Desarrollo guarda en el filesystem local; staging y producción usan el bucket S3 compatible de Railway a través de `django-storages`. Credenciales fuera del código.
+- Desarrollo guarda en el filesystem local; staging y producción usan un bucket S3 compatible, del proveedor que se elija antes del lanzamiento, a través de `django-storages`. Credenciales fuera del código.
 
 ## Diseño y archivos
 
 - Reemplazar el modelo de URLs `EventImage` por campos `image` y `image_alt` en `Event`. La migración hacia adelante descarta las URLs anteriores, que no son archivos locales para transferir. Las APIs exponen una imagen opcional, con URL generada en cada lectura.
 - Mantener la escritura de la ficha del evento en JSON. Agregar acciones de subir y quitar imagen para eventos ya guardados, con autorización del espacio y validación en un servicio de catálogo. La creación dirige al editor para subirla tras guardar el evento.
-- Servir media local solo en desarrollo. En staging y producción configurar el backend S3 con variables del entorno; usar URLs firmadas para lectura porque los buckets de Railway son privados.
+- Servir media local solo en desarrollo. En staging y producción configurar el backend S3 con variables del entorno; usar URLs firmadas para lectura porque el bucket es privado.
 - Actualizar editor, vista previa, páginas públicas y pruebas. `PublicEventImage` mantiene el fallback ante error de carga.
 
 ## Verificación
@@ -24,22 +24,22 @@
 
 ## Pendiente humano
 
-Crear bucket Railway y cargar sus credenciales separadas en staging y producción. La verificación real del bucket se hace allí; no requiere credenciales para implementar ni probar localmente.
+Crear el bucket S3 compatible y cargar sus credenciales separadas en staging y producción. La verificación real del bucket se hace allí; no requiere credenciales para implementar ni probar localmente.
 
 ## Resultado local (2026-12-11)
 
 - Backend: 249 pruebas OK (18 omitidas). Las pruebas de imagen cubren PNG/JPEG/WebP, reemplazo y borrado físico, validaciones y permisos. Para la suite completa se ejecutó `collectstatic`, requerido por las pruebas del admin.
 - Migración 0009→0010 probada con un evento y una URL histórica: el evento permanece, los campos de imagen comienzan vacíos y la tabla de URLs se elimina. Las URLs anteriores requieren una nueva subida por el administrador.
 - Web: 14 pruebas OK, `typecheck` y build de producción OK. `makemigrations --check --dry-run` y `git diff --check` OK.
-- Configuración de staging verificada con variables de ejemplo: selecciona S3 con URL firmada; sin variables del bucket falla al iniciar. Falta la comprobación real en Railway después de crear el bucket y cargar credenciales.
+- Configuración de staging verificada con variables de ejemplo: selecciona S3 con URL firmada; sin variables del bucket falla al iniciar. Falta la comprobación real contra el bucket después de crear el bucket y cargar credenciales.
 
 ## Corrección de revisión
 
 - Un `PendingImageDeletion` se guarda en la misma transacción que el reemplazo o la eliminación. El callback intenta borrar el archivo anterior; si falla, registra el error y conserva la fila para `reconcile_event_images`. La respuesta representa el cambio ya confirmado en la base.
-- El archivo nuevo puede quedar sin referencia si una transacción exterior revierte o falla al confirmar. El comando recorre `events/` con el storage configurado, verifica la base y elimina objetos sin referencia después de 24 horas. La espera protege las transacciones en curso. Se debe ejecutar cada hora en local/staging/producción; la operación de Railway figura en `docs/deployment-operations.md`.
+- El archivo nuevo puede quedar sin referencia si una transacción exterior revierte o falla al confirmar. El comando recorre `events/` con el storage configurado, verifica la base y elimina objetos sin referencia después de 24 horas. La espera protege las transacciones en curso. Se debe ejecutar cada hora en local/staging/producción; la operación figura en `docs/deployment-operations.md`.
 - Regresión: rollback exterior y fallo al confirmar dejan la base sin imagen; la reconciliación elimina el archivo huérfano. Un borrado que falla después del commit deja la respuesta exitosa, la imagen actual correcta y un pendiente durable; el siguiente intento elimina el archivo anterior. El caso se prueba para reemplazo y eliminación.
 - Web: prueba del `FormData` enviado al endpoint con imagen y `image_alt`, éxito y error de campo, estado del editor y fallback ante error de carga.
-- Límite: queda probar el comando y los flujos contra el bucket real de Railway tras crear el bucket, cargar credenciales y configurar su ejecución periódica.
+- Límite: queda probar el comando y los flujos contra el bucket real tras crear el bucket, cargar credenciales y configurar su ejecución periódica.
 
 ## Ajuste del editor durante la prueba manual
 
@@ -126,7 +126,7 @@ Crear bucket Railway y cargar sus credenciales separadas en staging y producció
 ## Verificación previa al commit local
 
 - Suite backend completa tras `collectstatic`: 253 OK, 18 omitidas. Web: 21 pruebas OK, TypeScript y build de producción OK. `makemigrations --check --dry-run` y `git diff --check` OK.
-- Queda revisión independiente con BMad Code Review y comprobación real contra S3 de Railway cuando estén el bucket, las credenciales y el job horario de reconciliación.
+- Queda revisión independiente con BMad Code Review y comprobación real contra S3 cuando estén el bucket, las credenciales y el job horario de reconciliación.
 ## Code Review
 
 ### 2026-12-12
@@ -154,7 +154,7 @@ Rejected: la migración 0010 descarta las antiguas URLs externas de `EventImage`
 - **Decisiones de producto confirmadas por Nico:** texto alternativo independiente y obligatorio, vacío al seleccionar un archivo; máximo de 4096 × 4096 píxeles además de 1 MiB; quitar metadatos y conservar JPEG, PNG o WebP recodificando JPEG/WebP con calidad media (80); cron horario como requisito de despliegue verificable junto con S3.
 - **Archivos:** `catalog/services.py` valida dimensiones y recodifica; `catalog/rest.py` permite PATCH del alt; `reconcile_event_images.py` devuelve error de comando ante cualquier borrado fallido; editor y acciones web ofrecen reemplazo directo, alt independiente y alt nuevo vacío; pruebas de backend y web cubren estas rutas.
 - **Verificación prevista:** `TICKETERA_TEST_SQLITE=1 ./.venv/bin/python manage.py test`, `npm test`, `npm run typecheck`, `npm run build`, `makemigrations --check --dry-run`, `git diff --check`.
-- **Límite:** la prueba real de S3 y del cron horario requiere bucket, credenciales y job de Railway. El caso de cuerpo multipart rechazado por el ingress antes de Django permanece diferido, según la revisión.
+- **Límite:** la prueba real de S3 y del cron horario requiere bucket, credenciales y job programado. El caso de cuerpo multipart rechazado por el ingress antes de Django permanece diferido, según la revisión.
 - **Resultados locales de la primera ronda:** suite backend completa 257 OK (18 omitidas) antes de añadir la última regresión de borrado huérfano; después, suite focalizada de imagen 12/12. Web 22/22, `typecheck`, build, `makemigrations --check --dry-run` y `git diff --check` OK. La prueba web de conexión entre acciones y componentes usa una respuesta simulada; la integración de la API se comprueba de POST a lectura pública con archivo real en el storage local.
 
 ### Segunda ronda de findings (2026-12-12)
@@ -164,12 +164,12 @@ Rejected: la migración 0010 descarta las antiguas URLs externas de `EventImage`
 - **Archivos:** `catalog/services.py`, `catalog/rest.py`, `catalog/test_images.py`, `event-image-actions.ts`, `event-image-form.tsx`, `event-form.tsx` y `event-image.test.mjs`.
 - **Pruebas:** alt obligatorio y valor del reemplazo, PNG RGB y gris con tRNS, PNG/WebP animados, conversión ICC y perfil retirado, EXIF/texto en JPEG/PNG/WebP, reconciliación que continúa tras un fallo, autorización y edición obsoleta. El flujo backend usa carga HTTP real, lectura pública sin sesión y archivo del almacenamiento local; el fallback del componente web se comprueba aparte. La prueba web con respuesta simulada se identifica expresamente como prueba de componente, no como prueba integrada.
 - **Resultados:** backend completo 263 OK (18 omitidas), imagen 17/17 y web 22/22. Typecheck, build, migraciones y `git diff --check` OK.
-- **Pendiente externo:** bucket S3, credenciales y job horario de Railway; no se verificó S3 real. El límite multipart del ingress sigue diferido.
+- **Pendiente externo:** bucket S3, credenciales y job horario; no se verificó S3 real. El límite multipart del ingress sigue diferido.
 
 ## Corrección de la revisión siguiente
 
 - **Objetivo:** aceptar PNG válidos de paleta con perfil ICC, conservar píxeles opacos y transparentes, comprobar una conversión real desde un perfil no sRGB y evitar que la reconciliación intente dos veces el mismo borrado pendiente en una ejecución.
 - **Dado/cuando/entonces:** dado un PNG de paleta con ICC, al subirlo se guarda en sRGB sin perfil; dado un PNG tRNS con píxeles opacos y transparentes, al recodificarlo se conservan ambas alfas; dado un borrado pendiente que falla, al recorrer huérfanos no se reintenta ese nombre y el comando falla dejando la fila para la próxima ejecución.
 - **Archivos:** `catalog/services.py`, `catalog/management/commands/reconcile_event_images.py` y `catalog/test_images.py`. No cambian API, migraciones ni UI.
-- **Verificación:** pruebas focalizadas de imagen, suite backend completa, `makemigrations --check --dry-run` y `git diff --check`. El perfil ICC de prueba debe ser reproducible y estar incluido en el repositorio. La prueba S3 y el job Railway siguen pendientes por infraestructura.
+- **Verificación:** pruebas focalizadas de imagen, suite backend completa, `makemigrations --check --dry-run` y `git diff --check`. El perfil ICC de prueba debe ser reproducible y estar incluido en el repositorio. La prueba S3 y el job horario siguen pendientes por infraestructura.
 - **Resultado local:** las dos regresiones nuevas fallaron antes de corregir el código (PNG de paleta con ICC: 400; borrado pendiente: dos intentos en la misma corrida). Después pasaron 18/18 pruebas focalizadas de imagen y 264 pruebas backend completas (18 omitidas). El perfil no sRGB se genera en la prueba alterando las curvas del perfil RGB creado por Pillow; se verifican píxeles transformados y eliminación del ICC. `makemigrations --check --dry-run` y `git diff --check` OK. No se modificaron UI ni configuración de S3.
