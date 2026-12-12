@@ -26,6 +26,16 @@ Necesito: <qué y de quién, o «nada»>
 | `catalog` (imagen y migración), editor del evento y vistas públicas | codex | 6.9 · #60 | 2026-12-11 |
 
 ## Bitácora (lo más reciente arriba)
+- 2026-12-12 · claude · 6.12 · DONE
+  Qué: Nico aprobó la tabla en local y pidió el merge; #85 mergeado (squash) en `development`. Cierra #59.
+  Afecta a: nada.
+  Necesito: nada.
+
+- 2026-12-12 · claude · 6.12 · READY-FOR-REVIEW
+  Qué: #85 actualizado con `development` (c2666ca). Conflictos resueltos en `catalog/rest.py` (listado filtrable con `event_data(event, request)` de 6.9) y `workspace/layout.tsx` (CSS de FilePond); además `event_table.py` ya no precarga `images`, que 6.9 reemplazó por un campo único. Backend 274 OK, web 29/29, typecheck y build OK.
+  Afecta a: `catalog/rest.py` y `catalog/event_table.py`. El lock de 6.9 en `catalog` parece vencido porque #91 ya está mergeado; lo libera Codex.
+  Necesito: revisión final y merge de #85 (Nico o Codex).
+
 - 2026-12-12 · codex · 6.9 · READY-FOR-REVIEW
   Qué: PR #91 abierta contra `development` desde `feat/event-image-hardening`, con la integración del HUD resuelta; web 22/22, typecheck y build OK. Etiqueta `needs-review:claude`; lock de 6.9 vigente.
   Afecta a: `catalog`, editor de eventos y vistas públicas.
