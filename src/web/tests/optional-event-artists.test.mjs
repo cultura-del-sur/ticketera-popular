@@ -4,6 +4,7 @@ import { createRequire } from "node:module";
 import test from "node:test";
 import ts from "typescript";
 import { eventInput } from "../app/workspace/venues/[id]/events/event-payload.ts";
+import * as artistRows from "../app/workspace/venues/[id]/events/artist-rows.ts";
 
 const require = createRequire(import.meta.url);
 const source = readFileSync("app/workspace/venues/[id]/events/event-form.tsx", "utf8");
@@ -22,6 +23,10 @@ function harness(initial) {
       const index = cursor++;
       if (!(index in values)) values[index] = typeof defaultValue === "function" ? defaultValue() : defaultValue;
       return [values[index], (next) => { values[index] = typeof next === "function" ? next(values[index]) : next; }];
+    }, useRef(defaultValue) {
+      const index = cursor++;
+      if (!(index in values)) values[index] = { current: defaultValue };
+      return values[index];
     } },
     "react/jsx-runtime": require("react/jsx-runtime"),
     "next/navigation": { useRouter: () => ({ push() {}, refresh() {} }) },
@@ -31,6 +36,7 @@ function harness(initial) {
     "./actions": { saveEvent: async (...args) => { calls.push(args); return result; } },
     "./event-payload": { eventInput },
     "./event-image-form": { EventImageForm: "div" },
+    "./artist-rows": artistRows,
   })[name] ?? require(name), exports);
   return {
     render() { cursor = 0; return exports.EventForm({ venueId: "venue-1", initial, defaultServiceCharge: "0.00" }); },
@@ -86,4 +92,17 @@ test("editor opens an artistless event and adds an artist later", async () => {
   await form(ui.render()).props.onSubmit({ preventDefault() {} });
   assert.equal(ui.calls[0][2], "event-1");
   assert.deepEqual(ui.calls[0][1].artists, [{ name: "Banda Sur", email: "" }]);
+});
+
+test("new event can add an artist row and cancel it back to no artists", async () => {
+  const ui = harness();
+  add(ui.render()).props.onClick();
+  let tree = ui.render();
+  const cancel = find(tree, (node) => node.type === "button" && node.props.children === "Cancelar esta fila");
+  assert.equal(cancel.length, 1);
+  cancel[0].props.onClick();
+  tree = ui.render();
+  assert.equal(inputs(tree).filter((input) => input.props.type === "email").length, 0);
+  await form(tree).props.onSubmit({ preventDefault() {} });
+  assert.deepEqual(ui.calls[0][1].artists, []);
 });

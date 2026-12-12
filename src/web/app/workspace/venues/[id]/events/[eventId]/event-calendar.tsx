@@ -11,7 +11,7 @@ export type CalendarPerformance = {
 };
 
 const publicationLabels: Record<string, string> = {
-  draft: "Borrador privado", scheduled: "Publicación programada", public: "Pública", hidden: "Oculta",
+  draft: "Borrador privado", scheduled: "Publicación programada", public: "Pública", hidden: "Despublicada",
 };
 const saleLabels: Record<string, string> = {
   not_yet_open: "Aún no está a la venta",

@@ -23,17 +23,17 @@ export function PublicationControls({ venueId, eventId, performanceId, timezone,
   const subjectWithArticleCap = `${isPerformance ? "La" : "El"} ${subject}`;
   const publicAdjective = isPerformance ? "pública" : "público";
   const privateAdjective = isPerformance ? "privada" : "privado";
-  const hiddenAdjective = isPerformance ? "oculta" : "oculto";
+  const hiddenAdjective = isPerformance ? "despublicada" : "despublicado";
   const republish = isPerformance ? "publicarla" : "publicarlo";
   const blocked = status.blocked_by === "event";
   const canPublish = isActive && !blocked;
   const published = status.state === "public";
   const scheduled = status.state === "scheduled";
   const labels = isPerformance
-    ? { draft: "Borrador privado", scheduled: "Programada", public: "Publicada", hidden: "Oculta" }
-    : { draft: "Borrador privado", scheduled: "Programado", public: "Publicado", hidden: "Oculto" };
+    ? { draft: "Borrador privado", scheduled: "Programada", public: "Publicada", hidden: "Despublicada" }
+    : { draft: "Borrador privado", scheduled: "Programado", public: "Publicado", hidden: "Despublicado" };
   const statusDescription = blocked
-    ? "La función está oculta porque el evento no está publicado. Publicá primero el evento."
+    ? "La función no se ve porque el evento no está publicado. Publicá primero el evento."
     : !isActive
       ? "Este evento está desactivado. Activá el evento en la ficha y guardá los cambios antes de publicarlo."
       : published
@@ -48,7 +48,7 @@ export function PublicationControls({ venueId, eventId, performanceId, timezone,
   const effectiveDate = status.effective_at && !blocked ? new Intl.DateTimeFormat("es-AR", {
     dateStyle: "long", timeStyle: "short", timeZone: timezone,
   }).format(new Date(status.effective_at)) : null;
-  const dateLabel = scheduled ? "Se publicará el" : published ? isPerformance ? "Publicada el" : "Publicado el" : isPerformance ? "Oculta desde" : "Oculto desde";
+  const dateLabel = scheduled ? "Se publicará el" : published ? isPerformance ? "Publicada el" : "Publicado el" : isPerformance ? "Despublicada desde" : "Despublicado desde";
 
   async function submit(action: "publish" | "hide", schedule = false) {
     if (schedule && !date) { setMessage("Elegí una fecha y hora para programar la publicación."); return; }
@@ -81,6 +81,6 @@ export function PublicationControls({ venueId, eventId, performanceId, timezone,
     {message && <Alert role="status">{message}</Alert>}
     {canPublish && !published && <div className="publication-immediate"><p className="publication-action-title">¿Querés que se vea ahora?</p><Button className="publication-primary" type="button" disabled={saving} onClick={() => void submit("publish")}>Publicar {subject} ahora</Button></div>}
     {canPublish && !published && <details className="publication-secondary"><summary>{scheduled ? "Cambiar fecha programada" : "Prefiero publicar más adelante"}</summary><div><p>Elegí cuándo querés que {subjectWithArticle} se haga {publicAdjective}. Usá la hora local del espacio.</p><label>Fecha y hora de publicación<input type="datetime-local" value={date} onChange={(event) => setDate(event.target.value)} /></label><Button type="button" variant="outline" disabled={saving || !date} onClick={() => void submit("publish", true)}>{scheduled ? "Guardar nueva fecha" : "Programar publicación"}</Button></div></details>}
-    {(published || scheduled) && !blocked && <details className="publication-secondary publication-hide"><summary>{scheduled ? "Cancelar publicación programada" : `Ocultar ${subject}`}</summary><div><p>{scheduled ? `${subjectWithArticleCap} quedará ${hiddenAdjective} y no se publicará en la fecha prevista.` : `${subjectWithArticleCap} dejará de aparecer públicamente. Podés volver a ${republish} más adelante.`}</p><label className="publication-confirm"><input type="checkbox" checked={confirmHide} onChange={(event) => setConfirmHide(event.target.checked)} />Confirmo que quiero {scheduled ? "cancelar la programación y ocultar" : "ocultar"} {isPerformance ? "esta función" : "este evento"}.</label><Button type="button" variant="outline" disabled={saving || !confirmHide} onClick={() => void submit("hide")}>{scheduled ? "Cancelar y ocultar" : `Ocultar ${subject}`}</Button></div></details>}
+    {(published || scheduled) && !blocked && <details className="publication-secondary publication-hide"><summary>{scheduled ? "Cancelar publicación programada" : "Despublicar"}</summary><div><p>{scheduled ? `${subjectWithArticleCap} quedará ${hiddenAdjective} y no se publicará en la fecha prevista.` : `${subjectWithArticleCap} dejará de aparecer públicamente. Podés volver a ${republish} más adelante.`}</p><label className="publication-confirm"><input type="checkbox" checked={confirmHide} onChange={(event) => setConfirmHide(event.target.checked)} />Confirmo que quiero {scheduled ? "cancelar la programación y despublicar" : "despublicar"} {isPerformance ? "esta función" : "este evento"}.</label><Button type="button" variant="outline" disabled={saving || !confirmHide} onClick={() => void submit("hide")}>{scheduled ? "Cancelar y despublicar" : "Despublicar"}</Button></div></details>}
   </section>;
 }

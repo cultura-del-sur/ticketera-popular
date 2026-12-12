@@ -1,13 +1,14 @@
 "use client";
 
 import { moneyInput, parseMoneyInput } from "@/lib/money";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { saveEvent, type EventInput } from "./actions";
 import { eventInput } from "./event-payload";
 import { EventImageForm } from "./event-image-form";
+import { addArtistRow, artistRows, removeNewArtistRow, updateArtistRow } from "./artist-rows";
 import type { PublicationStatus } from "./publication-controls";
 
 export type VenueEvent = EventInput & { id: string; status: string; publication_status: PublicationStatus; image: { url: string; alt: string; version: string } | null };
@@ -22,11 +23,18 @@ export function EventForm({ venueId, initial, defaultServiceCharge = "0.00" }: {
     service_charge: moneyInput(initial.service_charge),
     default_price: initial.default_price === null ? null : moneyInput(initial.default_price),
   } : empty(moneyInput(defaultServiceCharge)));
+  const [artists, setArtists] = useState(() => artistRows(initial?.artists ?? [], false));
+  const nextArtistId = useRef(0);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
   const [fields, setFields] = useState<Record<string, string>>({});
   const errorOf = (key: string) => fields[key] ? { "aria-invalid": true, "aria-describedby": `${key.replaceAll(".", "-")}-error` } : { "aria-invalid": false };
   const errorText = (key: string) => fields[key] && <span id={`${key.replaceAll(".", "-")}-error`} className="block text-sm text-destructive">{fields[key]}</span>;
+
+  function cancelArtist(key: string) {
+    setArtists((current) => removeNewArtistRow(current, key));
+    setFields((current) => Object.fromEntries(Object.entries(current).filter(([field]) => field !== "artists" && !field.startsWith("artists."))));
+  }
 
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -35,7 +43,7 @@ export function EventForm({ venueId, initial, defaultServiceCharge = "0.00" }: {
     setFields({});
     const serviceCharge = parseMoneyInput(value.service_charge) ?? "";
     const defaultPrice = value.default_price === null ? null : parseMoneyInput(value.default_price) ?? "";
-    const result = await saveEvent(venueId, { ...value, service_charge: serviceCharge, default_price: defaultPrice }, initial?.id);
+    const result = await saveEvent(venueId, { ...value, artists: artists.map(({ name, email }) => ({ name, email })), service_charge: serviceCharge, default_price: defaultPrice }, initial?.id);
     setSaving(false);
     if (!result.ok) { setMessage(result.message); setFields(result.fields ?? {}); return; }
     router.push(`/workspace/venues/${venueId}/events/${result.id}`);
@@ -62,13 +70,14 @@ export function EventForm({ venueId, initial, defaultServiceCharge = "0.00" }: {
       <div className="workspace-editor-panel-heading"><span>{initial ? "03" : "02"}</span><div><p className="workspace-eyebrow">QUIÉNES PARTICIPAN</p><h2 id="editor-identity-title">Artistas</h2><p>Presentá a quienes hacen posible el encuentro.</p></div></div>
       <div className="workspace-editor-fields">
     <fieldset className="space-y-3"><legend className="font-medium">Artistas asociados</legend>
-      {value.artists.map((artist, index) => <div key={index} className="grid gap-2 rounded-md border p-3 sm:grid-cols-2">
-        <label>Nombre<input form={EVENT_FORM_ID} value={artist.name} onChange={(e) => setValue({ ...value, artists: value.artists.map((item, i) => i === index ? { ...item, name: e.target.value } : item) })} className="mt-1 w-full rounded-md border px-3 py-2" {...errorOf(`artists.${index}.name`)} />{errorText(`artists.${index}.name`)}</label>
-        <label>Correo para avisos, opcional<input form={EVENT_FORM_ID} type="email" value={artist.email} onChange={(e) => setValue({ ...value, artists: value.artists.map((item, i) => i === index ? { ...item, email: e.target.value } : item) })} className="mt-1 w-full rounded-md border px-3 py-2" {...errorOf(`artists.${index}.email`)} />{errorText(`artists.${index}.email`)}</label>
+      {artists.map((artist, index) => <div key={artist.key} className="grid gap-2 rounded-md border p-3 sm:grid-cols-2">
+        <label>Nombre<input form={EVENT_FORM_ID} value={artist.name} onChange={(e) => { const name = e.target.value; setArtists((current) => updateArtistRow(current, artist.key, { name })); }} className="mt-1 w-full rounded-md border px-3 py-2" {...errorOf(`artists.${index}.name`)} />{errorText(`artists.${index}.name`)}</label>
+        <label>Correo para avisos, opcional<input form={EVENT_FORM_ID} type="email" value={artist.email} onChange={(e) => { const email = e.target.value; setArtists((current) => updateArtistRow(current, artist.key, { email })); }} className="mt-1 w-full rounded-md border px-3 py-2" {...errorOf(`artists.${index}.email`)} />{errorText(`artists.${index}.email`)}</label>
         {errorText(`artists.${index}`)}
+        {artist.isNew && <Button type="button" variant="outline" className="sm:col-span-2" aria-label={`Cancelar artista nuevo ${index + 1}`} onClick={() => cancelArtist(artist.key)}>Cancelar esta fila</Button>}
       </div>)}
       {errorText("artists")}
-      <Button type="button" variant="outline" onClick={() => setValue({ ...value, artists: [...value.artists, { name: "", email: "" }] })}>Agregar artista</Button>
+      <Button type="button" variant="outline" onClick={() => { const key = `new-${nextArtistId.current++}`; setArtists((current) => addArtistRow(current, key)); }}>Agregar artista</Button>
     </fieldset>
       </div>
     </section>
