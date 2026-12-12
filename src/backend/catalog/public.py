@@ -23,13 +23,18 @@ def public_venue(*, venue_ref):
     return venue
 
 
-def upcoming_performances(performances, *, now):
-    """Return the performances that have not started yet.
+def is_upcoming(performance, *, now):
+    """Whether a performance has not started yet.
 
     A performance starting exactly at ``now`` is already ``closed`` (see
     ``offer_availability``), so it is not upcoming.
     """
-    return [performance for performance in performances if performance.starts_at > now]
+    return performance.starts_at > now
+
+
+def upcoming_performances(performances, *, now):
+    """Return the performances that have not started yet."""
+    return [performance for performance in performances if is_upcoming(performance, now=now)]
 
 
 def next_performance(performances, *, now):

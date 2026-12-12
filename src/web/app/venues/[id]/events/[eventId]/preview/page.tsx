@@ -8,7 +8,7 @@ import type { Performance } from "@/app/workspace/venues/[id]/events/[eventId]/p
 
 export const metadata = { robots: { index: false, follow: false } };
 
-type PreviewPerformance = Performance & { availability: PublicPerformance["availability"] };
+type PreviewPerformance = Performance & { availability: PublicPerformance["availability"]; upcoming: boolean };
 type PreviewEvent = VenueEvent & { private: true; performances: PreviewPerformance[] };
 
 export default async function PrivateEventPreview({ params }: { params: Promise<{ id: string; eventId: string }> }) {
@@ -25,7 +25,7 @@ export default async function PrivateEventPreview({ params }: { params: Promise<
     performances: event.performances.map((performance) => ({
       id: performance.id, starts_at: performance.starts_at,
       starts_at_local: performance.starts_at_local, venue_timezone: performance.venue_timezone,
-      availability: performance.availability,
+      upcoming: performance.upcoming, availability: performance.availability,
     })),
   };
   return <EventShowcase event={publicShape} venueSlug="" preview={{

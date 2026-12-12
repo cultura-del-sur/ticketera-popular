@@ -3,6 +3,8 @@ export type PublicPerformance = {
   starts_at: string;
   starts_at_local: string;
   venue_timezone: string;
+  /** Not started yet, with the same rule as next_performance_id; computed by the API. */
+  upcoming: boolean;
   availability: {
     state: "not_yet_open" | "available" | "exhausted" | "closed";
     price: string | null;

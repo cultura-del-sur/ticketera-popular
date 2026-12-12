@@ -1,15 +1,17 @@
 import json
 import uuid
-from datetime import datetime, timezone as dt_timezone
+from datetime import datetime, timedelta, timezone as dt_timezone
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
 from django.test import TestCase
+from django.utils import timezone
 
 from access import services as access_services
 from access.models import Venue
 
 from . import performances, publication, services
+from .models import Performance
 
 
 class PublicationTests(TestCase):
@@ -49,6 +51,14 @@ class PublicationTests(TestCase):
 
     def post(self, url, body):
         return self.client.post(url, data=json.dumps(body), content_type="application/json")
+
+    def test_preview_marks_which_performances_are_upcoming(self):
+        past = Performance.objects.create(
+            event=self.event, starts_at=timezone.now() - timedelta(days=2), capacity=20, base_price="1000.00",
+        )
+        performances_by_id = {item["id"]: item for item in self.client.get(self.preview_url).json()["performances"]}
+        self.assertFalse(performances_by_id[str(past.id)]["upcoming"])
+        self.assertTrue(performances_by_id[str(self.performance.id)]["upcoming"])
 
     def test_preview_is_private_and_public_direct_link_hides_draft(self):
         response = self.client.get(self.preview_url)
