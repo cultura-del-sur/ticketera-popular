@@ -17,7 +17,7 @@ export default async function EventPage({ params }: { params: Promise<{ id: stri
   const venue = await venueResponse.json() as { timezone: string };
   const base = `/workspace/venues/${id}/events/${event.id}`;
   const today = new Intl.DateTimeFormat("sv-SE", { timeZone: venue.timezone, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
-  const publicationLabel = { draft: "Borrador privado", scheduled: "Programado", public: "Público", hidden: "Oculto" }[event.publication_status.state];
+  const publicationLabel = { draft: "Borrador privado", scheduled: "Programado", public: "Público", hidden: "Despublicado" }[event.publication_status.state];
   return <main className="workspace-event-editor-page mx-auto">
     <Link href={`/workspace/venues/${id}/events`} className="workspace-editor-back">← Volver a eventos</Link>
     <header className="workspace-editor-header">

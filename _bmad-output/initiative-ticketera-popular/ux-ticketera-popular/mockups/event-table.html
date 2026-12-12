@@ -19,7 +19,7 @@ table{width:100%;border-collapse:collapse}caption{position:absolute;left:-9999px
 
 <form role="search" aria-label="Filtrar eventos">
 <div class="search"><label for="q">Buscar por título</label><input id="q" name="q" type="search" value="" placeholder="Ej.: La Gran Obra"></div>
-<div><label for="estado">Estado</label><select id="estado" name="estado"><option>Todos</option><option>Borrador privado</option><option>Programado</option><option selected>Publicado</option><option>Oculto</option></select></div>
+<div><label for="estado">Estado</label><select id="estado" name="estado"><option>Todos</option><option>Borrador privado</option><option>Programado</option><option selected>Publicado</option><option>Despublicado</option></select></div>
 <div><label for="periodo">Período</label><select id="periodo" name="periodo"><option>Todos</option><option selected>Próximos</option><option>Pasados</option></select></div>
 <a class="clear" href="#">Limpiar filtros</a>
 </form>
@@ -42,7 +42,7 @@ table{width:100%;border-collapse:collapse}caption{position:absolute;left:-9999px
 </ul>
 
 <section class="states" aria-label="Otros estados de la tabla">
-<div class="state"><h2>Otras celdas</h2><p><span class="badge" data-state="draft">Borrador privado</span> · Sin funciones</p><p><span class="badge" data-state="scheduled">Programado</span> <span class="muted">· 1 dic, 10:00</span></p><p><span class="badge" data-state="hidden">Oculto</span> · Sin próximas · última vie 14 nov</p><p>Ciclo de invierno<span class="sub">Desactivado</span></p></div>
+<div class="state"><h2>Otras celdas</h2><p><span class="badge" data-state="draft">Borrador privado</span> · Sin funciones</p><p><span class="badge" data-state="scheduled">Programado</span> <span class="muted">· 1 dic, 10:00</span></p><p><span class="badge" data-state="hidden">Despublicado</span> · Sin próximas · última vie 14 nov</p><p>Ciclo de invierno<span class="sub">Desactivado</span></p></div>
 <div class="state" aria-busy="true"><h2>Cargando</h2><div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div></div>
 <div class="state"><h2>Sin eventos</h2><p>Todavía no hay eventos en este espacio.</p><a class="action" href="#">Crear evento</a></div>
 <div class="state"><h2>Sin resultados</h2><p>Ningún evento coincide con estos filtros.</p><a class="clear" href="#">Limpiar filtros</a></div>

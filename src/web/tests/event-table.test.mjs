@@ -14,8 +14,15 @@ test("URL slugs map to English API codes and back to the same URL", () => {
   assert.equal(webQuery(filters), "?q=gran&estado=publicado&periodo=proximos");
   assert.equal(apiQuery(parseFilters({ estado: "borrador", periodo: "pasados" })), "?status=draft&period=past");
   assert.equal(apiQuery(parseFilters({ estado: "programado" })), "?status=scheduled");
-  assert.equal(apiQuery(parseFilters({ estado: "oculto" })), "?status=hidden");
+  assert.equal(apiQuery(parseFilters({ estado: "despublicado" })), "?status=hidden");
   assert.ok(hasFilters(filters));
+});
+
+test("the old «oculto» slug from saved links reads as «despublicado»", () => {
+  const filters = parseFilters(new URLSearchParams("estado=oculto"));
+  assert.equal(filters.estado, "despublicado");
+  assert.equal(apiQuery(filters), "?status=hidden");
+  assert.equal(webQuery(filters), "?estado=despublicado");
 });
 
 test("unknown or missing values read as «Todos» and send no API param", () => {
@@ -25,7 +32,7 @@ test("unknown or missing values read as «Todos» and send no API param", () => 
   assert.equal(webQuery(filters), "");
   assert.equal(hasFilters(filters), false);
   assert.deepEqual(parseFilters({ estado: "toString" }).estado, "");
-  assert.deepEqual(parseFilters(new URLSearchParams("estado=oculto")).estado, "oculto");
+  assert.deepEqual(parseFilters(new URLSearchParams("estado=despublicado")).estado, "despublicado");
 });
 
 test("dates read in the venue's time zone", () => {
@@ -44,7 +51,7 @@ test("status labels and the scheduled date", () => {
   assert.equal(statusLabel("draft"), "Borrador privado");
   assert.equal(statusLabel("scheduled"), "Programado");
   assert.equal(statusLabel("public"), "Publicado");
-  assert.equal(statusLabel("hidden"), "Oculto");
+  assert.equal(statusLabel("hidden"), "Despublicado");
   assert.equal(statusDate({ publication_status: { state: "scheduled", effective_at: "2026-12-01T13:00:00Z" } }, TZ), "1 dic, 10:00");
   assert.equal(statusDate({ publication_status: { state: "public", effective_at: "2026-11-01T13:00:00Z" } }, TZ), "");
 });
